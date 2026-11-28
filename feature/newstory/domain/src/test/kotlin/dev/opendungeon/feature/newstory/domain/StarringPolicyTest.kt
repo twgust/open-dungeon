@@ -1,6 +1,7 @@
 package dev.opendungeon.feature.newstory.domain
 
 import dev.opendungeon.domain.story.CharacterLine
+import dev.opendungeon.domain.story.Property
 import dev.opendungeon.feature.newstory.domain.policy.StarringPolicy
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -21,6 +22,8 @@ class StarringPolicyTest {
         val you = picked.draft.protagonist!!
 
         assertEquals("a forger", you.role)
+        assertEquals("forty-one", you[CharacterLine.Age])
+        assertEquals(listOf(Property("Age", "forty-one")), you.properties)
         assertEquals("To be forgiven", you.wants)
         assertEquals("Lies easily", you.flaw)
         assertEquals("Picking locks", you.goodAt)
@@ -40,13 +43,14 @@ class StarringPolicyTest {
     }
 
     @Test
-    fun `the die redeals the role and all three lines`() = runTest {
+    fun `the die redeals the role and all four lines`() = runTest {
         val dealt = policy.select(emptyDraft, Choice.Word("a disgraced smuggler"))!!.draft
 
         val rerolled = policy.roll(dealt).draft.protagonist!!
 
         val before = dealt.protagonist!!
         assertNotEquals(before.role, rerolled.role)
+        assertNotEquals(before[CharacterLine.Age], rerolled[CharacterLine.Age])
         assertNotEquals(before.wants, rerolled.wants)
         assertNotEquals(before.flaw, rerolled.flaw)
         assertNotEquals(before.goodAt, rerolled.goodAt)
@@ -65,7 +69,18 @@ class StarringPolicyTest {
     }
 
     @Test
-    fun `the card shows its three lines in order, a cleared one left blank to refill`() {
+    fun `any age can be typed, whatever the dice deal`() {
+        val dealt = policy.select(emptyDraft, Choice.Word("a forger"))!!.draft
+
+        val typed = policy.edit(dealt, DraftEdit.YouLine(CharacterLine.Age, "three hundred and four"))!!.protagonist!!
+        assertEquals("three hundred and four", typed[CharacterLine.Age])
+
+        val cleared = policy.edit(dealt, DraftEdit.YouLine(CharacterLine.Age, ""))!!.protagonist!!
+        assertTrue(cleared.properties.isEmpty(), "a cleared age is no property at all")
+    }
+
+    @Test
+    fun `the card shows its four lines in order, age first, a cleared one left blank to refill`() {
         val dealt = policy.select(emptyDraft, Choice.Word("a forger"))!!.draft
         val cleared = policy.edit(dealt, DraftEdit.YouLine(CharacterLine.Flaw, " "))!!
 
@@ -73,6 +88,7 @@ class StarringPolicyTest {
 
         assertEquals(
             listOf(
+                ShownLine(CharacterLine.Age, "forty-one"),
                 ShownLine(CharacterLine.Wants, "To be forgiven"),
                 ShownLine(CharacterLine.Flaw, ""),
                 ShownLine(CharacterLine.GoodAt, "Picking locks"),

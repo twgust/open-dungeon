@@ -21,9 +21,9 @@ import dev.zacsweers.metro.ContributesIntoSet
 import dev.zacsweers.metro.Inject
 
 /**
- * The player's own character. Picking a role, offered or in the player's own words, deals a card with a
- * want, a flaw and a strength, each with its own die and editable; the step's die redeals the role and all
- * three. Roles and the card's words are grouped by the story's genres, and every die rolls only from the
+ * The player's own character. Picking a role, offered or in the player's own words, deals a card with an
+ * age, a want, a flaw and a strength, each with its own die and editable; the step's die redeals the role and
+ * all four. Roles and the card's words are grouped by the story's genres, and every die rolls only from the
  * groups those open. The next arrow moves on.
  */
 @Inject
@@ -103,6 +103,8 @@ public class StarringPolicy(
     private companion object {
         /** The card's lines, in the order it shows them, each with the list its die rolls from. */
         val CARD_LINES: Map<CharacterLine, VocabularyList> = mapOf(
+            // Dice deal grown-ups only; any other age is the player's to type.
+            CharacterLine.Age to VocabularyList.Ages,
             CharacterLine.Wants to VocabularyList.Wants,
             CharacterLine.Flaw to VocabularyList.Flaws,
             CharacterLine.GoodAt to VocabularyList.GoodAt,

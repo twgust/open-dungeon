@@ -72,6 +72,7 @@ internal object TestVocabulary : WizardVocabulary {
             everyday("a launderette"),
             afterDark("a sauna"),
         ),
+        VocabularyList.Ages to listOf(dark("forty-one", "older than the city"), everyday("twenty-six"), afterDark("thirty-four")),
         VocabularyList.Wants to
             listOf(dark("To be forgiven", "To get even"), everyday("To make rent"), afterDark("To be wanted")),
         VocabularyList.Flaws to listOf(
