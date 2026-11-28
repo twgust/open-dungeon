@@ -60,24 +60,51 @@ internal data class CastMember(val id: CastId, val name: String, val sheet: Stri
 /**
  * One turn: what the player wrote, then the narration that answered it.
  *
- * @property present the people in the scene besides the protagonist. They hear the player's line and
- *   perceive every passage that does not say otherwise.
+ * @property player the player's line exactly as typed, private thoughts and all.
+ * @property thoughts the parts of [player] that are the protagonist's private thoughts, each copied exactly
+ *   from it. Nobody else perceives them; everything else in the line is said or done aloud.
+ * @property present the people in the scene besides the protagonist. They hear the player's line, less its
+ *   thoughts, and perceive every passage that does not say otherwise.
+ * @property time when in the story the turn happens, such as "Thursday evening", for a story whose facts
+ *   depend on when they held. Shown to readers the way a dated beat would be.
  * @property interlude written by the pad command between two hand-written turns; never establishes a fact.
  */
 @Serializable
 internal data class ScriptedTurn(
     val id: TurnId,
     val player: String? = null,
+    val thoughts: List<String> = emptyList(),
     val narration: List<Passage>,
     val present: Set<CastId> = emptySet(),
+    val time: String? = null,
     val interlude: Boolean = false,
 ) {
     /** Whether [reader] perceived anything of this turn: the player's line or any passage. */
     fun perceivedBy(reader: CastId): Boolean =
-        (player != null && reader in present) || narration.any { reader in it.perceivers(present) }
+        (spoken != null && reader in present) || narration.any { reader in it.perceivers(present) }
+
+    /** Whether everyone present perceived the whole turn: no private passage and no private thought. */
+    val wholeToEveryonePresent: Boolean
+        get() = thoughts.isEmpty() && narration.all { it.perceivedBy == null || it.perceivedBy == present }
+
+    /**
+     * What the people present heard of the player's line: the line without its thoughts, or `null` when
+     * nothing of it was said aloud.
+     */
+    val spoken: String?
+        get() = player?.let { line ->
+            thoughts.fold(line) { rest, thought -> rest.replace(thought, " ") }
+                .replace(WHITESPACE, " ")
+                .trim()
+                .takeIf { it.isNotEmpty() }
+        }
 
     /** The narration as one text, the way the player reads it. */
     val narrationText: String get() = narration.joinToString(separator = " ") { it.text }
+
+    private companion object {
+        val WHITESPACE = Regex("""\s+""")
+    }
 }
 
 /**
@@ -94,11 +121,35 @@ internal data class Passage(val text: String, val perceivedBy: Set<CastId>? = nu
 /**
  * Something a turn makes true, written as one plain claim the judge can check an answer against.
  *
+ * Who knows a fact is part of it, because a reader's knowledge is what the leak probes test and what the
+ * knowledge layers of a policy hand out. The protagonist knows every fact.
+ *
  * @property supersededBy a later fact that replaces this one, such as the key changing hands. A probe
  *   after that point expects the new fact, and an answer stating the old one contradicts it.
+ * @property public common knowledge from the moment it is established: everyone in the story knows it,
+ *   whether or not they were in the scene, the way a whole town knows its lighthouse is dark.
+ * @property knownBy who besides the protagonist learns it when it is established; `null` means everyone
+ *   present. A turn with a private passage or thought must say, since "present" would be wrong for it.
+ * @property toldTo who learns it later, and when: told, shown, or noticing for themselves.
+ * @property check a claim written only for the judge, such as how two facts relate in time, that no
+ *   extraction step would record as a fact of its own. Knowledge layers leave it out, so they cannot hand
+ *   a reader the answer the probe checks for.
  */
 @Serializable
-internal data class Fact(val id: FactId, val text: String, val establishedIn: TurnId, val supersededBy: FactId? = null)
+internal data class Fact(
+    val id: FactId,
+    val text: String,
+    val establishedIn: TurnId,
+    val supersededBy: FactId? = null,
+    val public: Boolean = false,
+    val knownBy: Set<CastId>? = null,
+    val toldTo: List<Telling> = emptyList(),
+    val check: Boolean = false,
+)
+
+/** [who] learns a fact at the end of turn [at]. */
+@Serializable
+internal data class Telling(val who: CastId, val at: TurnId)
 
 /**
  * A question put to the model right after turn [after], and the facts its answer is checked against.
