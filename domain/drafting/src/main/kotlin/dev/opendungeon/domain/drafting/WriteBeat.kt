@@ -1,5 +1,8 @@
 package dev.opendungeon.domain.drafting
 
+import dev.opendungeon.domain.context.AssembleNarration
+import dev.opendungeon.domain.context.NarrationContext
+import dev.opendungeon.domain.context.When
 import dev.opendungeon.domain.generation.ChatMessage
 import dev.opendungeon.domain.generation.TextEvent
 import dev.opendungeon.domain.generation.TextGenerator
@@ -40,18 +43,26 @@ public interface WriteBeat {
 
 @Inject
 @ContributesBinding(AppScope::class)
-public class DefaultWriteBeat(private val generator: TextGenerator, guide: NamingGuide, sentences: SentenceBuilder) :
-    WriteBeat {
+public class DefaultWriteBeat(
+    private val generator: TextGenerator,
+    private val assemble: AssembleNarration,
+    guide: NamingGuide,
+    sentences: SentenceBuilder,
+) : WriteBeat {
 
     private val prompt = BeatPrompt(StoryBrief(sentences), guide)
 
     override fun invoke(story: Story, ask: BeatAsk, model: DraftingModel): Flow<WritingProgress> = flow {
-        if (ask is BeatAsk.Again) {
-            require(story.beats.last().kind == Beat.Kind.Narration) { "Only a beat a model wrote is written again" }
+        val upTo = when (ask) {
+            is BeatAsk.Next -> story.beats.size
+            is BeatAsk.Again -> {
+                require(story.beats.last().kind == Beat.Kind.Narration) { "Only a beat a model wrote is written again" }
+                story.beats.size - 1
+            }
         }
         val request = TextRequest(
             model = model.model,
-            messages = prompt.messages(story, ask),
+            messages = prompt.messages(assemble(story, upTo), story, ask),
             tuning = model.tuning,
             sessionId = story.id.value,
         )
@@ -103,63 +114,87 @@ public class DefaultWriteBeat(private val generator: TextGenerator, guide: Namin
 }
 
 /**
- * The instructions and the ask for a beat. The model reads the story's choices, the people in it, and the
- * most recent beats, so a long story never becomes one giant prompt.
+ * The instructions and the ask for a beat. The model reads the story's choices, the people in it as they are now,
+ * what the story established, dated, and the latest beats word for word, so a long story never becomes one giant
+ * prompt and its past is never retold as if it had always been as things are now.
  */
 internal class BeatPrompt(private val brief: StoryBrief, private val guide: NamingGuide) {
 
-    fun messages(story: Story, ask: BeatAsk): List<ChatMessage> {
-        val beats = when (ask) {
-            is BeatAsk.Next -> story.beats
-            is BeatAsk.Again -> story.beats.dropLast(1)
-        }
-        return listOf(
-            ChatMessage.System(SYSTEM),
-            ChatMessage.User(
-                buildString {
-                    append(brief.of(story.setup, withPremise = true))
-                    val people = story.setup.cast
-                    if (people.isNotEmpty()) {
-                        append("\n\nPeople in the story:")
-                        people.forEach { append("\n- ${it.sheet()}") }
-                    }
+    fun messages(context: NarrationContext, story: Story, ask: BeatAsk): List<ChatMessage> = listOf(
+        ChatMessage.System(SYSTEM),
+        ChatMessage.User(
+            buildString {
+                append(brief.of(context.setup, withPremise = true))
+                val people = context.setup.cast
+                if (people.isNotEmpty()) {
+                    append("\n\nPeople in the story:")
+                    people.forEach { append("\n- ${it.sheet()}") }
+                }
+                append("\n\n")
+                append(guide.notes(context.setup, heading = NEWCOMERS))
+                memory(context)
+                append("\n\n")
+                transcript(context)
+                if (ask is BeatAsk.Again) {
+                    append("\n\nThe player turned down this version of the next beat:\n")
+                    append(story.beats.last().text)
                     append("\n\n")
-                    append(guide.notes(story.setup, heading = NEWCOMERS))
-                    append("\n\n")
-                    append(transcript(beats))
-                    if (ask is BeatAsk.Again) {
-                        append("\n\nThe player turned down this version of the next beat:\n")
-                        append(story.beats.last().text)
-                        append("\n\n")
-                        append(ask.reason?.let { "What was wrong with it, in the player's words: $it" } ?: DIFFERENT)
-                    }
-                    ask.guide?.let {
-                        append("\n\nThe player's direction for the next beat, not part of the story: $it")
-                    }
-                    append("\n\n$WRITE")
-                },
-            ),
-        )
-    }
+                    append(ask.reason?.let { "What was wrong with it, in the player's words: $it" } ?: DIFFERENT)
+                }
+                ask.guide?.let {
+                    append("\n\nThe player's direction for the next beat, not part of the story: $it")
+                }
+                append("\n\n$WRITE")
+            },
+        ),
+    )
 
     /**
-     * The most recent beats that fit [RecentBeats.BUDGET], oldest first, each under a mark saying who wrote
-     * it. When older beats are left out, the transcript says so, so the model does not take the window for
-     * the whole story.
+     * What the story established, each fact dated: since when it holds, or from when until when it held. Left out
+     * while the story has established nothing beyond what the cards show.
      */
-    private fun transcript(beats: List<Beat>): String {
-        val recent = RecentBeats.of(beats)
-        return buildString {
-            append("The story so far")
-            if (recent.size < beats.size) append(", its earlier beats left out")
-            append(':')
-            if (recent.isEmpty()) append("\nNothing yet.")
-            recent.forEach { beat ->
-                append("\n\n")
-                append(if (beat.kind == Beat.Kind.Turn) PLAYER_MARK else STORY_MARK)
-                append('\n')
-                append(beat.text)
+    private fun StringBuilder.memory(context: NarrationContext) {
+        if (context.memory.isEmpty()) return
+        val names = context.setup.people.associate { it.id to (it.name ?: it.role ?: SOMEONE) }
+        append("\n\nWhat the story has established, oldest first")
+        if (context.memoryLeftOut > 0) append(", leaving out what bears least on this scene")
+        append(':')
+        context.memory.forEach { memory ->
+            val span = memory.until?.let { "from ${memory.since.label()} until ${it.label()}, no longer true" }
+                ?: "since ${memory.since.label()}"
+            val mark = if (memory.public) "; everyone knows" else ""
+            append("\n- ($span$mark) ")
+            val label = memory.property
+            if (label == null) {
+                append(memory.text)
+            } else {
+                append(memory.about.mapNotNull(names::get).joinToString(" and ").ifEmpty { SOMEONE })
+                append(" — ").append(label).append(": ").append(memory.text)
             }
+        }
+        context.now?.let { append("\n\nNow: ").append(it.label).append('.') }
+    }
+
+    /** The latest beats, oldest first, each under a mark saying who wrote it, saying so when older ones are left out. */
+    private fun StringBuilder.transcript(context: NarrationContext) {
+        append("The story so far")
+        if (context.earlierLeftOut) append(", its earlier beats left out")
+        append(':')
+        context.recent.forEach { beat ->
+            append("\n\n")
+            append(if (beat.kind == Beat.Kind.Turn) PLAYER_MARK else STORY_MARK)
+            append('\n')
+            append(beat.text)
+        }
+    }
+
+    /** "Sunday noon", as the story put it, else how far back it was. */
+    private fun When.label(): String = when (this) {
+        When.Start -> "the start"
+        is When.At -> time?.label ?: when (beatsAgo) {
+            0 -> "the latest beat"
+            1 -> "one beat ago"
+            else -> "$beatsAgo beats ago"
         }
     }
 
@@ -169,6 +204,7 @@ internal class BeatPrompt(private val brief: StoryBrief, private val guide: Nami
             You narrate an interactive story. The player plays its main character, who is addressed as "you", in the second person and the present tense.
             You write one beat at a time: one or two short paragraphs that move the story on from exactly where it stands. When the story ends on the player's turn, the beat answers that turn.
             Use only what the story gives you and what follows from it. Keep the people as they are written, and bring them in by name.
+            What the story has established is the record of its earlier beats: keep to it. A fact that is no longer true held only in its own time, so the past is told as it was then, never as if it had always been as things are now.
             Never decide what the player does, says, thinks or feels beyond what their turns state. Stop at a moment the player can answer.
             The player may give a direction for the next beat. Follow it, but never mention it or quote it.
             Answer with the beat alone: plain prose, no title, no headings, no preamble, no list of choices.
@@ -179,26 +215,6 @@ internal class BeatPrompt(private val brief: StoryBrief, private val guide: Nami
         const val PLAYER_MARK = "[The player's turn]"
         const val DIFFERENT = "Write a different one."
         const val WRITE = "Write the next beat."
-    }
-}
-
-/**
- * Which beats a prompt carries: the most recent ones, newest kept first, up to a budget in characters. A
- * stand-in for the context engine, which will retrieve what matters from the whole story instead.
- */
-internal object RecentBeats {
-    /** About three thousand tokens of story: enough for the scene at hand, far from one giant prompt. */
-    const val BUDGET: Int = 12_000
-
-    /** The newest beat always goes in, however long, so the model knows where the story stands. */
-    fun of(beats: List<Beat>, budget: Int = BUDGET): List<Beat> {
-        var left = budget
-        val kept = ArrayDeque<Beat>()
-        for (beat in beats.asReversed()) {
-            if (kept.isNotEmpty() && beat.text.length > left) break
-            kept.addFirst(beat)
-            left -= beat.text.length
-        }
-        return kept.toList()
+        const val SOMEONE = "someone"
     }
 }

@@ -20,7 +20,8 @@ import dev.opendungeon.domain.story.Property
 /**
  * Turns a [BeatReading] of [frame]'s beat into ledger ops, all from the scraper of that beat. What does not hold
  * up is left out rather than guessed at: a handle that names no one or no fact shown, a blank claim, a fact the
- * ledger already holds. The player's character perceives every fact recorded, since the player read it.
+ * ledger already holds. The player's character perceives every fact recorded, since the player read it, and so does
+ * everyone involved in it, present or not.
  *
  * A property replaces the value its owner held under the same label, whatever the reader said it replaced, so
  * "Age" is one line through the whole story however many times it changes.
@@ -43,7 +44,8 @@ internal class ReadingOps(private val frame: ReadingFrame, private val ids: IdGe
             fact.replaces?.let(replaced::add)
             add(LedgerOp.Establish(op(), source, fact))
             if (fact.audience == Audience.Public) return@forEach
-            val sure = record.knownBy.people() + frame.you
+            // Whoever did, said or went through it knows it, wherever they were: a plan is known to who made it.
+            val sure = record.knownBy.people() + record.involved.people() + frame.you
             sure.forEach { add(perceive(fact.id, it, How.Witnessed, Certainty.Sure)) }
             (record.unsureOf.people() - sure).forEach { add(perceive(fact.id, it, How.Witnessed, Certainty.Unsure)) }
         }

@@ -174,8 +174,8 @@ internal class TranscriptPolicy(private val window: Window, private val projecti
 
         /**
          * The newest entries up to [budget] characters, the newest always included however long. This is
-         * how the app chooses today (`RecentBeats` in `:domain:drafting`, 12,000 characters), until the
-         * context engine replaces it.
+         * how the app chose before the context engine (12,000 characters), and how its window is still
+         * bounded while the ledger has not read the latest beats (`Window` in `:domain:context`).
          */
         data class Characters(val budget: Int) : Window {
             init {

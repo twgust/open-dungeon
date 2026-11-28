@@ -9,14 +9,12 @@ import dev.opendungeon.domain.drafting.DraftingModel
 import dev.opendungeon.domain.drafting.ResolveDraftingModel
 import dev.opendungeon.domain.drafting.WriteBeat
 import dev.opendungeon.domain.drafting.WritingProgress
-import dev.opendungeon.domain.ledger.PeopleNow
 import dev.opendungeon.domain.openrouter.testing.aiModel
 import dev.opendungeon.domain.story.Beat
 import dev.opendungeon.domain.story.BeatId
 import dev.opendungeon.domain.story.Character
 import dev.opendungeon.domain.story.DraftId
 import dev.opendungeon.domain.story.IdGenerator
-import dev.opendungeon.domain.story.Property
 import dev.opendungeon.domain.story.StorageError
 import dev.opendungeon.domain.story.Story
 import dev.opendungeon.domain.story.StoryId
@@ -113,15 +111,6 @@ internal class KeptLedgers : KeepLedger {
         following += story
         awaitCancellation()
     }
-}
-
-/** Everyone as the ledger has them now: in tests, a year older, so a prompt can be seen to use it. */
-internal class AgedPeople : PeopleNow {
-    override suspend fun invoke(story: Story): Story = story.copy(
-        setup = story.setup.copy(
-            protagonist = story.setup.protagonist?.withProperty(Property.AGE, "a year older"),
-        ),
-    )
 }
 
 /** The drafting model a test sets. */

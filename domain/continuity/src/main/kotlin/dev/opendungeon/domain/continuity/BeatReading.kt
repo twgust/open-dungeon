@@ -29,10 +29,15 @@ internal data class BeatReading(
             "Record.text" to
                 "The fact as one plain, self-contained claim using names; for a property, only its new value",
             "Record.about" to "Handles of the people it is about, \"you\" included; empty for a fact about no one",
+            "Record.involved" to
+                "Handles of the people who did it, said it, planned it, decided it or went through it knowingly, " +
+                "\"you\" included, wherever they were; each of them knows it",
             "Record.property" to
                 "For something true of someone that can change, a short label such as Age, Body, Where or Has; " +
                 "the same label the ledger uses for the same thing. Empty for anything else",
-            "Record.public" to "True only for what everyone in the setting knows, whether or not they were there",
+            "Record.public" to
+                "True for what everyone in the setting knows, whether or not they were there: something done before " +
+                "a crowd, news that spreads, a fact of the setting",
             "Record.visible" to "True when anyone who sees the people it is about can tell, such as a new scar",
             "Record.knownBy" to "Handles of the cast who surely perceived it as it happened, besides you",
             "Record.unsureOf" to "Handles of the cast who may have perceived it, when the story leaves it unclear",
@@ -52,6 +57,7 @@ internal data class BeatReading(
                     key = "n1",
                     text = "short and dyed blue",
                     about = listOf("you"),
+                    involved = listOf("you"),
                     property = "Hair",
                     public = false,
                     visible = true,
@@ -63,6 +69,7 @@ internal data class BeatReading(
                     key = "n2",
                     text = "Saga promised to keep your secret from Helga",
                     about = listOf("c2"),
+                    involved = listOf("c2", "you"),
                     property = "",
                     public = false,
                     visible = false,
@@ -82,6 +89,7 @@ internal data class RecordReading(
     val key: String,
     val text: String,
     val about: List<String>,
+    val involved: List<String>,
     val property: String,
     val public: Boolean,
     val visible: Boolean,

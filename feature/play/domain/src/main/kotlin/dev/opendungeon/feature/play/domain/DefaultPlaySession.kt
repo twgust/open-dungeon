@@ -9,7 +9,6 @@ import dev.opendungeon.domain.drafting.ResolveDraftingModel
 import dev.opendungeon.domain.drafting.WriteBeat
 import dev.opendungeon.domain.drafting.WritingProgress
 import dev.opendungeon.domain.generation.GenerationError
-import dev.opendungeon.domain.ledger.PeopleNow
 import dev.opendungeon.domain.story.Beat
 import dev.opendungeon.domain.story.BeatId
 import dev.opendungeon.domain.story.Composer
@@ -64,7 +63,6 @@ internal class DefaultPlaySession(
     private val ids: IdGenerator,
     drafter: ResolveDraftingModel,
     private val keepLedger: KeepLedger,
-    private val peopleNow: PeopleNow,
     private val typingSettles: Duration = TYPING_SETTLES,
 ) : PlaySession {
 
@@ -395,8 +393,7 @@ internal class DefaultPlaySession(
     @Suppress("TooGenericExceptionCaught")
     private suspend fun write(run: Run, model: DraftingModel) {
         try {
-            // The prompt reads everyone as the story has made them by now: their age, looks, whereabouts.
-            writeBeat(peopleNow(run.shown), run.ask, model).collect { progress -> enqueue { onWritten(run, progress) } }
+            writeBeat(run.shown, run.ask, model).collect { progress -> enqueue { onWritten(run, progress) } }
             // Reached only when the writer ended without its last word, which no writer should do.
             enqueue { endUnexpectedly(run, IllegalStateException("The beat writer ended without a result")) }
         } catch (e: CancellationException) {
@@ -647,8 +644,7 @@ public class DefaultPlaySessionFactory(
     private val ids: IdGenerator,
     private val drafter: ResolveDraftingModel,
     private val keepLedger: KeepLedger,
-    private val peopleNow: PeopleNow,
 ) : PlaySession.Factory {
     override fun create(scope: CoroutineScope): PlaySession =
-        DefaultPlaySession(scope, repository, writeBeat, ids, drafter, keepLedger, peopleNow)
+        DefaultPlaySession(scope, repository, writeBeat, ids, drafter, keepLedger)
 }

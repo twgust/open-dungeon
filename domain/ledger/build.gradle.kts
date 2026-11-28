@@ -9,6 +9,5 @@ plugins {
 dependencies {
     api(projects.domain.story)
 
-    testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(testFixtures(projects.domain.story))
 }

@@ -88,9 +88,10 @@ internal object ReadPrompt {
         - record: each new fact worth remembering: events, plans, promises, secrets, who someone is, where something is, how someone has changed. One plain claim each, standing on its own, with names, not pronouns. Leave out what the ledger already holds and passing detail; a quiet beat may record nothing.
           - property: when the fact is something true of someone that can change, such as their age, body, looks, where they are or what they carry, give it a short label and only the new value as its text ("Hair": "short and dyed blue"), with about naming whose it is. Use the label the cast list already shows for the same thing, so the new value takes the old one's place.
           - visible: true for what anyone who sees them can tell, such as looks, clothes or a wound.
-          - knownBy: who surely perceived it as it happened. Those present perceived what was said and done openly; a thought or something done unseen is known by no one else; a whisper only by those who heard it. Someone knows what they did or went through themselves.
+          - involved: everyone who did it, said it, planned it, decided it or went through it knowingly, wherever they were. They know it whether or not they were in the scene: whoever made a plan knows the plan, whoever stayed home knows they stayed home.
+          - knownBy: who else surely perceived it as it happened. Those present perceived what was said and done openly; a thought or something done unseen is known by no one else; a whisper only by those who heard it.
           - unsureOf: who may have perceived it when the story leaves it unclear, such as someone in the next room. They are checked by the player, so use it rather than guess either way.
-          - public: true only for what everyone in the setting knows, whether or not they were there.
+          - public: true for what everyone in the setting knows, whether or not they were there: something done before a crowd, such as a death in a full tavern; news that spreads; a fact of the setting anyone would know.
           - replaces: only when this fact makes a ledger fact no longer true, the two being states of the same thing, such as whether a plan still stands. Most facts replace nothing.
         - tell: when someone learns a ledger fact this beat because they were told, shown, overheard it or worked it out: its handle, who learned it, who told them, and whether it is unclear that they took it in.
         """.trimIndent()
