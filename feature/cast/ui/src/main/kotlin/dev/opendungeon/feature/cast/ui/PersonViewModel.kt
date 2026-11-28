@@ -76,6 +76,7 @@ class PersonViewModel(private val book: CastBook) :
                 is PersonIntent.KnewAllAlong -> book.knewAllAlong(story, person, intent.fact)
                 is PersonIntent.LearnsNow -> book.learnsNow(story, person, intent.fact)
                 is PersonIntent.Confirm -> book.confirm(story, intent.perception)
+                is PersonIntent.Dismiss -> book.dismiss(story, intent.op)
                 else -> return@launch
             }
             if (outcome is Outcome.Failure) {

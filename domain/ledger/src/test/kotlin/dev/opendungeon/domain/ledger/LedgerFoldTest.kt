@@ -236,6 +236,18 @@ class LedgerFoldTest {
         }
 
         @Test
+        fun `a detached op the player lets go stops waiting, and letting go of anything else does nothing`() {
+            val fix = LedgerOp.Amend(id(), Source.Player, FactId("gone"), "anything", null)
+            val ledger = fold(base + fix + LedgerOp.Dismiss(id(), Source.Player, fix.id))
+            assertTrue(ledger.checks.isEmpty())
+
+            val placed = base.first()
+            val untouched = fold(base + LedgerOp.Dismiss(id(), Source.Player, placed.id))
+            assertEquals(fold(base).entries, untouched.entries)
+            assertEquals(fold(base).checks, untouched.checks)
+        }
+
+        @Test
         fun `a property cannot be amended onto a fact about nobody`() {
             val fix = LedgerOp.Amend(id(), Source.Player, fair.id, "Saturday", "Day")
             assertEquals(listOf<Check>(Check.Detached(fix)), fold(base + fix).checks)

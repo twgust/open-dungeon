@@ -97,6 +97,12 @@ private fun Check(check: CheckLine, onIntent: (PersonIntent) -> Unit) {
             is CheckLine.Detached -> {
                 check.what?.let { Text(it, style = Paper.type.cardText, color = colors.ink) }
                 Text(stringResource(R.string.cast_detached), style = Paper.type.caption, color = colors.muted)
+                Actions {
+                    GhostTextButton(
+                        stringResource(R.string.cast_dismiss),
+                        onClick = { onIntent(PersonIntent.Dismiss(check.op)) },
+                    )
+                }
             }
         }
     }

@@ -1,6 +1,7 @@
 package dev.opendungeon.feature.cast.domain
 
 import dev.opendungeon.domain.ledger.FactId
+import dev.opendungeon.domain.ledger.OpId
 import dev.opendungeon.domain.ledger.PerceptionId
 import dev.opendungeon.domain.story.Character
 import dev.opendungeon.domain.story.CharacterId
@@ -140,7 +141,8 @@ public sealed interface CheckLine {
 
     /**
      * An edit whose fact or beat is gone, usually because a beat was written again; [what] it said, when it
-     * was a fact, or `null` for something they learned. Kept so nothing vanishes unseen.
+     * was a fact, or `null` for something they learned. Kept so nothing vanishes unseen, until the player lets
+     * [op] go.
      */
-    public data class Detached(val what: String?) : CheckLine
+    public data class Detached(val op: OpId, val what: String?) : CheckLine
 }

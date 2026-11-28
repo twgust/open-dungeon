@@ -81,6 +81,9 @@ public interface CastBook {
 
     /** An unsure perception was real. */
     public suspend fun confirm(story: StoryId, perception: PerceptionId): Outcome<Unit, StorageError>
+
+    /** The player has seen that [op] lost its place and lets it go; the story is as it was. */
+    public suspend fun dismiss(story: StoryId, op: OpId): Outcome<Unit, StorageError>
 }
 
 @Inject
@@ -163,6 +166,9 @@ public class DefaultCastBook(
 
     override suspend fun confirm(story: StoryId, perception: PerceptionId): Outcome<Unit, StorageError> =
         logs.append(story, listOf(LedgerOp.Confirm(op(), Source.Player, perception)))
+
+    override suspend fun dismiss(story: StoryId, op: OpId): Outcome<Unit, StorageError> =
+        logs.append(story, listOf(LedgerOp.Dismiss(op(), Source.Player, op)))
 
     private suspend fun current(story: StoryId): StoryLedger? = ledgers(story).first()
 

@@ -103,6 +103,7 @@ class DefaultLedgerRepositoryTest {
             LedgerOp.Retract(OpId("12"), Source.Player, FactId("fair")),
             LedgerOp.Unperceive(OpId("13"), Source.Player, PerceptionId("p1")),
             LedgerOp.Confirm(OpId("14"), Source.Player, PerceptionId("p1")),
+            LedgerOp.Dismiss(OpId("15"), Source.Player, OpId("9")),
         )
 
         assertEquals(Outcome.Success(Unit), repository.append(story, ops.take(5)))

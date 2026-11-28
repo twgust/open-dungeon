@@ -39,7 +39,10 @@ internal object SheetViews {
                 changed = now.count { it.source != Source.Creation },
             )
         }
-        return PeopleSheet(read.story.id, read.story.title, rows, ledger.checks.size)
+        // Only what someone's sheet shows, so the count never names a check there is nowhere to settle.
+        val people = read.story.setup.people.map { it.id }
+        val checks = ledger.checks.count { check -> people.any { check.concerns(it) } }
+        return PeopleSheet(read.story.id, read.story.title, rows, checks)
     }
 
     /** [person]'s sheet at the point of order [at], or now when [at] is `null`; `null` when they are not in it. */
@@ -148,10 +151,15 @@ internal object SheetViews {
         }
     }
 
+    private fun Check.concerns(who: CharacterId): Boolean = when (this) {
+        is Check.Unsure -> learned.who == who
+        is Check.Detached -> op.detachedFor(who) != null
+    }
+
     /** The detached op as a check on [who]'s sheet, when it was about them: a fact about them, or a learning. */
     private fun LedgerOp.detachedFor(who: CharacterId): CheckLine.Detached? = when (this) {
-        is LedgerOp.Establish -> CheckLine.Detached(fact.text).takeIf { who in fact.about }
-        is LedgerOp.Perceive -> CheckLine.Detached(null).takeIf { perception.who == who }
+        is LedgerOp.Establish -> CheckLine.Detached(id, fact.text).takeIf { who in fact.about }
+        is LedgerOp.Perceive -> CheckLine.Detached(id, null).takeIf { perception.who == who }
         else -> null
     }
 

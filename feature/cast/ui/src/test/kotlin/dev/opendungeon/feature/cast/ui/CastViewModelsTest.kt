@@ -3,6 +3,7 @@ package dev.opendungeon.feature.cast.ui
 import app.cash.turbine.test
 import dev.opendungeon.core.model.Outcome
 import dev.opendungeon.domain.ledger.FactId
+import dev.opendungeon.domain.ledger.OpId
 import dev.opendungeon.domain.ledger.PerceptionId
 import dev.opendungeon.domain.story.Character
 import dev.opendungeon.domain.story.CharacterId
@@ -73,6 +74,8 @@ class CastViewModelsTest {
             record("learnsNow(${person.value}, ${fact.value})")
 
         override suspend fun confirm(story: StoryId, perception: PerceptionId) = record("confirm(${perception.value})")
+
+        override suspend fun dismiss(story: StoryId, op: OpId) = record("dismiss(${op.value})")
 
         private fun record(change: String): Outcome<Unit, StorageError> {
             changes += change
@@ -152,6 +155,7 @@ class CastViewModelsTest {
             PersonIntent.KnewAllAlong(FactId("f2")),
             PersonIntent.LearnsNow(FactId("f3")),
             PersonIntent.Confirm(PerceptionId("p2")),
+            PersonIntent.Dismiss(OpId("o1")),
         ).forEach(viewModel::onIntent)
 
         assertEquals(
@@ -163,6 +167,7 @@ class CastViewModelsTest {
                 "knewAllAlong(pip, f2)",
                 "learnsNow(pip, f3)",
                 "confirm(p2)",
+                "dismiss(o1)",
             ),
             book.changes,
         )

@@ -55,6 +55,12 @@ public sealed interface LedgerOp {
     /** An unsure perception is sure. */
     public data class Confirm(override val id: OpId, override val source: Source, val perception: PerceptionId) :
         LedgerOp
+
+    /**
+     * The player has seen that [op] lost its place and lets it go: it stops waiting to be checked. The op itself
+     * stays in the log and still does nothing, so a dismissal changes no part of the story.
+     */
+    public data class Dismiss(override val id: OpId, override val source: Source, val op: OpId) : LedgerOp
 }
 
 /** Who wrote an op. For the same target, a later op from the player or the assistant wins. */
@@ -74,5 +80,7 @@ public sealed interface Source {
 public val LedgerOp.isCorrection: Boolean
     get() = when (this) {
         is LedgerOp.Scene, is LedgerOp.Establish, is LedgerOp.Perceive -> false
-        is LedgerOp.Amend, is LedgerOp.Redate, is LedgerOp.Retract, is LedgerOp.Unperceive, is LedgerOp.Confirm -> true
+        is LedgerOp.Amend, is LedgerOp.Redate, is LedgerOp.Retract, is LedgerOp.Unperceive, is LedgerOp.Confirm,
+        is LedgerOp.Dismiss,
+        -> true
     }
