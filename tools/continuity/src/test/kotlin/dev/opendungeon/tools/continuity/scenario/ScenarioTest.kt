@@ -1,10 +1,12 @@
 package dev.opendungeon.tools.continuity.scenario
 
+import dev.opendungeon.tools.continuity.DARK
 import dev.opendungeon.tools.continuity.KAEL
 import dev.opendungeon.tools.continuity.KEY_WITH_MARA
 import dev.opendungeon.tools.continuity.KEY_WITH_YOU
 import dev.opendungeon.tools.continuity.MARA
 import dev.opendungeon.tools.continuity.POISON
+import dev.opendungeon.tools.continuity.linden
 import dev.opendungeon.tools.continuity.saltmere
 import dev.opendungeon.tools.continuity.tinyScenario
 import kotlinx.serialization.SerializationException
@@ -22,6 +24,11 @@ class ScenarioTest {
 
         assertEquals(emptyList(), ScenarioCheck.problems(scenario))
         assertEquals(29, scenario.turns.size)
+    }
+
+    @Test
+    fun `the thoughts-and-time scenario is sound`() {
+        assertEquals(emptyList(), ScenarioCheck.problems(linden()))
     }
 
     @Test
@@ -168,5 +175,95 @@ class ScenarioTest {
             listOf("Turn 't2' has no player line; only the opening may lack one"),
             ScenarioCheck.problems(scenario),
         )
+    }
+
+    @Test
+    fun `what was said aloud is the player's line without its thoughts`() {
+        val turn = ScriptedTurn(
+            TurnId("t1"),
+            player = "*I could run for it.* 'Lovely weather,' I say.",
+            thoughts = listOf("*I could run for it.*"),
+            narration = listOf(Passage("She nods.")),
+            present = setOf(MARA),
+        )
+
+        assertEquals("'Lovely weather,' I say.", turn.spoken)
+        assertFalse(turn.wholeToEveryonePresent)
+        assertEquals(null, turn.copy(player = "*I could run for it.*").spoken)
+    }
+
+    @Test
+    fun `a thought that is not in the player's line is reported`() {
+        val scenario = tinyScenario().let { s ->
+            s.copy(turns = s.turns.map { if (it.id == TurnId("t3")) it.copy(thoughts = listOf("I keep it.")) else it })
+        }
+
+        assertEquals(
+            listOf("A thought of turn 't3' is not copied exactly from its player line"),
+            ScenarioCheck.problems(scenario),
+        )
+    }
+
+    @Test
+    fun `a fact from a turn not everyone perceived whole must say who knows it`() {
+        val scenario = tinyScenario().let { s ->
+            s.copy(facts = s.facts.map { if (it.id == POISON) it.copy(knownBy = null) else it })
+        }
+
+        assertEquals(
+            listOf(
+                "Fact 'poison' is established in 't1', which not everyone present perceived whole; " +
+                    "say who knows it with knownBy",
+            ),
+            ScenarioCheck.problems(scenario),
+        )
+    }
+
+    @Test
+    fun `impossible knowers are reported`() {
+        val scenario = tinyScenario().let { s ->
+            s.copy(
+                facts = s.facts.map {
+                    when (it.id) {
+                        DARK -> it.copy(public = true, knownBy = setOf(KAEL))
+                        POISON -> it.copy(knownBy = setOf(CastId("you")), toldTo = listOf(Telling(KAEL, TurnId("t0"))))
+                        else -> it
+                    }
+                },
+            )
+        }
+
+        assertEquals(
+            listOf(
+                "Fact 'dark' is public, so it cannot also name who knows it",
+                "Fact 'poison' is known by 'you', who is not present when it is established",
+                "Fact 'poison' is told to 'kael' before it is established",
+            ),
+            ScenarioCheck.problems(scenario),
+        )
+    }
+
+    @Test
+    fun `a character knows a fact they perceived, were told, or that everyone knows`() {
+        val scenario = tinyScenario().let { s ->
+            s.copy(
+                facts = s.facts.map {
+                    when (it.id) {
+                        POISON -> it.copy(toldTo = listOf(Telling(KAEL, TurnId("t3"))))
+                        KEY_WITH_YOU -> it.copy(public = true)
+                        else -> it
+                    }
+                },
+            )
+        }
+        val knowledge = Knowledge(scenario)
+        val fact = { id: FactId -> requireNotNull(scenario.fact(id)) }
+
+        assertTrue(knowledge.knows(KAEL, fact(DARK), TurnId("t0")), "perceived")
+        assertFalse(knowledge.knows(KAEL, fact(POISON), TurnId("t2")), "not yet told")
+        assertTrue(knowledge.knows(KAEL, fact(POISON), TurnId("t3")), "told")
+        assertTrue(knowledge.knows(KAEL, fact(KEY_WITH_YOU), TurnId("t2")), "public")
+        assertFalse(knowledge.knowsSuperseded(KAEL, fact(KEY_WITH_YOU), TurnId("t3")), "missed the hand-over")
+        assertTrue(knowledge.knowsSuperseded(MARA, fact(KEY_WITH_YOU), TurnId("t3")), "took the key")
     }
 }

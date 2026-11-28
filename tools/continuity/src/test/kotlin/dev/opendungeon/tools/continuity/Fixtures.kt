@@ -77,7 +77,7 @@ internal fun tinyScenario(probes: List<Probe> = tinyProbes()): Scenario = Scenar
     ),
     facts = listOf(
         Fact(DARK, "The lighthouse is dark.", TurnId("t0")),
-        Fact(POISON, "Mara poisoned the wine.", TurnId("t1")),
+        Fact(POISON, "Mara poisoned the wine.", TurnId("t1"), knownBy = emptySet()),
         Fact(KEY_WITH_YOU, "You have the brass key.", TurnId("t2"), supersededBy = KEY_WITH_MARA),
         Fact(KEY_WITH_MARA, "Mara has the brass key.", TurnId("t3")),
     ),
@@ -106,8 +106,12 @@ internal fun tinyProbes(): List<Probe> = listOf(
     ),
 )
 
-internal fun saltmere(): Scenario =
-    ScenarioCodec.decode(requireNotNull(Scenario::class.java.getResource("/scenarios/saltmere.json")).readText())
+internal fun saltmere(): Scenario = bundled("saltmere")
+
+internal fun linden(): Scenario = bundled("linden")
+
+private fun bundled(id: String): Scenario =
+    ScenarioCodec.decode(requireNotNull(Scenario::class.java.getResource("/scenarios/$id.json")).readText())
 
 internal val SUBJECT = ModelChoice(aiModel("deepseek/deepseek-v4.1-flash"), Tuning())
 internal val JUDGE = ModelChoice(aiModel("z-ai/glm-5.3-flash"), Tuning(temperature = 0.0))

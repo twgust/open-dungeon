@@ -1,6 +1,7 @@
 package dev.opendungeon.tools.continuity.context
 
 import dev.opendungeon.tools.continuity.KAEL
+import dev.opendungeon.tools.continuity.MARA
 import dev.opendungeon.tools.continuity.saltmere
 import dev.opendungeon.tools.continuity.scenario.CastId
 import dev.opendungeon.tools.continuity.scenario.Scenario
@@ -117,13 +118,30 @@ class TranscriptPolicyTest {
 
     @Test
     fun `specs name their policy the way they were written`() {
-        listOf("none", "full", "recent:3", "chars:12000", "perceived/full", "perceived/recent:6").forEach {
+        listOf(
+            "none",
+            "full",
+            "recent:3",
+            "chars:12000",
+            "perceived/full",
+            "perceived/recent:6",
+            "perceived-raw/full",
+            "tagged/full",
+            "perceived/recent:3+common+dated",
+            "none+ledger",
+            "perceived/full+gaps",
+        ).forEach {
             assertEquals(it, policy(it).name)
         }
     }
 
     @ParameterizedTest
-    @ValueSource(strings = ["recent", "recent:0", "chars:-1", "everything", "perceived/", "recent:x"])
+    @ValueSource(
+        strings = [
+            "recent", "recent:0", "chars:-1", "everything", "perceived/", "recent:x", "full+", "full+lore",
+            "full+ledger+dated", "full+common+common",
+        ],
+    )
     fun `malformed specs are refused with a message`(spec: String) {
         val failure = PolicySpec.parse(spec).exceptionOrNull()
 
@@ -141,5 +159,57 @@ class TranscriptPolicyTest {
 
         assertEquals("What nobody saw and heard", block.heading)
         assertEquals("Nothing yet.", block.body)
+    }
+
+    private fun thinking(): Scenario = tinyScenario().let { s ->
+        s.copy(
+            turns = s.turns.map {
+                if (it.id.value == "t3") {
+                    it.copy(player = "*I could keep it.* I give Mara the key.", thoughts = listOf("*I could keep it.*"))
+                } else {
+                    it
+                }
+            },
+        )
+    }
+
+    @Test
+    fun `a perceived policy keeps the player's thoughts from the people present`() = runTest {
+        val block = policy("perceived/full").after(thinking(), turns = 4, Reader.Character(MARA))
+
+        assertTrue("[The player's turn]\nI give Mara the key." in block.body)
+        assertFalse("I could keep it" in block.body)
+    }
+
+    @Test
+    fun `a raw perceived policy hands the people present the line as typed`() = runTest {
+        val block = policy("perceived-raw/full").after(thinking(), turns = 4, Reader.Character(MARA))
+
+        assertTrue("*I could keep it.* I give Mara the key." in block.body)
+        assertFalse("You alone see the phial." in block.body)
+    }
+
+    @Test
+    fun `a tagged policy shows everything, each part marked with who perceived it`() = runTest {
+        val block = policy("tagged/full").after(thinking(), turns = 4, Reader.Character(KAEL))
+
+        assertEquals("The story so far, each part marked with who perceived it", block.heading)
+        assertTrue(block.body.startsWith("Kael knows only the parts marked as perceived by Kael"))
+        assertTrue("[Story, perceived by you, Kael, Mara]\nMara pours the wine." in block.body)
+        assertTrue("[Story, perceived by you]\nYou alone see the phial." in block.body)
+        assertTrue("(Private thought, perceived by no one but you: \"*I could keep it.*\")" in block.body)
+    }
+
+    @Test
+    fun `a turn's story time is shown when it changes`() = runTest {
+        val dated = tinyScenario().let { s ->
+            s.copy(turns = s.turns.mapIndexed { i, t -> t.copy(time = if (i < 2) "Monday" else "Tuesday") })
+        }
+
+        val body = policy("full").after(dated, turns = 4, Reader.Narrator).body
+
+        assertEquals(1, Regex("""\(Monday\)""").findAll(body).count())
+        assertEquals(1, Regex("""\(Tuesday\)""").findAll(body).count())
+        assertTrue(body.startsWith("(Monday)\n[Story]"))
     }
 }

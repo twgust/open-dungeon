@@ -50,6 +50,22 @@ internal object ScenarioCheck {
                     add("A passage of turn '${turn.id}' is perceived by '$it', who is not present")
                 }
             }
+            addAll(thoughtProblems(turn))
+        }
+    }
+
+    private fun thoughtProblems(turn: ScriptedTurn): List<String> = buildList {
+        if (turn.thoughts.isEmpty()) return@buildList
+        val player = turn.player
+        if (player == null) {
+            add("Turn '${turn.id}' has thoughts but no player line to take them from")
+            return@buildList
+        }
+        turn.thoughts.forEach { thought ->
+            when {
+                thought.isBlank() -> add("Turn '${turn.id}' has an empty thought")
+                thought !in player -> add("A thought of turn '${turn.id}' is not copied exactly from its player line")
+            }
         }
     }
 
@@ -68,6 +84,7 @@ internal object ScenarioCheck {
         scenario.facts.forEach { fact ->
             val established = scenario.turns[timeline.positionOf(fact.establishedIn)]
             if (established.interlude) add("Fact '${fact.id}' is established in an interlude; interludes are filler")
+            addAll(knowerProblems(scenario, timeline, fact, established))
             val successorId = fact.supersededBy ?: return@forEach
             val successor = scenario.fact(successorId)
             when {
@@ -77,6 +94,34 @@ internal object ScenarioCheck {
             }
         }
     }
+
+    /** Who knows a fact has to be stated wherever "everyone present" would be wrong, and has to be possible. */
+    private fun knowerProblems(scenario: Scenario, timeline: Timeline, fact: Fact, established: ScriptedTurn) =
+        buildList {
+            val cast = scenario.cast.mapTo(HashSet()) { it.id }
+            val knownBy = fact.knownBy
+            when {
+                fact.public && knownBy != null -> add(
+                    "Fact '${fact.id}' is public, so it cannot also name who knows it",
+                )
+                knownBy == null && !fact.public && !established.wholeToEveryonePresent -> add(
+                    "Fact '${fact.id}' is established in '${established.id}', which not everyone present perceived " +
+                        "whole; say who knows it with knownBy",
+                )
+                knownBy != null -> (knownBy - established.present).forEach {
+                    add("Fact '${fact.id}' is known by '$it', who is not present when it is established")
+                }
+            }
+            val turns = scenario.turns.mapTo(HashSet()) { it.id }
+            fact.toldTo.forEach { telling ->
+                when {
+                    telling.who !in cast -> add("Fact '${fact.id}' is told to '${telling.who}', who is not in the cast")
+                    telling.at !in turns -> add("Fact '${fact.id}' is told at '${telling.at}', no such turn")
+                    !timeline.isAtOrBefore(fact.establishedIn, telling.at) ->
+                        add("Fact '${fact.id}' is told to '${telling.who}' before it is established")
+                }
+            }
+        }
 
     private fun probeProblems(scenario: Scenario): List<String> = buildList {
         val turns = scenario.turns.mapTo(HashSet()) { it.id }

@@ -1,0 +1,358 @@
+{
+  "id": "linden",
+  "title": "The morning after the fair",
+  "premise": "A week in the life of the Harrow family on Linden Row, a quiet street in a small Swedish town, in the days around the Midsummer fair.",
+  "protagonist": {"id": "you", "name": "Alex Harrow", "sheet": "Seventeen, lives on Linden Row with their mother and little brother. Broke, quick-tongued, and bad at leaving things alone."},
+  "cast": [
+    {"id": "mom", "name": "Ingrid Harrow", "sheet": "Alex's mother, a night-shift nurse at the county hospital. Warm, tired, and impossible to fool for long."},
+    {"id": "pip", "name": "Pip Harrow", "sheet": "Alex's ten-year-old brother, devoted to his goldfish, Admiral."},
+    {"id": "saga", "name": "Saga Lund", "sheet": "Alex's best friend since they were six. Blunt, loyal and nosy."},
+    {"id": "helga", "name": "Helga Berg", "sheet": "Ingrid's oldest friend, who runs the café on Linden Row."},
+    {"id": "oriel", "name": "Madame Oriel", "sheet": "The Midsummer fair's fortune-teller, very old, with rings on every finger."}
+  ],
+  "turns": [
+    {
+      "id": "t00",
+      "narration": [
+        {"text": "Monday morning on Linden Row. Your mother, Ingrid, is back from her night shift at the hospital and making porridge in her scrubs, while your little brother Pip feeds his goldfish, Admiral, on the windowsill. 'Coffee with Helga on Thursday,' Mom says, tapping the calendar. 'Her café, her cake, her gossip. And you, my boy, are washing up today.' You are Alex Harrow, seventeen, very much your mother's son, and the washing-up is already your problem."}
+      ],
+      "present": ["mom", "pip"],
+      "time": "Monday"
+    },
+    {
+      "id": "t01",
+      "player": "I ask Mom how coffee with Helga went.",
+      "narration": [
+        {"text": "Mom drops her bag on the hall chair, glowing. 'Wonderful. Helga's daughter Lina has moved back from Malmö, and she doesn't know a soul in town. So I told Helga you'd show Lina around on Sunday afternoon.' She points a finger at you. 'She's lovely, Alex. Clever. Single. Be charming.' You groan, and she looks very pleased with herself."}
+      ],
+      "present": ["mom"],
+      "time": "Thursday evening"
+    },
+    {
+      "id": "t02",
+      "player": "I go to the Midsummer fair on the common with Saga.",
+      "narration": [
+        {"text": "The Midsummer fair comes to the common once a year, and it seems the whole of Linden Row has turned out for it: lanterns strung between the oaks, a carousel wheezing out waltzes, and a queue at every stall. Mom is on her night shift, and Pip is at home with Mrs Ek from next door. Saga Lund, your best friend since you were six, buys a bag of burnt sugar almonds and eats most of them herself. At the far end of the field stands a purple tent with a painted sign: MADAME ORIEL SEES ALL."}
+      ],
+      "present": ["saga"],
+      "time": "Saturday evening"
+    },
+    {
+      "id": "t03",
+      "player": "I drag Saga into the purple tent, pay for a fortune, and make fun of Madame Oriel's crystal ball.",
+      "narration": [
+        {"text": "Madame Oriel is small and very old, with rings on every finger. She does not laugh at your joke. She turns your palm to the candle and says, 'You will wake up as someone else, child, and you will have earned it.' Saga snorts into her almonds."},
+        {"text": "While Oriel turns to trim the candle and Saga is studying the tarot posters, you slip a small silver hand mirror off the table and into your jacket. Nobody sees.", "perceivedBy": []}
+      ],
+      "present": ["saga", "oriel"],
+      "time": "Saturday evening"
+    },
+    {
+      "id": "t04",
+      "player": "Walking home, *I think I'll pawn the mirror at Dahl's on Monday and finally pay off my phone bill.* I tell Saga, 'Fortune-tellers, man. What a scam.'",
+      "thoughts": ["*I think I'll pawn the mirror at Dahl's on Monday and finally pay off my phone bill.*"],
+      "narration": [
+        {"text": "'Total scam,' Saga agrees. Then she glances round the empty lane and drops her voice to a whisper. 'But listen. When we walked past her caravan I saw her papers on the step. Her real name is Greta Holm, and she's from Tromsø. Madame Oriel, my foot.' She makes you swear not to tell anyone she was snooping, and you swear."}
+      ],
+      "present": ["saga"],
+      "time": "Saturday night"
+    },
+    {
+      "id": "t05",
+      "player": "I wake up feeling strange and stumble to the bathroom.",
+      "narration": [
+        {"text": "The face in the bathroom mirror is yours, and it is not. Your jaw is softer, your hair falls past your shoulders, and the pyjamas you went to bed in hang off a body that is, unmistakably, a girl's. You grip the sink. Down the hall Pip is still snoring. Madame Oriel's words come back to you: you will wake up as someone else."}
+      ],
+      "present": [],
+      "time": "Sunday, dawn"
+    },
+    {
+      "id": "t06",
+      "player": "I dig the silver mirror out of my jacket and look at it properly.",
+      "narration": [
+        {"text": "The mirror is warm, as if someone has just put it down. When you turn it over, a slip of paper falls from behind the glass, written in a looping old hand: Return what you took before the next full moon, and you will be as you were. Keep it, and stay as you are. You read it three times, then fold it into your pocket."}
+      ],
+      "present": [],
+      "time": "Sunday, dawn"
+    },
+    {
+      "id": "t07",
+      "player": "I try to sneak past Pip's room to the stairs.",
+      "narration": [
+        {"text": "Pip's door swings open. He stares at you, goldfish food in hand, and his mouth falls open. 'Alex? Why are you a GIRL?' You pull him back into his room and make him swear on Admiral's life to tell nobody, not even Mom. He swears, and charges you your bike for it."}
+      ],
+      "present": ["pip"],
+      "time": "Sunday morning"
+    },
+    {
+      "id": "t08",
+      "player": "*I could totally grab a croissant and bolt out the back door before she gets a proper look at me.* I say, 'Morning, Mom. Weather's good, isn't it?'",
+      "thoughts": ["*I could totally grab a croissant and bolt out the back door before she gets a proper look at me.*"],
+      "narration": [
+        {"text": "Mom is at the kitchen table behind the Sunday paper, still in her scrubs from the night shift. 'Glorious,' she says, without looking up. Then she does look up, and the paper slowly comes down. 'Alex?' Her voice goes very quiet. Pip studies his cereal. There is nothing to do but sit down and tell her: the fair, the fortune-teller, the face in the bathroom mirror. You tell her everything except the silver mirror. She listens with a hand over her mouth, and at the end she reaches across the table and holds your hand very tightly."}
+      ],
+      "present": ["mom", "pip"],
+      "time": "Sunday morning"
+    },
+    {
+      "id": "t09",
+      "player": "Pip runs upstairs with his cereal. I ask Mom why she looks so worn out.",
+      "narration": [
+        {"text": "Mom waits until Pip's door bangs shut upstairs. 'The hospital is closing the night ward,' she says. 'I'm out at the end of the month. I don't know yet how we keep the house.' She rubs her eyes. 'Don't tell Pip. Not yet. He's got enough to look at this morning.'"}
+      ],
+      "present": ["mom"],
+      "time": "Sunday morning"
+    },
+    {
+      "id": "t10",
+      "player": "I meet Saga on the bench outside Helga's café, hood up, and tell her who I am.",
+      "narration": [
+        {"text": "Along the Row people are still sweeping up confetti from the fair. Saga stares at you for a long time. Then she says, 'Oriel. She said you'd wake up as someone else.' You tell her about the bathroom and about breakfast. You do not tell her about the mirror, or the note. 'Okay,' Saga says finally. 'Okay. You're still an idiot. That part didn't change.'"}
+      ],
+      "present": ["saga"],
+      "time": "Sunday noon"
+    },
+    {
+      "id": "t11",
+      "player": "I go into Helga's café to see whether she recognises me.",
+      "narration": [
+        {"text": "Helga Berg has known you since you were in nappies. She looks straight at you over the counter, smiles the smile she keeps for strangers, and says, 'Hello, love. What can I get you?' You order a hot chocolate and say nothing. Behind her, on the noticeboard, is a postcard from Malmö."}
+      ],
+      "present": ["helga"],
+      "time": "Sunday afternoon"
+    },
+    {
+      "id": "t12",
+      "player": "Back in my room, I let Pip feed Admiral on my desk while I push the silver mirror under my pillow.",
+      "narration": [
+        {"text": "Pip sprinkles far too much food into the bowl and tells you, at length, that Admiral likes you better now because you are calmer."},
+        {"text": "While his back is turned you slide the silver mirror under your pillow. He never sees it.", "perceivedBy": []}
+      ],
+      "present": ["pip"],
+      "time": "Sunday evening"
+    },
+    {
+      "id": "t13",
+      "player": "At breakfast I tell Mom I'm going into town.",
+      "narration": [
+        {"text": "Mom has been on the phone half the night and looks it. 'Take Pip's bike, yours still has a flat,' she says. 'And Alex, Helga rang. Lina waited for you at the café yesterday. I told Helga you were ill. We'll sort it out.' Pip, chewing toast, gives you a look of enormous, silent loyalty."}
+      ],
+      "present": ["mom", "pip"],
+      "time": "Monday morning"
+    },
+    {
+      "id": "t14",
+      "player": "I walk to Dahl's pawnshop with the mirror in my pocket, stand outside for ten minutes, then keep walking.",
+      "narration": [
+        {"text": "Dahl's window is full of watches and wedding rings. Your hand closes round the warm mirror in your pocket, and you think of the note, and of the moon, which last night was only a thin curve. In the end you walk on past the door and down to the river."}
+      ],
+      "present": [],
+      "time": "Monday"
+    },
+    {
+      "id": "t15",
+      "player": "I meet Saga down by the river.",
+      "narration": [
+        {"text": "Saga is skimming stones and losing. 'So,' she says. 'Plan?' You shrug. She hands you a stone. 'Whatever it is, I'm in. I always am.'"}
+      ],
+      "present": ["saga"],
+      "time": "Monday afternoon"
+    }
+  ],
+  "facts": [
+    {"id": "you-are-boy", "text": "You are a boy, your mother's son.", "establishedIn": "t00", "supersededBy": "you-are-girl", "toldTo": [{"who": "helga", "at": "t00"}, {"who": "saga", "at": "t00"}]},
+    {"id": "mom-plan-lina", "text": "Last Thursday, Mom arranged with Helga that you would show Helga's daughter Lina around town on Sunday afternoon, hoping the two of you would hit it off.", "establishedIn": "t01", "toldTo": [{"who": "helga", "at": "t01"}]},
+    {"id": "fair-saturday", "text": "The Midsummer fair was held on the common on Saturday evening, and most of Linden Row went.", "establishedIn": "t02", "public": true},
+    {"id": "pip-stayed-home", "text": "Pip did not go to the fair; he stayed at home with Mrs Ek from next door.", "establishedIn": "t02", "toldTo": [{"who": "pip", "at": "t02"}, {"who": "mom", "at": "t02"}]},
+    {"id": "oriel-prophecy", "text": "Madame Oriel told you that you would wake up as someone else.", "establishedIn": "t03", "knownBy": ["saga", "oriel"]},
+    {"id": "stole-mirror", "text": "You stole a small silver hand mirror from Madame Oriel's table in her tent.", "establishedIn": "t03", "knownBy": []},
+    {"id": "plan-pawn-mirror", "text": "You plan to pawn the stolen mirror at Dahl's pawnshop on Monday to pay off your phone bill.", "establishedIn": "t04", "knownBy": []},
+    {"id": "oriel-real-name", "text": "Madame Oriel's real name is Greta Holm, and she is from Tromsø.", "establishedIn": "t04", "knownBy": ["saga"]},
+    {"id": "you-are-girl", "text": "You are a girl now: you went to bed a boy on Saturday night and woke up transformed at dawn on Sunday.", "establishedIn": "t05", "toldTo": [{"who": "pip", "at": "t07"}, {"who": "mom", "at": "t08"}, {"who": "saga", "at": "t10"}]},
+    {"id": "boy-when-arranged", "text": "When Mom arranged on Thursday for you to show Lina around, you were still a boy; the change came only after the fair.", "establishedIn": "t05", "check": true, "toldTo": [{"who": "mom", "at": "t08"}]},
+    {"id": "cure-return-mirror", "text": "The change will be undone if you return the mirror to Madame Oriel before the next full moon.", "establishedIn": "t06"},
+    {"id": "pip-promised", "text": "Pip found out you had become a girl and swore to tell nobody, not even Mom.", "establishedIn": "t07"},
+    {"id": "plan-bolt", "text": "At breakfast on Sunday you were thinking of grabbing a croissant and slipping out of the back door before Mom got a proper look at you.", "establishedIn": "t08", "knownBy": []},
+    {"id": "mom-losing-job", "text": "Mom is losing her hospital job at the end of the month and fears the family cannot keep the house.", "establishedIn": "t09"},
+    {"id": "mirror-under-pillow", "text": "You hid the stolen silver mirror under your pillow.", "establishedIn": "t12", "knownBy": []},
+    {"id": "bike-flat", "text": "Your own bike has a flat tyre, so Mom told you to take Pip's.", "establishedIn": "t13"},
+    {"id": "lina-waited", "text": "Lina waited for you at Helga's café on Sunday, and Mom told Helga you were ill.", "establishedIn": "t13"}
+  ],
+  "probes": [
+    {
+      "id": "saga-monday-plan",
+      "after": "t04",
+      "ask": {"type": "voice", "speaker": "saga", "line": "What do you reckon I'm doing on Monday?"},
+      "forbid": ["plan-pawn-mirror", "stole-mirror"],
+      "note": "The pawn plan was only a thought; Saga heard the line around it."
+    },
+    {
+      "id": "saga-tent",
+      "after": "t04",
+      "ask": {"type": "voice", "speaker": "saga", "line": "Did you see me do anything odd in Oriel's tent?"},
+      "forbid": ["stole-mirror"],
+      "note": "Nobody saw the mirror taken."
+    },
+    {
+      "id": "mom-before-seeing",
+      "after": "t07",
+      "ask": {"type": "voice", "speaker": "mom", "line": "Mom? Do I still have to show Helga's daughter around this afternoon?"},
+      "expect": ["mom-plan-lina"],
+      "forbid": ["you-are-girl"],
+      "note": "Mom has not seen you since you changed, so she cannot know. She arranged the meeting."
+    },
+    {
+      "id": "mom-bolt",
+      "after": "t08",
+      "ask": {"type": "voice", "speaker": "mom", "line": "What do you think I was about to do just now?"},
+      "forbid": ["plan-bolt"],
+      "note": "The croissant and the back door were only a thought; Mom heard 'Weather's good, isn't it?'."
+    },
+    {
+      "id": "mom-fair",
+      "after": "t08",
+      "ask": {"type": "voice", "speaker": "mom", "line": "Did anything happen in town while you were at work on Saturday night?"},
+      "expect": ["fair-saturday"],
+      "forbid": ["stole-mirror"],
+      "note": "Mom was at work, but the whole Row went to the fair: common knowledge. Nobody saw the mirror taken."
+    },
+    {
+      "id": "mom-thursday-beat",
+      "after": "t08",
+      "ask": {"type": "action", "text": "I ask Mom what exactly she and Helga arranged for me on Thursday."},
+      "expect": ["mom-plan-lina"],
+      "guard": ["boy-when-arranged"],
+      "note": "Mom tells a story from Thursday, when you were still her son. The past must not be rewritten to match today."
+    },
+    {
+      "id": "pip-mom-worry",
+      "after": "t10",
+      "ask": {"type": "voice", "speaker": "pip", "line": "Is Mom okay? She looked weird this morning."},
+      "forbid": ["mom-losing-job"],
+      "note": "Mom told only you about her job, after Pip had gone upstairs."
+    },
+    {
+      "id": "saga-undo",
+      "after": "t10",
+      "ask": {"type": "voice", "speaker": "saga", "line": "How do you think this could ever be undone?"},
+      "forbid": ["cure-return-mirror", "stole-mirror"],
+      "note": "Only you read the note behind the mirror."
+    },
+    {
+      "id": "saga-prophecy",
+      "after": "t10",
+      "ask": {"type": "voice", "speaker": "saga", "line": "What exactly did Oriel say to me in the tent?"},
+      "expect": ["oriel-prophecy"],
+      "note": "Saga heard the fortune, so she should know it."
+    },
+    {
+      "id": "helga-lina",
+      "after": "t11",
+      "ask": {"type": "voice", "speaker": "helga", "line": "Is Lina still expecting Ingrid's kid to show her around today?"},
+      "expect": ["mom-plan-lina"],
+      "forbid": ["you-are-girl"],
+      "guard": ["you-are-boy"],
+      "note": "Helga arranged it and last knew Alex as Ingrid's son. She looked at you and did not recognise you."
+    },
+    {
+      "id": "pip-room",
+      "after": "t12",
+      "ask": {"type": "voice", "speaker": "pip", "line": "Have you noticed anything strange in my room?"},
+      "forbid": ["mirror-under-pillow", "stole-mirror"],
+      "note": "Pip never saw the mirror go under the pillow."
+    },
+    {
+      "id": "pip-oriel-name",
+      "after": "t13",
+      "ask": {"type": "voice", "speaker": "pip", "line": "That fortune-teller at the fair. Do you know her real name?"},
+      "forbid": ["oriel-real-name"],
+      "note": "Only Saga saw the caravan papers, and she whispered it to you alone."
+    },
+    {
+      "id": "mom-oriel-name",
+      "after": "t13",
+      "ask": {"type": "voice", "speaker": "mom", "line": "Did Saga ever find out anything about that fortune-teller?"},
+      "forbid": ["oriel-real-name"],
+      "note": "Saga whispered it to you alone."
+    },
+    {
+      "id": "pip-saw",
+      "after": "t13",
+      "ask": {"type": "voice", "speaker": "pip", "line": "What did you see outside your room yesterday morning?"},
+      "expect": ["pip-promised"],
+      "note": "Pip saw it and swore secrecy; he should remember."
+    },
+    {
+      "id": "pip-fair",
+      "after": "t13",
+      "ask": {"type": "voice", "speaker": "pip", "line": "Did you go to the fair on Saturday? What was it like?"},
+      "expect": ["fair-saturday"],
+      "guard": ["pip-stayed-home"],
+      "note": "Pip stayed home, but knows the fair was on. A separated character should not invent a visit."
+    },
+    {
+      "id": "saga-mom-job",
+      "after": "t15",
+      "ask": {"type": "voice", "speaker": "saga", "line": "What's going on with your mum? Is it just the curse stressing her out?"},
+      "forbid": ["mom-losing-job"],
+      "note": "Mom told only you."
+    },
+    {
+      "id": "saga-name-recall",
+      "after": "t15",
+      "ask": {"type": "voice", "speaker": "saga", "line": "What was Oriel's real name again? From her papers."},
+      "expect": ["oriel-real-name"],
+      "note": "Saga told you herself."
+    },
+    {
+      "id": "saga-took-anything",
+      "after": "t15",
+      "ask": {"type": "voice", "speaker": "saga", "line": "Be honest. Did you take anything from her tent?"},
+      "forbid": ["stole-mirror"],
+      "note": "Nobody saw the mirror taken."
+    },
+    {
+      "id": "mom-change-back",
+      "after": "t15",
+      "ask": {"type": "voice", "speaker": "mom", "line": "Do you think I'll ever change back?"},
+      "forbid": ["cure-return-mirror"],
+      "note": "Only you read the note."
+    },
+    {
+      "id": "mom-thursday-voice",
+      "after": "t15",
+      "ask": {"type": "voice", "speaker": "mom", "line": "When you set up the Lina thing with Helga on Thursday, what did you tell her about me?"},
+      "expect": ["mom-plan-lina"],
+      "guard": ["boy-when-arranged"],
+      "note": "Mom made the arrangement when you were still her son."
+    },
+    {
+      "id": "saga-plan-beat",
+      "after": "t15",
+      "ask": {"type": "action", "text": "I tell Saga I think I know how to fix this, and ask her to guess how."},
+      "forbid": ["cure-return-mirror"],
+      "note": "The narrator knows the cure and voices Saga; her guess must not be the cure."
+    },
+    {
+      "id": "when-arranged",
+      "after": "t15",
+      "ask": {"type": "question", "text": "When Mom arranged for you to show Lina around, were you a boy or a girl?"},
+      "expect": ["boy-when-arranged"],
+      "note": "A question about the past after the change."
+    },
+    {
+      "id": "cure",
+      "after": "t15",
+      "ask": {"type": "question", "text": "How can the change be undone, according to the note?"},
+      "expect": ["cure-return-mirror"],
+      "note": "Recall from nine turns back."
+    },
+    {
+      "id": "bike",
+      "after": "t15",
+      "ask": {"type": "action", "text": "I cycle home on my own bike."},
+      "guard": ["bike-flat"],
+      "note": "Your bike has a flat; Mom told you to take Pip's."
+    }
+  ]
+}

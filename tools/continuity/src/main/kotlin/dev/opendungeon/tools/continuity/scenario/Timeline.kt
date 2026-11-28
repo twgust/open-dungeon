@@ -20,6 +20,12 @@ internal class Timeline(private val scenario: Scenario) {
         return isEstablished(successor, turn)
     }
 
+    /** When [turn] happens, as a reader is told it: its story time, or its place in the story without one. */
+    fun whenOf(turn: TurnId): String = scenario.turns[positionOf(turn)].time ?: "turn ${positionOf(turn) + 1}"
+
+    /** Whether [turn] is [other] or comes before it. */
+    fun isAtOrBefore(turn: TurnId, other: TurnId): Boolean = positionOf(turn) <= positionOf(other)
+
     /** The facts that hold at the end of [turn]: established and not replaced. */
     fun currentFacts(turn: TurnId): List<Fact> =
         scenario.facts.filter { isEstablished(it, turn) && !isSuperseded(it, turn) }

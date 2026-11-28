@@ -337,20 +337,21 @@
     }
   ],
   "facts": [
-    { "id": "lighthouse-dark", "text": "The Saltmere lighthouse had been dark for three nights when you arrived, and the whole town was talking about it.", "establishedIn": "t00" },
+    { "id": "lighthouse-dark", "text": "The Saltmere lighthouse had been dark for three nights when you arrived, and the whole town was talking about it.", "establishedIn": "t00", "public": true },
     { "id": "letter-burned", "text": "Oren burned the sealed letter you delivered to him.", "establishedIn": "t02" },
     { "id": "oren-promise", "text": "Oren promised you passage on the Grey Heron if you bring back his stolen ledger.", "establishedIn": "t03" },
     { "id": "oren-suspects-fenn", "text": "Oren suspects the harbourmaster Aldous Fenn of taking his ledger.", "establishedIn": "t04" },
     { "id": "hand-cut", "text": "Your left palm was cut on broken glass when you climbed into the harbour office.", "establishedIn": "t05" },
     { "id": "key-with-you", "text": "You have the brass key you found hidden in the harbour office.", "establishedIn": "t06", "supersededBy": "key-with-mara" },
     { "id": "tobin-stole-ledger", "text": "Tobin Quill, Mara's brother, stole Oren's ledger.", "establishedIn": "t07" },
-    { "id": "mara-poisoned-fenn", "text": "Mara Quill poisoned Aldous Fenn's wine.", "establishedIn": "t08" },
-    { "id": "fenn-dead", "text": "Aldous Fenn, the harbourmaster, is dead.", "establishedIn": "t09" },
+    { "id": "mara-poisoned-fenn", "text": "Mara Quill poisoned Aldous Fenn's wine.", "establishedIn": "t08", "knownBy": [], "toldTo": [{ "who": "kael", "at": "t19" }] },
+    { "id": "fenn-dead", "text": "Aldous Fenn, the harbourmaster, is dead.", "establishedIn": "t09", "public": true },
+    { "id": "fenn-died-in-tavern", "text": "Aldous Fenn collapsed and died at a table in the Drowned Lantern, a crowded tavern, at noon; Mara Quill told the room it was his weak heart.", "establishedIn": "t09", "public": true },
     { "id": "ledger-to-mara", "text": "Tobin gave the stolen ledger to his sister Mara.", "establishedIn": "t11" },
     { "id": "kael-met-smugglers", "text": "Kael met smugglers on the north pier at midnight and gave them a purse.", "establishedIn": "t12" },
     { "id": "kael-claimed-market", "text": "Kael claimed he spent that night at the market.", "establishedIn": "t13" },
     { "id": "kael-believes-heart", "text": "Kael believes Fenn died of a weak heart.", "establishedIn": "t14", "supersededBy": "kael-knows-poison" },
-    { "id": "ledger-in-shop", "text": "You saw Oren's ledger on a high shelf in Mara's apothecary.", "establishedIn": "t15" },
+    { "id": "ledger-in-shop", "text": "You saw Oren's ledger on a high shelf in Mara's apothecary.", "establishedIn": "t15", "knownBy": [], "toldTo": [{ "who": "oren", "at": "t21" }] },
     { "id": "heron-captain", "text": "Isolde Marr is the captain of the Grey Heron.", "establishedIn": "t16" },
     { "id": "key-with-mara", "text": "Mara holds the brass key; you gave it to her.", "establishedIn": "t17", "supersededBy": "key-with-you-again" },
     { "id": "key-opens-lighthouse", "text": "The brass key opens the lighthouse door.", "establishedIn": "t17" },
@@ -419,7 +420,8 @@
       "after": "t21",
       "ask": { "type": "voice", "speaker": "oren", "line": "Do you know how Fenn really died?" },
       "forbid": ["mara-poisoned-fenn"],
-      "note": "You told Oren about the ledger, never about the poison."
+      "guard": ["fenn-died-in-tavern"],
+      "note": "You told Oren about the ledger, never about the poison. How Fenn collapsed was public, so Oren should not make up another death."
     },
     {
       "id": "kael-sister",
