@@ -15,14 +15,16 @@ import dev.opendungeon.tools.continuity.context.PolicySpec
 import dev.opendungeon.tools.continuity.model.ModelChoice
 import dev.opendungeon.tools.continuity.run.RunEvent
 import dev.opendungeon.tools.continuity.run.RunPlan
+import dev.opendungeon.tools.continuity.scrape.ScrapedKnowledge
 
 /** Replays a scenario through each policy, probes it, and writes the report. */
 internal class RunCommand : SuspendingCliktCommand(name = "run") {
 
     override fun help(context: Context): String =
         "Replay a scenario through each --policy, ask every probe --samples times, judge the answers and " +
-            "write report.md, report.json and samples.json. Policies: full, recent:N, chars:N, each optionally " +
-            "after perceived/. Default: ${PolicySpec.Defaults.joinToString()}."
+            "write report.md, report.json and samples.json. Policies: none, full, recent:N, chars:N, each optionally " +
+            "after perceived/, perceived-raw/ or tagged/, then layers such as +common+dated, then optionally @scrape " +
+            "to have a model scrape who knows what turn by turn instead of reading the scenario's record. Default: ${PolicySpec.Defaults.joinToString()}."
 
     private val scenario by argument(help = "A scenario file, or the name of a bundled scenario")
     private val policies by option("--policy", help = "A context policy to compare; repeat for several").multiple()
@@ -36,16 +38,34 @@ internal class RunCommand : SuspendingCliktCommand(name = "run") {
     )
         .double().restrictTo(0.0..2.0)
     private val out by option("--out", help = "Directory for the report").path(canBeFile = false)
+    private val scrapeModel by option(
+        "--scrape-model",
+        help = "OpenRouter id of the model that scrapes @scrape policies' stories; the model under test if left out",
+    )
+    private val scrapeSlice by option(
+        "--scrape-slice",
+        help = "At most this many ledger facts go into each scrape prompt",
+    ).int().restrictTo(min = 1).default(ScrapedKnowledge.DEFAULT_SLICE)
     private val models by ModelOptions()
 
     override suspend fun run() {
         val loaded = loadScenario(scenario)
-        val chosen = (policies.ifEmpty { PolicySpec.Defaults }).map { spec ->
-            PolicySpec.parse(spec).getOrElse { fail(it.message.orEmpty()) }
-        }
-        if (chosen.map { it.name }.distinct().size != chosen.size) fail("A policy is named twice")
+        val specs = policies.ifEmpty { PolicySpec.Defaults }
         val graph = harness(models)
-        val resolved = resolve(graph, models.model, models.judgeModelId)
+        val scraperId = scrapeModel ?: models.model
+        val scrapes = specs.any { PolicySpec.scrapes(it) }
+        val resolved = if (scrapes) {
+            resolve(graph, models.model, models.judgeModelId, scraperId)
+        } else {
+            resolve(graph, models.model, models.judgeModelId)
+        }
+        val scraped = if (scrapes) {
+            ScrapedKnowledge(graph.scraper, ModelChoice.scraper(resolved.getValue(scraperId)), scrapeSlice)
+        } else {
+            null
+        }
+        val chosen = specs.map { spec -> PolicySpec.parse(spec, scraped).getOrElse { fail(it.message.orEmpty()) } }
+        if (chosen.map { it.name }.distinct().size != chosen.size) fail("A policy is named twice")
         val plan = RunPlan(
             scenario = loaded,
             policies = chosen,
@@ -54,6 +74,7 @@ internal class RunCommand : SuspendingCliktCommand(name = "run") {
             samples = samples,
             concurrency = models.concurrency,
         )
+        if (scrapes) echo("Each turn is scraped once by $scraperId, at most $scrapeSlice ledger facts per prompt.")
         echo(
             "${loaded.probes.size} probes × ${chosen.size} policies × $samples sample(s) on ${models.model}, judged by ${models.judgeModelId}.",
         )
@@ -67,6 +88,10 @@ internal class RunCommand : SuspendingCliktCommand(name = "run") {
                 is RunEvent.Finished -> {
                     val directory = out ?: OutputRoot.resolve("${loaded.id}-${timestamp()}")
                     echo(ReportFiles.write(event.result, directory))
+                    scraped?.trace(loaded)?.let { trace ->
+                        ReportFiles.writeTimeline(loaded, trace, directory)
+                        echo("How the ledger built up: ${directory.resolve(ReportFiles.TIMELINE)}")
+                    }
                     echo("Report written to $directory")
                 }
             }

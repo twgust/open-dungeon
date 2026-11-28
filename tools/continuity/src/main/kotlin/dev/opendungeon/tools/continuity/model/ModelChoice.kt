@@ -28,6 +28,9 @@ internal data class ModelChoice(val model: AiModel, val tuning: Tuning) {
             Tuning(temperature = temperature, maxTokens = ANSWER_TOKENS, reasoning = reasoning.on(model)),
         )
 
+        /** How the scraper is called: like the judge, as steady as the model allows and without thinking where it can stop. */
+        fun scraper(model: AiModel): ModelChoice = judge(model)
+
         /** How the judge is called: as deterministic as the model allows, and without thinking where it can stop. */
         fun judge(model: AiModel): ModelChoice =
             ModelChoice(model, Tuning(temperature = 0.0, reasoning = ReasoningChoice.Least.on(model)))

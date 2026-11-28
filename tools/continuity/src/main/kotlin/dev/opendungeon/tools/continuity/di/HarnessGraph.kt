@@ -7,6 +7,7 @@ import dev.opendungeon.tools.continuity.pad.PadScenario
 import dev.opendungeon.tools.continuity.run.ContinuityRun
 import dev.opendungeon.tools.continuity.run.RejudgeRun
 import dev.opendungeon.tools.continuity.scenario.VerifyFacts
+import dev.opendungeon.tools.continuity.scrape.TurnScraper
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.DependencyGraph
 import dev.zacsweers.metro.Provides
@@ -23,6 +24,7 @@ internal interface HarnessGraph {
     val pad: PadScenario
     val verify: VerifyFacts
     val models: ModelResolver
+    val scraper: TurnScraper
 
     @DependencyGraph.Factory
     fun interface Factory {

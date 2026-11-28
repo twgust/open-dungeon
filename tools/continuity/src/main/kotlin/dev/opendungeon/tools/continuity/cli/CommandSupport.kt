@@ -82,4 +82,4 @@ internal val OutputRoot: Path = Path("build", "continuity")
 internal fun fail(message: String): Nothing = throw PrintMessage(message, statusCode = 1, printError = true)
 
 /** Scenarios that ship with the harness, by the name `run` and `pad` accept. */
-private val BUNDLED = listOf("saltmere")
+private val BUNDLED = listOf("saltmere", "linden")

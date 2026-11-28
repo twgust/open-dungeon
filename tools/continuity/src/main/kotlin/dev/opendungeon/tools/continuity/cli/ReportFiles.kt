@@ -1,9 +1,12 @@
 package dev.opendungeon.tools.continuity.cli
 
 import dev.opendungeon.tools.continuity.report.ContinuityReport
+import dev.opendungeon.tools.continuity.report.LedgerTimeline
 import dev.opendungeon.tools.continuity.report.MarkdownReport
 import dev.opendungeon.tools.continuity.run.ProbeSample
 import dev.opendungeon.tools.continuity.run.RunResult
+import dev.opendungeon.tools.continuity.scenario.Scenario
+import dev.opendungeon.tools.continuity.scrape.ScrapeTrace
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
@@ -15,6 +18,8 @@ import java.time.Instant
 internal object ReportFiles {
     const val REPORT = "report.json"
     const val SAMPLES = "samples.json"
+    const val TIMELINE = "ledger-timeline.md"
+    private const val TIMELINE_JSON = "ledger-timeline.json"
 
     /** Writes [result] into [directory] and returns the page that was written to report.md. */
     fun write(result: RunResult, directory: Path): String {
@@ -28,6 +33,16 @@ internal object ReportFiles {
             Pretty.encodeToString(ListSerializer(ProbeSample.serializer()), result.samples),
         )
         return markdown
+    }
+
+    /** Writes how [trace]'s ledger built up into [directory]: a page to read beside the story, and every step as JSON. */
+    fun writeTimeline(scenario: Scenario, trace: ScrapeTrace, directory: Path) {
+        Files.createDirectories(directory)
+        Files.writeString(directory.resolve(TIMELINE), LedgerTimeline.markdown(scenario, trace))
+        Files.writeString(
+            directory.resolve(TIMELINE_JSON),
+            Pretty.encodeToString(LedgerTimeline.Json.serializer(), LedgerTimeline.json(scenario, trace)),
+        )
     }
 
     /** What an earlier run was, read from its report.json; any version of the report holds these fields. */
