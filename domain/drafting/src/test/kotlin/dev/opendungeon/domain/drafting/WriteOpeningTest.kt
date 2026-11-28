@@ -14,11 +14,11 @@ import dev.opendungeon.domain.story.Phrase
 import dev.opendungeon.domain.story.Secret
 import dev.opendungeon.domain.story.StoryDraft
 import dev.opendungeon.domain.story.Voice
+import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
-import kotlinx.coroutines.flow.toList
-import kotlinx.coroutines.test.runTest
 
 class WriteOpeningTest {
 

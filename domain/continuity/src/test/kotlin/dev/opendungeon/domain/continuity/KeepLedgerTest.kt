@@ -47,12 +47,10 @@ class KeepLedgerTest {
         advanceUntilIdle()
     }
 
-    private fun readBeats(): List<BeatId> =
-        ledgers.stored(linden.id).filterIsInstance<LedgerOp.Scene>().map { it.beat }
+    private fun readBeats(): List<BeatId> = ledgers.stored(linden.id).filterIsInstance<LedgerOp.Scene>().map { it.beat }
 
     @Test
     fun `every beat a model wrote is read once, oldest first, each against the ledger before it`() = following {
-
         assertEquals(listOf(dawn, noon), reads.reads.map { it.first })
         assertEquals(listOf(dawn, noon), readBeats())
         assertEquals(listOf(null, "dawn"), reads.ledgers.map { it.now.time?.label })
@@ -63,7 +61,6 @@ class KeepLedgerTest {
 
     @Test
     fun `a beat written again, or the turn before it, is read again, and nothing else is`() = following {
-
         val retried = linden.copy(beats = linden.beats.dropLast(1) + Beat(noon, Beat.Kind.Narration, "Saga laughs."))
         play(retried)
         val edited = retried.copy(
@@ -107,7 +104,9 @@ class KeepLedgerTest {
     }
 
     @Test
-    fun `a newer change of beats cancels a read under way`() = following(first = { reads.hold = CompletableDeferred() }) {
+    fun `a newer change of beats cancels a read under way`() = following(first = {
+        reads.hold = CompletableDeferred()
+    }) {
         val hold = checkNotNull(reads.hold)
         play(linden.copy(beats = linden.beats.take(1)))
         hold.complete(Unit)

@@ -12,13 +12,13 @@ import dev.opendungeon.domain.story.Phrase
 import dev.opendungeon.domain.story.Property
 import dev.opendungeon.domain.story.Secret
 import dev.opendungeon.domain.story.Voice
+import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.descriptors.SerialDescriptor
+import kotlinx.serialization.descriptors.elementNames
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
-import kotlinx.coroutines.test.runTest
-import kotlinx.serialization.descriptors.SerialDescriptor
-import kotlinx.serialization.descriptors.elementNames
 
 class CastPeopleTest {
 

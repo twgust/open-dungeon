@@ -55,7 +55,13 @@ import dev.zacsweers.metrox.viewmodel.metroViewModel
 import kotlinx.coroutines.delay
 
 @Composable
-fun PlayRoute(story: StoryId, onLeave: () -> Unit, onModels: () -> Unit, viewModel: PlayViewModel = metroViewModel()) {
+fun PlayRoute(
+    story: StoryId,
+    onLeave: () -> Unit,
+    onModels: () -> Unit,
+    onPeople: () -> Unit,
+    viewModel: PlayViewModel = metroViewModel(),
+) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val notices = remember { SnackbarHostState() }
     val failures = failureMessages()
@@ -71,6 +77,7 @@ fun PlayRoute(story: StoryId, onLeave: () -> Unit, onModels: () -> Unit, viewMod
         when (effect) {
             PlayEffect.Leave -> onLeave()
             PlayEffect.OpenModels -> onModels()
+            PlayEffect.OpenPeople -> onPeople()
             // A new hint restarts the wait, even when it says the same thing again.
             is PlayEffect.ShowRefusal -> hint = Hint(effect.reason, serial = (hint?.serial ?: 0) + 1)
             is PlayEffect.ShowFailure -> {
@@ -112,7 +119,7 @@ internal fun PlayScreen(
             .imePadding(),
     ) {
         Column(Modifier.fillMaxSize()) {
-            Header(onBack = { onIntent(PlayIntent.Back) })
+            Header(onBack = { onIntent(PlayIntent.Back) }, onPeople = { onIntent(PlayIntent.OpenPeople) })
             when (val play = state.play) {
                 // Reading a story takes a moment; an empty page is calmer than a flash of a spinner.
                 Play.Opening -> Unit
@@ -129,12 +136,14 @@ internal fun PlayScreen(
 }
 
 @Composable
-private fun Header(onBack: () -> Unit) {
+private fun Header(onBack: () -> Unit, onPeople: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
     ) {
         GhostIconButton(PaperIcons.Back, stringResource(R.string.play_back), onClick = onBack)
+        GhostIconButton(PaperIcons.People, stringResource(R.string.play_people), onClick = onPeople)
     }
 }
 

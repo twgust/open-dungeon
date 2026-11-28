@@ -1,0 +1,234 @@
+package dev.opendungeon.feature.cast.ui
+
+import app.cash.turbine.test
+import dev.opendungeon.core.model.Outcome
+import dev.opendungeon.domain.ledger.FactId
+import dev.opendungeon.domain.ledger.PerceptionId
+import dev.opendungeon.domain.story.Character
+import dev.opendungeon.domain.story.CharacterId
+import dev.opendungeon.domain.story.StorageError
+import dev.opendungeon.domain.story.StoryId
+import dev.opendungeon.feature.cast.domain.CardText
+import dev.opendungeon.feature.cast.domain.CastBook
+import dev.opendungeon.feature.cast.domain.PeopleSheet
+import dev.opendungeon.feature.cast.domain.PersonSheet
+import dev.opendungeon.feature.cast.domain.ShownSecret
+import dev.opendungeon.feature.cast.domain.StoryClock
+import dev.opendungeon.feature.cast.domain.TimeMark
+import dev.opendungeon.feature.cast.domain.Verb
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.BeforeEach
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class CastViewModelsTest {
+
+    /** Answers every question with [shown] and records each question and change it is asked. */
+    private class RecordingBook : CastBook {
+        val asked = mutableListOf<String>()
+        val changes = mutableListOf<String>()
+        val shown = MutableStateFlow<PersonSheet?>(null)
+        val people = MutableStateFlow<PeopleSheet?>(null)
+        var outcome: Outcome<Unit, StorageError> = Outcome.Success(Unit)
+
+        override fun people(story: StoryId): Flow<PeopleSheet?> = people.also { asked += "people(${story.value})" }
+
+        override fun person(story: StoryId, person: CharacterId, at: Int?, authorView: Boolean): Flow<PersonSheet?> {
+            asked += "person(${story.value}, ${person.value}, $at, $authorView)"
+            return shown.map { it?.copy(authorView = authorView) }
+        }
+
+        override suspend fun editCard(story: StoryId, person: CharacterId, text: CardText) =
+            record("editCard(${person.value}, ${text.name})")
+
+        override suspend fun setProperty(
+            story: StoryId,
+            person: CharacterId,
+            label: String,
+            value: String,
+            verb: Verb,
+        ) = record("setProperty(${person.value}, $label, $value, $verb)")
+
+        override suspend fun retract(story: StoryId, fact: FactId) = record("retract(${fact.value})")
+
+        override suspend fun neverKnew(story: StoryId, perception: PerceptionId) =
+            record("neverKnew(${perception.value})")
+
+        override suspend fun knewAllAlong(story: StoryId, person: CharacterId, fact: FactId) =
+            record("knewAllAlong(${person.value}, ${fact.value})")
+
+        override suspend fun learnsNow(story: StoryId, person: CharacterId, fact: FactId) =
+            record("learnsNow(${person.value}, ${fact.value})")
+
+        override suspend fun confirm(story: StoryId, perception: PerceptionId) = record("confirm(${perception.value})")
+
+        private fun record(change: String): Outcome<Unit, StorageError> {
+            changes += change
+            return outcome
+        }
+    }
+
+    private val book = RecordingBook()
+    private val story = StoryId("salt")
+    private val pip = CharacterId("pip")
+
+    @BeforeEach
+    fun setUp() = Dispatchers.setMain(UnconfinedTestDispatcher())
+
+    @AfterEach
+    fun tearDown() = Dispatchers.resetMain()
+
+    @Test
+    fun `opening asks for the person now, as the player, and only once`() {
+        val viewModel = PersonViewModel(book)
+
+        viewModel.onIntent(PersonIntent.Open(story, pip))
+        viewModel.onIntent(PersonIntent.Open(story, pip))
+
+        assertEquals(listOf("person(salt, pip, null, false)"), book.asked)
+    }
+
+    @Test
+    fun `scrubbing and the author's view ask the book again, and the sheet follows`() {
+        val viewModel = PersonViewModel(book)
+        viewModel.onIntent(PersonIntent.Open(story, pip))
+        book.shown.value = sheet()
+
+        viewModel.onIntent(PersonIntent.Scrub(1))
+        viewModel.onIntent(PersonIntent.ToggleAuthorView)
+
+        assertEquals(
+            listOf("person(salt, pip, null, false)", "person(salt, pip, 1, false)", "person(salt, pip, 1, true)"),
+            book.asked,
+        )
+        val state = viewModel.state.value
+        assertEquals(1, state.at)
+        assertTrue(state.authorView)
+        assertEquals(true, state.sheet?.authorView)
+    }
+
+    @Test
+    fun `a tab is the screen's own choice and asks nothing`() {
+        val viewModel = PersonViewModel(book)
+        viewModel.onIntent(PersonIntent.Open(story, pip))
+
+        viewModel.onIntent(PersonIntent.SelectTab(PersonTab.Knows))
+
+        assertEquals(PersonTab.Knows, viewModel.state.value.tab)
+        assertEquals(1, book.asked.size)
+    }
+
+    @Test
+    fun `a person who is gone shows as missing`() {
+        val viewModel = PersonViewModel(book)
+        viewModel.onIntent(PersonIntent.Open(story, pip))
+
+        assertTrue(viewModel.state.value.missing)
+        assertNull(viewModel.state.value.sheet)
+    }
+
+    @Test
+    fun `changes reach the book for the open person, one each`() {
+        val viewModel = PersonViewModel(book)
+        viewModel.onIntent(PersonIntent.Open(story, pip))
+
+        listOf(
+            PersonIntent.SaveCard(CardText(name = "Pip")),
+            PersonIntent.SetProperty("Species", "a cat", Verb.FromNowOn),
+            PersonIntent.Retract(FactId("f1")),
+            PersonIntent.NeverKnew(PerceptionId("p1")),
+            PersonIntent.KnewAllAlong(FactId("f2")),
+            PersonIntent.LearnsNow(FactId("f3")),
+            PersonIntent.Confirm(PerceptionId("p2")),
+        ).forEach(viewModel::onIntent)
+
+        assertEquals(
+            listOf(
+                "editCard(pip, Pip)",
+                "setProperty(pip, Species, a cat, FromNowOn)",
+                "retract(f1)",
+                "neverKnew(p1)",
+                "knewAllAlong(pip, f2)",
+                "learnsNow(pip, f3)",
+                "confirm(p2)",
+            ),
+            book.changes,
+        )
+    }
+
+    @Test
+    fun `a change before anyone is open does nothing`() {
+        val viewModel = PersonViewModel(book)
+
+        viewModel.onIntent(PersonIntent.Retract(FactId("f1")))
+
+        assertTrue(book.changes.isEmpty())
+    }
+
+    @Test
+    fun `a change that is not kept says so, and whether the phone is full`() = runTest {
+        val viewModel = PersonViewModel(book)
+        viewModel.onIntent(PersonIntent.Open(story, pip))
+
+        viewModel.effects.test {
+            book.outcome = Outcome.Failure(StorageError.Full)
+            viewModel.onIntent(PersonIntent.Retract(FactId("f1")))
+            assertEquals(PersonEffect.ShowFailure(full = true), awaitItem())
+
+            book.outcome = Outcome.Failure(StorageError.Failed(IllegalStateException("disk")))
+            viewModel.onIntent(PersonIntent.Confirm(PerceptionId("p1")))
+            assertEquals(PersonEffect.ShowFailure(full = false), awaitItem())
+
+            viewModel.onIntent(PersonIntent.Back)
+            assertEquals(PersonEffect.Leave, awaitItem())
+        }
+    }
+
+    @Test
+    fun `the people list follows one story and opens a person`() = runTest {
+        val viewModel = PeopleViewModel(book)
+
+        viewModel.onIntent(PeopleIntent.Open(story))
+        viewModel.onIntent(PeopleIntent.Open(story))
+        assertEquals(listOf("people(salt)"), book.asked)
+        assertTrue(viewModel.state.value.missing)
+
+        book.people.value = PeopleSheet(story, title = "Salt", people = emptyList(), checks = 2)
+        assertEquals(2, viewModel.state.value.sheet?.checks)
+
+        viewModel.effects.test {
+            viewModel.onIntent(PeopleIntent.OpenPerson(pip))
+            assertEquals(PeopleEffect.OpenPerson(pip), awaitItem())
+            viewModel.onIntent(PeopleIntent.Back)
+            assertEquals(PeopleEffect.Leave, awaitItem())
+        }
+    }
+
+    private fun sheet() = PersonSheet(
+        story = story,
+        id = pip,
+        you = false,
+        card = Character(pip, role = "the emperor's cat", name = "Pip"),
+        secret = ShownSecret.None,
+        time = StoryClock(listOf(TimeMark(0, null), TimeMark(1, "dusk")), at = 1),
+        now = emptyList(),
+        suggestedLabels = emptyList(),
+        knows = emptyList(),
+        unaware = emptyList(),
+        surprises = emptyList(),
+        checks = emptyList(),
+        authorView = false,
+    )
+}

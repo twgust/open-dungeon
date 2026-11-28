@@ -1,9 +1,9 @@
 package dev.opendungeon.data.story
 
 import android.content.Context
-import app.cash.turbine.test
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
+import app.cash.turbine.test
 import dev.opendungeon.core.database.OpenDungeonDatabase
 import dev.opendungeon.core.model.Outcome
 import dev.opendungeon.domain.story.Beat

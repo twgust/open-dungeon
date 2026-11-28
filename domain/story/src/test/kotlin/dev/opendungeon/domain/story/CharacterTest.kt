@@ -51,7 +51,10 @@ class CharacterTest {
     @Test
     fun `a line that stands for the first of several sets that one and keeps the rest`() {
         val voiced = maren.copy(voice = Voice(examples = listOf("Saints don't haggle.", "I do.")))
-        assertEquals(listOf("Count it again.", "I do."), voiced.with(CharacterLine.VoiceLine, "Count it again.").voice.examples)
+        assertEquals(
+            listOf("Count it again.", "I do."),
+            voiced.with(CharacterLine.VoiceLine, "Count it again.").voice.examples,
+        )
         assertEquals(listOf("I do."), voiced.with(CharacterLine.VoiceLine, null).voice.examples)
     }
 

@@ -48,6 +48,9 @@ sealed interface PlayIntent {
     /** The failure says another model would help. */
     data object ChooseModel : PlayIntent
 
+    /** Open the story's people, to see and change who they are and what they know. */
+    data object OpenPeople : PlayIntent
+
     data object Back : PlayIntent
 
     data class AnswerLeave(val answer: LeaveAnswer) : PlayIntent
@@ -59,6 +62,9 @@ sealed interface PlayEffect {
 
     /** Open the models, to choose the one that writes. The story stays open beneath. */
     data object OpenModels : PlayEffect
+
+    /** Open the story's people. The story stays open beneath. */
+    data object OpenPeople : PlayEffect
 
     /** Something the player did could not be kept; the screen already shows it taken back. */
     data class ShowFailure(val failure: PlayFailure) : PlayEffect

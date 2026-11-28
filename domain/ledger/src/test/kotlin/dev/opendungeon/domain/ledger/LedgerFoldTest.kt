@@ -28,6 +28,7 @@ class LedgerFoldTest {
     private val beats = listOf(thursday, sundayDawn, sundayNoon, sundayAfternoon)
 
     private var next = 0
+
     private fun id() = OpId("op${next++}")
 
     private fun scene(beat: BeatId, time: String, present: Set<CharacterId> = emptySet()) =
@@ -56,7 +57,8 @@ class LedgerFoldTest {
         audience = Audience.Visible,
     )
     private val lina = Fact(FactId("lina"), "Mom arranged for you to show Lina around", since = Moment.At(thursday))
-    private val fair = Fact(FactId("fair"), "The fair was on Saturday", since = Moment.At(thursday), audience = Audience.Public)
+    private val fair =
+        Fact(FactId("fair"), "The fair was on Saturday", since = Moment.At(thursday), audience = Audience.Public)
 
     private val base: List<LedgerOp> = listOf(
         scene(thursday, "Thursday evening", setOf(mom)),
@@ -70,7 +72,14 @@ class LedgerFoldTest {
         establish(lina, Source.Scraper(thursday)),
         perceive(lina.id, you, Moment.At(thursday), source = Source.Scraper(thursday)),
         perceive(lina.id, mom, Moment.At(thursday), source = Source.Scraper(thursday)),
-        perceive(lina.id, helga, Moment.At(thursday), How.Told(mom), source = Source.Scraper(thursday), id = "helga-lina"),
+        perceive(
+            lina.id,
+            helga,
+            Moment.At(thursday),
+            How.Told(mom),
+            source = Source.Scraper(thursday),
+            id = "helga-lina",
+        ),
         establish(fair, Source.Scraper(thursday)),
         establish(girl, Source.Scraper(sundayDawn)),
     )
@@ -173,7 +182,8 @@ class LedgerFoldTest {
 
         @Test
         fun `unperceiving removes one perception, a later telling still stands`() {
-            val told = perceive(lina.id, saga, Moment.At(sundayNoon), How.Told(you), source = Source.Scraper(sundayNoon))
+            val told =
+                perceive(lina.id, saga, Moment.At(sundayNoon), How.Told(you), source = Source.Scraper(sundayNoon))
             val ledger = fold(
                 base + told + LedgerOp.Unperceive(id(), Source.Player, PerceptionId("helga-lina")),
             )

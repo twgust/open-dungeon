@@ -15,12 +15,6 @@ import dev.opendungeon.domain.story.Story
 import dev.opendungeon.domain.story.StoryId
 import dev.opendungeon.domain.story.StorySetup
 import dev.opendungeon.domain.story.Unsent
-import kotlin.test.Test
-import kotlin.test.assertEquals
-import kotlin.test.assertFalse
-import kotlin.test.assertIs
-import kotlin.test.assertNull
-import kotlin.test.assertTrue
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
@@ -30,6 +24,12 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertIs
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 /** Play's rules: opening a story, writing beats, notes, edits, stopping, undo, failures and leaving. */
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -46,7 +46,8 @@ class DefaultPlaySessionTest {
         block: suspend TestScope.(PlaySession, InMemoryStories) -> Unit,
     ) = runTest(UnconfinedTestDispatcher()) {
         val repository = InMemoryStories(story)
-        val session = DefaultPlaySession(backgroundScope, repository, beats, CountingIds("new"), drafter, kept, peopleNow)
+        val session =
+            DefaultPlaySession(backgroundScope, repository, beats, CountingIds("new"), drafter, kept, peopleNow)
         if (open != null) session.start(open)
         block(session, repository)
     }
@@ -69,12 +70,11 @@ class DefaultPlaySessionTest {
     }
 
     @Test
-    fun `an opened story's ledger is kept while the session lives, and a missing one's is not`() =
-        test { session, _ ->
-            assertEquals(listOf(salt.id), kept.following)
-            session.start(salt.id)
-            assertEquals(listOf(salt.id), kept.following, "opening twice keeps it once")
-        }
+    fun `an opened story's ledger is kept while the session lives, and a missing one's is not`() = test { session, _ ->
+        assertEquals(listOf(salt.id), kept.following)
+        session.start(salt.id)
+        assertEquals(listOf(salt.id), kept.following, "opening twice keeps it once")
+    }
 
     @Test
     fun `a story that is gone says so`() = test(open = null) { session, _ ->

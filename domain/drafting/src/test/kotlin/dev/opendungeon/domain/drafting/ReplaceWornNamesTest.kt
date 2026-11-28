@@ -12,11 +12,11 @@ import dev.opendungeon.domain.story.Phrase
 import dev.opendungeon.domain.story.Property
 import dev.opendungeon.domain.story.Secret
 import dev.opendungeon.domain.story.Voice
+import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
-import kotlinx.coroutines.test.runTest
 
 class ReplaceWornNamesTest {
 
@@ -34,8 +34,20 @@ class ReplaceWornNamesTest {
         voice = Voice(examples = listOf("Kael Voss, at your service.")),
         secret = Secret.Sealed("Voss is not his real name; Kael Voss owes the landlord"),
     )
-    private val ida = Character(id = CharacterId("p-2"), role = "regular", name = "Ida", properties = listOf(Property("Gender", "woman")))
-    private val elara = Character(id = CharacterId("p-3"), role = "baker", name = "Elara", properties = listOf(Property("Gender", "woman")))
+    private val ida =
+        Character(
+            id = CharacterId("p-2"),
+            role = "regular",
+            name = "Ida",
+            properties = listOf(Property("Gender", "woman")),
+        )
+    private val elara =
+        Character(
+            id = CharacterId("p-3"),
+            role = "baker",
+            name = "Elara",
+            properties = listOf(Property("Gender", "woman")),
+        )
 
     private fun renames(vararg names: Pair<Int, String>): Outcome<Any, GenerationError> =
         Outcome.Success(RenamesPayload(names.map { (person, name) -> RenamePayload(person, name) }))

@@ -1,0 +1,94 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="cast_back">Back</string>
+    <string name="cast_people">People</string>
+    <string name="cast_you">YOU</string>
+    <string name="cast_someone">Someone</string>
+    <string name="cast_checks">%1$d to check</string>
+    <string name="cast_changed">%1$d changed</string>
+    <string name="cast_missing_title">This story is gone.</string>
+    <string name="cast_missing_person">This person is no longer in the story.</string>
+
+    <string name="cast_tab_who">Who they are</string>
+    <string name="cast_tab_who_you">Who you are</string>
+    <string name="cast_tab_now">Now</string>
+    <string name="cast_tab_knows">What they know</string>
+    <string name="cast_tab_knows_you">What you know</string>
+    <string name="cast_author_view">Author view</string>
+    <string name="cast_author_view_on">Author view: spoilers and sealed secrets are shown.</string>
+
+    <string name="cast_time_start">Before the story</string>
+    <string name="cast_time_beat">Beat %1$d</string>
+    <string name="cast_time_now">now</string>
+    <string name="cast_time_scrub">Story time</string>
+
+    <string name="cast_card">CARD</string>
+    <string name="cast_edit_card">Edit card</string>
+    <string name="cast_done">done</string>
+    <string name="cast_line_name">NAME</string>
+    <string name="cast_line_role">ROLE</string>
+    <string name="cast_line_personality">TRAITS</string>
+    <string name="cast_line_wants">WANTS</string>
+    <string name="cast_line_flaw">FLAW</string>
+    <string name="cast_line_good_at">GOOD AT</string>
+    <string name="cast_line_speech">SPEECH</string>
+    <string name="cast_line_says">SAYS</string>
+    <string name="cast_line_tics">TICS</string>
+    <string name="cast_line_never_says">NEVER SAYS</string>
+    <string name="cast_line_habits">HABITS</string>
+    <string name="cast_line_looks">LOOKS</string>
+    <string name="cast_line_secret">SECRET</string>
+    <string name="cast_secret_sealed">Sealed secret</string>
+    <string name="cast_secret_sealed_note">Sealed: only the story reads it.</string>
+    <string name="cast_hint_lines">One per line</string>
+    <string name="cast_hint_commas">Separated by commas</string>
+    <string name="cast_hint_habits">One per line: what they do — when</string>
+    <string name="cast_hint_looks">One per line; start with ! to keep it always in mind</string>
+    <string name="cast_empty_card">Nothing written yet. Tap the pen to write who they are.</string>
+
+    <string name="cast_now_empty">Nothing is set yet. Age, species, title: anything that is true of them can be a property.</string>
+    <string name="cast_add_property">Add a property</string>
+    <string name="cast_since_start">from the start</string>
+    <string name="cast_since">since %1$s</string>
+    <string name="cast_was">was %1$s</string>
+    <string name="cast_by_story">from the story</string>
+    <string name="cast_by_you">your edit</string>
+    <string name="cast_spoiler">Not known to you yet</string>
+
+    <string name="cast_property_label">LABEL</string>
+    <string name="cast_property_label_hint">e.g. Age, Species, Title</string>
+    <string name="cast_property_value">VALUE</string>
+    <string name="cast_fix_record">Fix the record</string>
+    <string name="cast_fix_record_note">It was always so. Nothing happens in the story.</string>
+    <string name="cast_from_now_on">From now on</string>
+    <string name="cast_from_now_on_note">It changes now. What it was stays in the past.</string>
+    <string name="cast_never_so">It was never so</string>
+    <string name="cast_cancel">Cancel</string>
+
+    <string name="cast_checks_heading">TO CHECK</string>
+    <string name="cast_unsure">The story left it unclear whether they took this in.</string>
+    <string name="cast_confirm">They did</string>
+    <string name="cast_reject">They didn\'t</string>
+    <string name="cast_detached">An edit lost its place when a beat was written again.</string>
+    <string name="cast_surprises_heading">WOULD SURPRISE THEM</string>
+    <string name="cast_surprise">%1$s: %2$s</string>
+    <string name="cast_surprise_thinks">%1$s: %2$s (they think %3$s)</string>
+    <string name="cast_knows_heading">KNOWS</string>
+    <string name="cast_knows_empty">Nothing yet.</string>
+    <string name="cast_unaware_heading">DOESN\'T KNOW</string>
+    <string name="cast_how_public">common knowledge</string>
+    <string name="cast_how_start">knew from the start</string>
+    <string name="cast_how_witnessed">was there</string>
+    <string name="cast_how_saw">saw it</string>
+    <string name="cast_how_told">told</string>
+    <string name="cast_how_told_by">told by %1$s</string>
+    <string name="cast_unsure_mark">unsure</string>
+    <string name="cast_outdated">no longer so, and they know it</string>
+    <string name="cast_stale">no longer so, but they still think it</string>
+    <string name="cast_never_knew">Never knew</string>
+    <string name="cast_knew_all_along">Knew all along</string>
+    <string name="cast_learns_now">Learns it now</string>
+
+    <string name="cast_failed">That change could not be saved. Try again.</string>
+    <string name="cast_failed_full">The phone is full, so that change could not be saved.</string>
+</resources>

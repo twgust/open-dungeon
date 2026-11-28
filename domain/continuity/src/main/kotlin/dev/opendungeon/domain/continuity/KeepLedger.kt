@@ -50,20 +50,28 @@ public class DefaultKeepLedger(
 
     /** Brings the log in step with [story]'s beats as they are now. A newer change cancels it part way. */
     private suspend fun catchUp(story: Story, model: DraftingModel?) {
-        var log = ledgers.log(story.id).first()
+        val log = forgetGone(story) ?: return
+        if (model != null) readChanged(story, log, model)
+    }
+
+    /** Forgets what was read from beats no longer in [story]; the log that is left, or `null` if that failed. */
+    private suspend fun forgetGone(story: Story): List<LedgerOp>? {
+        val log = ledgers.log(story.id).first()
         val beats = story.beats.mapTo(HashSet(), Beat::id)
         val gone = log.mapNotNull { it.scrapedFrom() }.filterNotTo(HashSet(), beats::contains)
-        if (gone.isNotEmpty()) {
-            if (ledgers.forget(story.id, gone) is Outcome.Failure) return
-            log = log.filterNot { it.scrapedFrom() in gone }
-        }
-        if (model == null) return
+        if (gone.isEmpty()) return log
+        if (ledgers.forget(story.id, gone) is Outcome.Failure) return null
+        return log.filterNot { it.scrapedFrom() in gone }
+    }
+
+    /** Reads, in order, every model beat whose words changed since it was last read, stopping at a failure. */
+    private suspend fun readChanged(story: Story, start: List<LedgerOp>, model: DraftingModel) {
+        var log = start
         val read = log.filterIsInstance<LedgerOp.Scene>()
             .filter { it.source == Source.Scraper(it.beat) }
             .associate { it.beat to it.read }
         for (beat in story.beats.filter { it.kind != Beat.Kind.Turn }) {
-            val digest = ReadBeat.digest(story, beat.id)
-            if (read[beat.id] == digest) continue
+            if (read[beat.id] == ReadBeat.digest(story, beat.id)) continue
             val ledger = DefaultStoryLedgers.fold(story, log)
             val ops = when (val answer = readBeat(story, ledger, beat.id, model)) {
                 is Outcome.Failure -> return

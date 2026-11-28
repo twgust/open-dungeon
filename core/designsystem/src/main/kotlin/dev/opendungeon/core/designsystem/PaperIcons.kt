@@ -48,6 +48,21 @@ public object PaperIcons {
         lineTo(17.5f, 10.5f)
     }
 
+    /** Two people, one behind the other, for the people in a story. */
+    public val People: ImageVector = stroked("People") {
+        moveTo(9f, 11f)
+        arcTo(3f, 3f, 0f, isMoreThanHalf = true, isPositiveArc = true, x1 = 9f, y1 = 5f)
+        arcTo(3f, 3f, 0f, isMoreThanHalf = true, isPositiveArc = true, x1 = 9f, y1 = 11f)
+        close()
+        moveTo(3.5f, 19.5f)
+        curveTo(3.5f, 16f, 6f, 14f, 9f, 14f)
+        curveTo(12f, 14f, 14.5f, 16f, 14.5f, 19.5f)
+        moveTo(15.5f, 5.5f)
+        arcTo(2.6f, 2.6f, 0f, isMoreThanHalf = false, isPositiveArc = true, x1 = 15.5f, y1 = 10.5f)
+        moveTo(17f, 14.3f)
+        curveTo(19f, 15f, 20.5f, 16.8f, 20.5f, 19.5f)
+    }
+
     /** A wand with sparks, for asking a model to write. */
     public val Wand: ImageVector = stroked("Wand") {
         moveTo(4f, 20f)

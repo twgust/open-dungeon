@@ -16,13 +16,13 @@ import dev.opendungeon.feature.newstory.domain.policy.CastPolicy
 import dev.opendungeon.feature.newstory.domain.policy.LimitsPolicy
 import dev.opendungeon.feature.newstory.domain.policy.OpeningPolicy
 import dev.opendungeon.feature.newstory.domain.policy.PremisePolicy
+import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
-import kotlinx.coroutines.test.runTest
 
 class OtherPoliciesTest {
 

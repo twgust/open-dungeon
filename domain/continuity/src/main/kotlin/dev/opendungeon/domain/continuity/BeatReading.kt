@@ -20,7 +20,8 @@ internal data class BeatReading(
 ) {
     companion object {
         val DESCRIPTIONS: Map<String, String> = mapOf(
-            "BeatReading.time" to "When this beat happens, as the story puts it; the last scene's time if it gives none",
+            "BeatReading.time" to
+                "When this beat happens, as the story puts it; the last scene's time if it gives none",
             "BeatReading.present" to "Handles of the cast in the scene this beat, besides you",
             "BeatReading.record" to "New facts this beat establishes",
             "BeatReading.tell" to "Facts already in the ledger that someone learns this beat",
@@ -35,7 +36,8 @@ internal data class BeatReading(
             "Record.visible" to "True when anyone who sees the people it is about can tell, such as a new scar",
             "Record.knownBy" to "Handles of the cast who surely perceived it as it happened, besides you",
             "Record.unsureOf" to "Handles of the cast who may have perceived it, when the story leaves it unclear",
-            "Record.replaces" to "The handle of the ledger fact this one makes no longer true, such as f4; empty for most",
+            "Record.replaces" to
+                "The handle of the ledger fact this one makes no longer true, such as f4; empty for most",
             "Tell.fact" to "The handle of a ledger fact",
             "Tell.to" to "Handles of the cast who learn it this beat",
             "Tell.by" to "The handle of who told them, \"you\" included; empty when nobody told them",

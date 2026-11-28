@@ -142,6 +142,7 @@ internal class DefaultPlaySession(
      * Keeps the story's ledger in step with its stored beats for as long as the session lives, beside the loop:
      * reading a beat takes a request, and play never waits for one.
      */
+    @Suppress("TooGenericExceptionCaught")
     private fun keep(story: StoryId) {
         scope.launch {
             try {

@@ -49,6 +49,7 @@ class PlayViewModel(sessionFactory: PlaySession.Factory) :
         PlayIntent.DismissFailure -> session.dismissFailure()
         // Choosing a model is the models screen's work; going there is navigation, not a rule.
         PlayIntent.ChooseModel -> sendEffect(PlayEffect.OpenModels)
+        PlayIntent.OpenPeople -> sendEffect(PlayEffect.OpenPeople)
         PlayIntent.Back -> session.back()
         is PlayIntent.AnswerLeave -> session.answerLeave(intent.answer)
     }
