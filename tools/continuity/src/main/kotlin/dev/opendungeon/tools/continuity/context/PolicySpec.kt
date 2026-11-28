@@ -24,7 +24,8 @@ import dev.opendungeon.tools.continuity.ledger.OracleKnowledge
  *
  * A policy reads the scenario's own record of who perceived and knows what, unless it ends in a scraper's
  * suffix: then the scraper works both out from the raw turns as they are played, as in
- * `perceived/recent:3+dated@scrape` (one structured call per turn) or `...@scrape-tools` (a tool-calling loop).
+ * `perceived/recent:3+dated@scrape` (one structured call per turn), `...@scrape-tools` (a tool-calling loop) or
+ * `...@app` (the app's own beat reader and shared ledger, as play keeps them).
  */
 internal object PolicySpec {
 

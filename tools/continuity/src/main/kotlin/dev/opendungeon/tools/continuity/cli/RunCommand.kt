@@ -13,11 +13,13 @@ import com.github.ajalt.clikt.parameters.types.path
 import com.github.ajalt.clikt.parameters.types.restrictTo
 import dev.opendungeon.core.model.ModelParameter.Known
 import dev.opendungeon.tools.continuity.context.PolicySpec
+import dev.opendungeon.tools.continuity.app.AppReaderKnowledge
 import dev.opendungeon.tools.continuity.di.HarnessGraph
 import dev.opendungeon.tools.continuity.model.ModelChoice
 import dev.opendungeon.tools.continuity.run.RunEvent
 import dev.opendungeon.tools.continuity.run.RunPlan
 import dev.opendungeon.tools.continuity.scrape.ScrapedKnowledge
+import dev.opendungeon.tools.continuity.scrape.TracedKnowledge
 import dev.opendungeon.tools.continuity.scrape.SingleCallReader
 import dev.opendungeon.tools.continuity.scrape.ToolLoopReader
 
@@ -27,8 +29,9 @@ internal class RunCommand : SuspendingCliktCommand(name = "run") {
     override fun help(context: Context): String =
         "Replay a scenario through each --policy, ask every probe --samples times, judge the answers and " +
             "write report.md, report.json and samples.json. Policies: none, full, recent:N, chars:N, each optionally " +
-            "after perceived/, perceived-raw/ or tagged/, then layers such as +common+dated, then optionally @scrape " +
-            "or @scrape-tools to have a model scrape who knows what turn by turn instead of reading the scenario's record. Default: ${PolicySpec.Defaults.joinToString()}."
+            "after perceived/, perceived-raw/ or tagged/, then layers such as +common+dated, then optionally @app, @scrape " +
+            "or @scrape-tools to have a model work out who knows what turn by turn instead of reading the scenario's " +
+            "record; @app does it with the app's own beat reader and ledger. Default: ${PolicySpec.Defaults.joinToString()}."
 
     private val scenario by argument(help = "A scenario file, or the name of a bundled scenario")
     private val policies by option("--policy", help = "A context policy to compare; repeat for several").multiple()
@@ -104,10 +107,12 @@ internal class RunCommand : SuspendingCliktCommand(name = "run") {
     }
 
     /** A scraped source for each suffix the policies name, all scraping with [scraper]. */
-    private fun sourcesFor(suffixes: Set<String>, graph: HarnessGraph, scraper: ModelChoice?): List<ScrapedKnowledge> =
+    private fun sourcesFor(suffixes: Set<String>, graph: HarnessGraph, scraper: ModelChoice?): List<TracedKnowledge> =
         suffixes.map { suffix ->
             val choice = requireNotNull(scraper) { "A scraped policy needs a scraper model" }
             val reader = when (suffix) {
+                // The app's own reader and ledger, as play keeps them.
+                AppReaderKnowledge.SUFFIX -> return@map AppReaderKnowledge(graph.structured, choice, graph.ids)
                 SCRAPE -> SingleCallReader(graph.scraper, choice, scrapeSlice)
                 SCRAPE_TOOLS -> {
                     if (Known.Tools !in choice.model.supportedParameters) {
@@ -115,7 +120,7 @@ internal class RunCommand : SuspendingCliktCommand(name = "run") {
                     }
                     ToolLoopReader(graph.tools, choice)
                 }
-                else -> fail("Unknown knowledge source '$suffix'; use $SCRAPE or $SCRAPE_TOOLS")
+                else -> fail("Unknown knowledge source '$suffix'; use ${AppReaderKnowledge.SUFFIX}, $SCRAPE or $SCRAPE_TOOLS")
             }
             ScrapedKnowledge(reader)
         }
