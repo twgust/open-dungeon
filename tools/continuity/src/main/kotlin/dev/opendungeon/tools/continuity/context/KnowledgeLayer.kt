@@ -40,7 +40,8 @@ internal sealed interface KnowledgeLayer {
 
         override fun blockFor(reader: Reader, turn: ScriptedTurn, scenario: Scenario): ContextBlock? {
             val view = View(reader, turn, scenario)
-            return view.known().filterNot(view::replaced).toBlock(view.heading(narrator = "What is true now", character = { "What $it holds true now" }))
+            val heading = view.heading(narrator = "What is true now") { "What $it holds true now" }
+            return view.known().filterNot(view::replaced).toBlock(heading)
         }
     }
 
@@ -61,7 +62,8 @@ internal sealed interface KnowledgeLayer {
                 val span = if (until == null) "since $since" else "from $since until $until, no longer true"
                 "($span) ${fact.text}"
             }
-            return lines.toBlockOfLines(view.heading(narrator = "What has been true, and when", character = { "What $it knows, and when each held" }))
+            val heading = view.heading(narrator = "What has been true, and when") { "What $it knows, and when" }
+            return lines.toBlockOfLines(heading)
         }
     }
 

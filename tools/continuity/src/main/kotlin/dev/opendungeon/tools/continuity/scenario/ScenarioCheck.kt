@@ -101,7 +101,9 @@ internal object ScenarioCheck {
             val cast = scenario.cast.mapTo(HashSet()) { it.id }
             val knownBy = fact.knownBy
             when {
-                fact.public && knownBy != null -> add("Fact '${fact.id}' is public, so it cannot also name who knows it")
+                fact.public && knownBy != null -> add(
+                    "Fact '${fact.id}' is public, so it cannot also name who knows it",
+                )
                 knownBy == null && !fact.public && !established.wholeToEveryonePresent -> add(
                     "Fact '${fact.id}' is established in '${established.id}', which not everyone present perceived " +
                         "whole; say who knows it with knownBy",

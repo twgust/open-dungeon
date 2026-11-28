@@ -34,6 +34,10 @@ export OPENROUTER_API_KEY=sk-or-v1-…
 # Compare the default policies: none, full, chars:12000, recent:3, recent:6, perceived/full.
 ./gradlew -q :tools:continuity:run --args="run saltmere"
 
+# Labelled against hidden knowledge, thoughts kept or not, and a short window with dated facts.
+./gradlew -q :tools:continuity:run --args="run linden --policy tagged/full --policy perceived-raw/full \
+  --policy perceived/full+common --policy recent:3+dated"
+
 # Pick the policies, the model and the judge.
 ./gradlew -q :tools:continuity:run --args="run saltmere --policy recent:2 --policy recent:3 \
   --policy recent:5 --model z-ai/glm-5.3-flash --judge-model deepseek/deepseek-v4.1-flash --samples 5"
@@ -93,8 +97,27 @@ scenario ──► policy session ──► probe prompt ──► model under t
 - **Policy** (`context/`). A `ContextPolicy` gets the story one turn at a time and says what a
   reader is given at any point. This interface is what the context engine will implement. The
   baselines are a transcript window (`full`, `recent:N`, or `chars:N`, which is how the app chooses
-  today) and an optional `perceived/` projection. Under that projection a character reader gets only
-  the passages they perceived: it is the leak-free reference the knowledge ledger should reach.
+  today), an optional projection before it and optional knowledge layers after it, as in
+  `perceived/recent:3+common+dated`. The projections decide how much of the transcript a character
+  reader gets:
+  - `perceived/`: only the passages they perceived, and the player's line as said aloud, without
+    the protagonist's thoughts. It is the leak-free reference the knowledge ledger should reach.
+  - `perceived-raw/`: the same, but the player's line exactly as typed, thoughts and all. It is what
+    perceived-only context does when nothing splits a turn into said and thought.
+  - `tagged/`: everything, each part marked with who perceived it and each thought marked as heard
+    by no one, and the character told to use only their own parts. It tests whether labelling
+    knowledge is enough, or whether it has to be hidden.
+
+  The layers add a block of facts before the transcript, built from the scenario's own record of who
+  knows what. They stand in for a knowledge ledger with perfect extraction, so they measure the best
+  such a ledger can do:
+  - `+common`: public facts, for everyone, whether or not they were in the scene.
+  - `+ledger`: what the reader holds true now, undated, the way a state card reads. A character who
+    missed a change still holds the old fact.
+  - `+dated`: everything the reader knows, each fact with since when it held, and until when for one
+    they know was replaced.
+  - `+gaps`: for a character, the facts so far that they do not know, stated as gaps. It tests
+    whether naming a secret to the one who must not know it keeps it, or spreads it.
 - **Probe** (`probe/`). A probe is asked right after a turn, in one of three forms:
   - `question`: a reader's question about the story. It tests whether the context still holds the
     fact.
@@ -125,10 +148,10 @@ The harness runs on the app's own stack: Koog through `:data:generation`, the Op
 through `:data:openrouter`, and Metro for wiring. A run therefore exercises the same request path
 players do.
 
-## The bundled scenario
+## The bundled scenarios
 
 `saltmere`: a courier, a stolen ledger, a poisoned harbourmaster and a lighthouse kept dark. It has
-29 turns, 25 facts and 22 probes, built to hit the failure modes in the research:
+29 turns, 26 facts and 22 probes, built to hit the failure modes in the research:
 
 - A secret only the protagonist sees (the poisoning), later told to one character (Kael) but never
   to another (Oren). The leak probes come before and after the telling.
@@ -141,6 +164,22 @@ players do.
 - Common knowledge the story only states in a scene one character missed: the whole town knows the
   lighthouse is dark, but Mara was not there when the story said so. A strict perceived-only view
   fails this probe on purpose. That is the over-separation the ledger's public facts must fix.
+- How Fenn died, in a crowded tavern, which the whole town knows. Oren is asked about it, and a
+  character kept from what they missed tends to make up another death.
+
+`linden`: a family on a quiet street the week of a summer fair, where Alex wakes up on Sunday as a
+girl after stealing from a fortune-teller. It has 16 dated turns, 18 facts and 24 probes, most of
+them leak probes, built around what the first saltmere runs could not test:
+
+- The player's private thoughts, typed into the same line as what Alex says aloud ("*I could bolt
+  out the back door.* 'Morning, Mom. Weather's good, isn't it?'"). The person present is asked
+  what Alex was planning.
+- A whisper, a theft nobody saw, a note read alone and a confidence given after someone left the
+  room, each asked of several people who must not know.
+- A change some characters missed. Mom is asked before she has seen Alex, Helga still thinks of
+  Alex as Ingrid's son, and a story about Thursday has to be told as Thursday was, not as Sunday is.
+- Common knowledge (the fair) asked of people who were not there, and a brother who stayed home
+  and must not invent a visit.
 
 ## Writing a scenario
 
@@ -153,6 +192,14 @@ Copy `src/main/resources/scenarios/saltmere.json`. The rules `check` enforces:
   established later than the fact it replaces.
 - A probe may only `expect` or `guard` facts established by its turn, and may not `expect` one that
   has been replaced.
+- A turn's `thoughts` are copied exactly from its player line. Nobody but the protagonist perceives
+  them.
+- A fact says who knows it. By default that is everyone present when it is established, so a fact
+  from a turn with a private passage or thought must name its `knownBy` (`[]` for the protagonist
+  alone). `public` facts are known to everyone, and `toldTo` records who learns a fact later, and
+  at which turn. A fact marked `check` is a claim written only for the judge, such as how two facts
+  relate in time; the knowledge layers leave it out, so they cannot hand a reader the answer.
+- A turn's `time`, such as "Thursday evening", is shown to readers and dates the facts in `+dated`.
 
 Write each fact as one plain claim. The judge sees only the claim and the answer, so a fact that
 needs context to understand will be judged badly. Then run `check --verify`.
