@@ -51,7 +51,9 @@ internal class AppReaderKnowledge(generator: StructuredGenerator, model: ModelCh
     private val reads = mutableMapOf<String, MutableList<Read>>()
 
     override suspend fun trace(scenario: Scenario): ScrapeTrace? = lock.withLock {
-        reads[scenario.id]?.takeIf { it.isNotEmpty() }?.let { done -> ScrapeTrace(done.map { it.step }, done.last().view) }
+        reads[scenario.id]?.takeIf { it.isNotEmpty() }?.let { done ->
+            ScrapeTrace(done.map { it.step }, done.last().view)
+        }
     }
 
     override fun open(scenario: Scenario): KnowledgeTracker = Tracker(StoryScript(scenario))

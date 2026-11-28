@@ -104,7 +104,11 @@ class AppReaderKnowledgeTest {
 
     @Test
     fun `a second replay reuses the reads, and the trace records what each turn changed`() = runTest {
-        scenario.turns.forEach { source.open(scenario).let { tracker -> scenario.turns.forEach { tracker.advance(it) } } }
+        scenario.turns.forEach {
+            source.open(scenario).let { tracker ->
+                scenario.turns.forEach { tracker.advance(it) }
+            }
+        }
         assertEquals(scenario.turns.size, generator.prompts.size, "each turn is read once, however many replays")
 
         val trace: ScrapeTrace = assertNotNull(source.trace(scenario))
