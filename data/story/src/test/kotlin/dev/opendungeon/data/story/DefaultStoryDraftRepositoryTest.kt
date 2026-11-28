@@ -11,18 +11,22 @@ import dev.opendungeon.domain.story.CharacterId
 import dev.opendungeon.domain.story.ContentLimits
 import dev.opendungeon.domain.story.CreationStep
 import dev.opendungeon.domain.story.DraftId
+import dev.opendungeon.domain.story.Feature
+import dev.opendungeon.domain.story.Habit
 import dev.opendungeon.domain.story.Phrase
+import dev.opendungeon.domain.story.Property
 import dev.opendungeon.domain.story.Secret
 import dev.opendungeon.domain.story.StorageError
 import dev.opendungeon.domain.story.StoryDraft
+import dev.opendungeon.domain.story.Voice
+import kotlin.test.assertEquals
+import kotlin.test.assertIs
+import kotlin.test.assertNull
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import kotlin.test.assertEquals
-import kotlin.test.assertIs
-import kotlin.test.assertNull
 
 @RunWith(RobolectricTestRunner::class)
 class DefaultStoryDraftRepositoryTest {
@@ -119,7 +123,9 @@ class DefaultStoryDraftRepositoryTest {
                         id = CharacterId("c1"),
                         name = "Maren Kask",
                         wants = "Her mother's bones back.",
-                        habit = "counts the coins twice when she is lying",
+                        properties = listOf(Property("Species", "selkie"), Property("Age", "older than the city")),
+                        habits = listOf(Habit("counts the coins twice", "when she is lying")),
+                        features = listOf(Feature("webbed fingers", pinned = true)),
                         secret = Secret.Sealed("She is the one who sold them."),
                     ),
                     origin = CastMember.Origin.Offered,
@@ -129,7 +135,7 @@ class DefaultStoryDraftRepositoryTest {
                     character = Character(
                         id = CharacterId("c2"),
                         name = "Father Oszkar",
-                        voiceLine = "Kneel, or swim.",
+                        voice = Voice(style = "booming", examples = listOf("Kneel, or swim."), tics = listOf("child")),
                     ),
                     origin = CastMember.Origin.Own,
                     inStory = false,

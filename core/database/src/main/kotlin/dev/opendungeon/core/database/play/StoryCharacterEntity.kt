@@ -4,6 +4,7 @@ import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
+import dev.opendungeon.core.database.story.CardColumns
 
 /**
  * A person of a begun story: the protagonist or one of the cast, told apart by [slot]. Written once,
@@ -43,4 +44,6 @@ public data class StoryCharacterEntity(
     @ColumnInfo(name = "good_at") val goodAt: String?,
     @ColumnInfo(name = "secret_kind") val secretKind: String,
     @ColumnInfo(name = "secret_text") val secretText: String?,
+    /** Properties, voice, habits and looks; `null` on rows from before version 7, see [CardColumns]. */
+    @ColumnInfo(defaultValue = "NULL") val card: CardColumns? = null,
 )

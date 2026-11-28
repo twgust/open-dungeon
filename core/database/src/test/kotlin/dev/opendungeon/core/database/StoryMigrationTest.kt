@@ -75,6 +75,32 @@ class StoryMigrationTest {
         }
     }
 
+    @Test
+    fun `people keep their old lines and gain no card, and every story starts with an empty ledger`() {
+        helper.createDatabase(NAME, 6).use { db ->
+            db.execSQL(
+                "INSERT INTO story (id, genres, limit_desire, limit_violence, unsent_turn, updated_at) " +
+                    "VALUES ('s', '[]', 'close', 'felt', '', 7)",
+            )
+            db.execSQL(
+                "INSERT INTO story_character (id, story_id, slot, position, age, personality, secret_kind) " +
+                    "VALUES ('c', 's', 'cast', 0, 'seventeen', '[]', 'none')",
+            )
+        }
+
+        helper.runMigrationsAndValidate(NAME, 7, true).use { db ->
+            db.query("SELECT age, card FROM story_character").use { rows ->
+                rows.moveToFirst()
+                assertEquals("seventeen", rows.getString(0))
+                assertTrue(rows.isNull(1))
+            }
+            db.query("SELECT COUNT(*) FROM ledger_op").use { rows ->
+                rows.moveToFirst()
+                assertEquals(0, rows.getInt(0))
+            }
+        }
+    }
+
     private companion object {
         const val NAME = "story-migration-test.db"
     }

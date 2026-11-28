@@ -45,4 +45,6 @@ public data class DraftCharacterEntity(
     @ColumnInfo(name = "good_at") val goodAt: String?,
     @ColumnInfo(name = "secret_kind") val secretKind: String,
     @ColumnInfo(name = "secret_text") val secretText: String?,
+    /** Properties, voice, habits and looks; `null` on rows from before version 7, see [CardColumns]. */
+    @ColumnInfo(defaultValue = "NULL") val card: CardColumns? = null,
 )

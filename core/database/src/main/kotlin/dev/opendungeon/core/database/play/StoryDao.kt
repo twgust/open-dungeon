@@ -17,6 +17,11 @@ public interface StoryDao {
     @Query("SELECT * FROM story WHERE id = :id AND deleted_at IS NULL")
     public suspend fun get(id: String): StoredStory?
 
+    /** [get], again whenever the story, its people or its beats change; `null` while it is gone or in the trash. */
+    @Transaction
+    @Query("SELECT * FROM story WHERE id = :id AND deleted_at IS NULL")
+    public fun observe(id: String): Flow<StoredStory?>
+
     /** Stories in the trash are left out. Ties on the time are broken by id, so the order never flickers. */
     @Query(
         "SELECT id, title, genres, updated_at FROM story WHERE deleted_at IS NULL ORDER BY updated_at DESC, id",
@@ -81,6 +86,26 @@ public interface StoryDao {
     /** Their people and beats go with them, by the cascade. */
     @Query("DELETE FROM story WHERE deleted_at IS NOT NULL")
     public suspend fun emptyTrash()
+
+    /**
+     * Rewrites one person of a story with [edit], reading and writing in one transaction so a concurrent edit is
+     * never lost. Returns whether they were there to edit.
+     */
+    @Transaction
+    public suspend fun editCharacter(
+        storyId: String,
+        id: String,
+        edit: (StoryCharacterEntity) -> StoryCharacterEntity,
+    ): Boolean {
+        val stored = character(storyId, id) ?: return false
+        return updateCharacter(edit(stored)) > 0
+    }
+
+    @Query("SELECT * FROM story_character WHERE story_id = :storyId AND id = :id")
+    public suspend fun character(storyId: String, id: String): StoryCharacterEntity?
+
+    @Update
+    public suspend fun updateCharacter(character: StoryCharacterEntity): Int
 
     @Insert
     public suspend fun insertCharacters(characters: List<StoryCharacterEntity>)

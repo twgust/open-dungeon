@@ -34,6 +34,7 @@ dependencies {
     implementation(projects.data.models)
     implementation(projects.data.openrouter)
     implementation(projects.data.story)
+    implementation(projects.data.ledger)
     implementation(projects.feature.newstory.domain)
     implementation(projects.feature.newstory.ui)
     implementation(projects.feature.connect.domain)

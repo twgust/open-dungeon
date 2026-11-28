@@ -3,6 +3,7 @@ package dev.opendungeon.core.database.di
 import android.content.Context
 import androidx.room.Room
 import dev.opendungeon.core.database.OpenDungeonDatabase
+import dev.opendungeon.core.database.ledger.LedgerDao
 import dev.opendungeon.core.database.model.CatalogDao
 import dev.opendungeon.core.database.model.RankingDao
 import dev.opendungeon.core.database.model.SetupDao
@@ -40,4 +41,7 @@ public object DatabaseBindings {
 
     @Provides
     public fun provideStoryDao(database: OpenDungeonDatabase): StoryDao = database.storyDao()
+
+    @Provides
+    public fun provideLedgerDao(database: OpenDungeonDatabase): LedgerDao = database.ledgerDao()
 }

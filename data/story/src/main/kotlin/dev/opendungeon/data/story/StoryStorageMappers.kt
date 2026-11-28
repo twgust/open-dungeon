@@ -17,6 +17,7 @@ import dev.opendungeon.domain.story.StoryId
 import dev.opendungeon.domain.story.StorySetup
 import dev.opendungeon.domain.story.StorySummary
 import dev.opendungeon.domain.story.Unsent
+import dev.opendungeon.domain.story.Voice
 import kotlin.time.Instant
 
 /*
@@ -155,6 +156,13 @@ private fun BeatEntity.toBeat() = Beat(
     text = text,
 )
 
+/** This row with [card] written over it, keeping how they started: their properties and secret. */
+internal fun StoryCharacterEntity.withCard(card: Character): StoryCharacterEntity {
+    val stored = toCharacter()
+    return card.copy(id = stored.id, properties = stored.properties, secret = stored.secret)
+        .toEntity(StoryId(storyId), slot, position)
+}
+
 private fun Character.toEntity(storyId: StoryId, slot: String, position: Int) = StoryCharacterEntity(
     id = id.value,
     storyId = storyId.value,
@@ -162,33 +170,30 @@ private fun Character.toEntity(storyId: StoryId, slot: String, position: Int) = 
     position = position,
     role = role,
     name = name,
-    age = age,
-    gender = gender,
-    appearance = appearance,
+    // The old single-line columns are left empty: the card column holds what they held.
+    age = null,
+    gender = null,
+    appearance = null,
     personality = personality,
-    speech = speech,
-    voiceLine = voiceLine,
+    speech = voice.style,
+    voiceLine = null,
     wants = wants,
     flaw = flaw,
-    habit = habit,
+    habit = null,
     goodAt = goodAt,
     secretKind = secret.storageName,
     secretText = secret.storedText,
+    card = toCardColumns(),
 )
 
 private fun StoryCharacterEntity.toCharacter() = Character(
     id = CharacterId(id),
     role = role,
     name = name,
-    age = age,
-    gender = gender,
-    appearance = appearance,
     personality = personality,
-    speech = speech,
-    voiceLine = voiceLine,
+    voice = Voice(style = speech),
     wants = wants,
     flaw = flaw,
-    habit = habit,
     goodAt = goodAt,
     secret = secretOf(secretKind, secretText),
-)
+).withStoredLists(card, LegacyCardLines(age, gender, appearance, voiceLine, habit))
