@@ -10,12 +10,14 @@ dependencies {
     api(projects.domain.story)
     api(projects.domain.generation)
     api(projects.domain.openrouter)
+    api(projects.domain.context)
     implementation(libs.kotlinx.serialization.json)
 
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.turbine)
     testImplementation(testFixtures(projects.domain.story))
     testImplementation(testFixtures(projects.domain.openrouter))
+    testImplementation(testFixtures(projects.domain.ledger))
 }
 
 // Prompt goldens: `./gradlew :domain:drafting:test -PupdateGoldens` rewrites them after a deliberate change.

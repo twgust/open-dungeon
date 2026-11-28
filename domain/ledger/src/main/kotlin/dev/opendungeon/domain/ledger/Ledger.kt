@@ -91,6 +91,12 @@ public class Ledger internal constructor(
     /** Who besides [you] was in the scene at [at]. */
     public fun present(at: Point): Set<CharacterId> = presence[at.order].orEmpty()
 
+    /**
+     * Whether the beat at [at] has been read into the ledger: a scene was recorded for it. What a beat not yet
+     * read made true is not in the ledger, so a prompt that leans on the ledger tells such a beat word for word.
+     */
+    public fun wasRead(at: Point): Boolean = at.order in presence
+
     /** The properties of [who] that hold at [at], in the order they were first set. */
     public fun properties(who: CharacterId, at: Point = now): List<Entry> =
         entries.filter { it.fact.property != null && who in it.fact.about && it.holdsAt(at) }

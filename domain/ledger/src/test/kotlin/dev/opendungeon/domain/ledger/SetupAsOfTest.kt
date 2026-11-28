@@ -1,6 +1,5 @@
 package dev.opendungeon.domain.ledger
 
-import dev.opendungeon.domain.ledger.testing.InMemoryLedgers
 import dev.opendungeon.domain.story.Beat
 import dev.opendungeon.domain.story.BeatId
 import dev.opendungeon.domain.story.Character
@@ -9,11 +8,10 @@ import dev.opendungeon.domain.story.Property
 import dev.opendungeon.domain.story.Story
 import dev.opendungeon.domain.story.StoryId
 import dev.opendungeon.domain.story.StorySetup
-import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Test
 import kotlin.test.assertEquals
 
-class PeopleNowTest {
+class SetupAsOfTest {
 
     private val pip = Character(
         id = CharacterId("pip"),
@@ -29,7 +27,7 @@ class PeopleNowTest {
     )
 
     @Test
-    fun `people read as the ledger has them now, each label once, the rest of the card untouched`() = runTest {
+    fun `people read as the ledger has them now, each label once, the rest of the card untouched`() {
         val crowned = Fact(
             id = FactId("crowned"),
             text = "Emperor of the Nine Moons",
@@ -45,16 +43,12 @@ class PeopleNowTest {
             since = Moment.At(dawn),
             replaces = CreationFacts.propertyId(pip.id, "Age"),
         )
-        val ledgers = InMemoryLedgers()
-        ledgers.append(
-            story.id,
-            listOf(
-                LedgerOp.Establish(OpId("1"), Source.Player, crowned),
-                LedgerOp.Establish(OpId("2"), Source.Player, older),
-            ),
+        val log = listOf(
+            LedgerOp.Establish(OpId("1"), Source.Player, crowned),
+            LedgerOp.Establish(OpId("2"), Source.Player, older),
         )
 
-        val now = DefaultPeopleNow(ledgers)(story).setup.cast.single()
+        val now = story.setup.asOf(DefaultStoryLedgers.fold(story, log)).cast.single()
 
         assertEquals(
             listOf(

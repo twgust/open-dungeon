@@ -43,6 +43,7 @@ class ReadBeatTest {
     private fun record(
         text: String,
         about: List<String> = emptyList(),
+        involved: List<String> = emptyList(),
         property: String = "",
         visible: Boolean = false,
         public: Boolean = false,
@@ -50,7 +51,7 @@ class ReadBeatTest {
         unsureOf: List<String> = emptyList(),
         replaces: String = "",
         key: String = "",
-    ) = RecordReading(key, text, about, property, public, visible, knownBy, unsureOf, replaces)
+    ) = RecordReading(key, text, about, involved, property, public, visible, knownBy, unsureOf, replaces)
 
     private val reading = BeatReading(
         time = " ",
@@ -66,6 +67,7 @@ class ReadBeatTest {
             ),
             record("  "),
             record("loud", property = "Voice"),
+            record("Helga will call the police at noon", about = listOf("c1"), involved = listOf("c2")),
         ),
         tell = listOf(
             TellReading(fact = "[f1]", to = listOf("c3", "c2"), by = "c2", unsure = true),
@@ -90,7 +92,12 @@ class ReadBeatTest {
 
         val facts = ops.filterIsInstance<LedgerOp.Establish>().map { it.fact }
         assertEquals(
-            listOf("a girl", "Saga promised to keep your secret from Helga", "loud"),
+            listOf(
+                "a girl",
+                "Saga promised to keep your secret from Helga",
+                "loud",
+                "Helga will call the police at noon",
+            ),
             facts.map { it.text },
             "a blank claim and an age that did not change are not new",
         )
@@ -98,7 +105,7 @@ class ReadBeatTest {
         assertEquals("Body", body.property, "the ledger's own spelling of the label")
         assertEquals(CreationFacts.propertyId(alex.id, "Body"), body.replaces)
         assertEquals(Audience.Visible, body.audience)
-        assertEquals(null, facts.last().property, "a property of nobody is a plain fact")
+        assertEquals(null, facts[2].property, "a property of nobody is a plain fact")
     }
 
     @Test
@@ -121,6 +128,16 @@ class ReadBeatTest {
             listOf("a girl"),
             after.properties(alex.id).filter { it.fact.property == "Body" }.map { it.fact.text },
         )
+    }
+
+    @Test
+    fun `whoever is involved in a fact knows it, even away from the scene`() = runTest {
+        val ops = assertIs<Outcome.Success<List<LedgerOp>>>(read().second).value
+        val after = DefaultStoryLedgers.fold(linden, log + ops)
+        val plan = after.entries.single { it.fact.text.startsWith("Helga will call") }
+
+        assertTrue(after.knows(helga.id, plan.id), "who made the plan knows it")
+        assertTrue(!after.knows(mom.id, plan.id), "who it is about does not, unless involved or present")
     }
 
     @Test

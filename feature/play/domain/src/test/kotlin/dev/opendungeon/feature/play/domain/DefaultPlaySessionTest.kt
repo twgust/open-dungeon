@@ -9,7 +9,6 @@ import dev.opendungeon.domain.story.BeatId
 import dev.opendungeon.domain.story.Character
 import dev.opendungeon.domain.story.CharacterId
 import dev.opendungeon.domain.story.Composer
-import dev.opendungeon.domain.story.Property
 import dev.opendungeon.domain.story.StorageError
 import dev.opendungeon.domain.story.Story
 import dev.opendungeon.domain.story.StoryId
@@ -38,7 +37,6 @@ class DefaultPlaySessionTest {
     private val beats = ScriptedBeats()
     private val drafter = FakeDrafter()
     private val kept = KeptLedgers()
-    private val peopleNow = AgedPeople()
 
     private fun test(
         story: Story = salt,
@@ -47,7 +45,7 @@ class DefaultPlaySessionTest {
     ) = runTest(UnconfinedTestDispatcher()) {
         val repository = InMemoryStories(story)
         val session =
-            DefaultPlaySession(backgroundScope, repository, beats, CountingIds("new"), drafter, kept, peopleNow)
+            DefaultPlaySession(backgroundScope, repository, beats, CountingIds("new"), drafter, kept)
         if (open != null) session.start(open)
         block(session, repository)
     }
@@ -155,17 +153,6 @@ class DefaultPlaySessionTest {
         beats.last.written("Then don’t.")
         assertEquals(listOf("“And if I don’t go?”", "Then don’t."), session.playing.texts.takeLast(2))
         assertEquals("", repository.stored().unsent.turn)
-    }
-
-    @Test
-    fun `the writer reads everyone as the story has made them, and only what it writes is kept`() = test(
-        story = salt.copy(setup = StorySetup(protagonist = Character(CharacterId("me"), name = "Ilse"))),
-    ) { session, repository ->
-        session.advance()
-        assertEquals("a year older", beats.last.story.setup.protagonist?.property(Property.AGE)?.value)
-
-        beats.last.written("Then don't.")
-        assertEquals(null, repository.stored().setup.protagonist?.property(Property.AGE))
     }
 
     @Test
@@ -530,7 +517,7 @@ class DefaultPlaySessionTest {
     fun `what is unsaved is saved when the screen goes`() = runTest(UnconfinedTestDispatcher()) {
         val repository = InMemoryStories(salt)
         val scope = CoroutineScope(coroutineContext + Job())
-        val session = DefaultPlaySession(scope, repository, beats, CountingIds(), drafter, kept, peopleNow)
+        val session = DefaultPlaySession(scope, repository, beats, CountingIds(), drafter, kept)
         session.start(salt.id)
         session.typeTurn("I wait.")
         scope.cancel()
