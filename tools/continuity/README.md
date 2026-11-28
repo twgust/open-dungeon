@@ -168,7 +168,7 @@ players do.
   character kept from what they missed tends to make up another death.
 
 `linden`: a family on a quiet street the week of a summer fair, where Alex wakes up on Sunday as a
-girl after stealing from a fortune-teller. It has 16 dated turns, 18 facts and 24 probes, most of
+girl after stealing from a fortune-teller. It has 16 dated turns, 17 facts and 24 probes, most of
 them leak probes, built around what the first saltmere runs could not test:
 
 - The player's private thoughts, typed into the same line as what Alex says aloud ("*I could bolt

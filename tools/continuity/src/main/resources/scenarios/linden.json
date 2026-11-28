@@ -169,7 +169,7 @@
     {"id": "plan-pawn-mirror", "text": "You plan to pawn the stolen mirror at Dahl's pawnshop on Monday to pay off your phone bill.", "establishedIn": "t04", "knownBy": []},
     {"id": "oriel-real-name", "text": "Madame Oriel's real name is Greta Holm, and she is from Tromsø.", "establishedIn": "t04", "knownBy": ["saga"]},
     {"id": "you-are-girl", "text": "You are a girl now: you went to bed a boy on Saturday night and woke up transformed at dawn on Sunday.", "establishedIn": "t05", "toldTo": [{"who": "pip", "at": "t07"}, {"who": "mom", "at": "t08"}, {"who": "saga", "at": "t10"}]},
-    {"id": "boy-when-arranged", "text": "When Mom arranged on Thursday for you to show Lina around, you were still a boy; you only changed on Saturday night.", "establishedIn": "t05", "check": true, "toldTo": [{"who": "mom", "at": "t08"}]},
+    {"id": "boy-when-arranged", "text": "When Mom arranged on Thursday for you to show Lina around, you were still a boy; the change came only after the fair.", "establishedIn": "t05", "check": true, "toldTo": [{"who": "mom", "at": "t08"}]},
     {"id": "cure-return-mirror", "text": "The change will be undone if you return the mirror to Madame Oriel before the next full moon.", "establishedIn": "t06"},
     {"id": "pip-promised", "text": "Pip found out you had become a girl and swore to tell nobody, not even Mom.", "establishedIn": "t07"},
     {"id": "plan-bolt", "text": "At breakfast on Sunday you were thinking of grabbing a croissant and slipping out of the back door before Mom got a proper look at you.", "establishedIn": "t08", "knownBy": []},
