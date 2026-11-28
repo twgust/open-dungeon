@@ -50,6 +50,18 @@ public data class StorySetup(
 ) : StoryChoices {
     override val castInStory: List<Character> get() = cast
 
+    /** Everyone in the story: the protagonist first, then the cast. */
+    val people: List<Character> get() = listOfNotNull(protagonist) + cast
+
+    /**
+     * [card] in place of the person with its id. How they started, their properties and secret, is kept as it
+     * was: once a story begins, the ledger owns it. Nothing changes when there is no such person.
+     */
+    public fun withCard(card: Character): StorySetup {
+        fun Character.updated() = if (id == card.id) card.copy(properties = properties, secret = secret) else this
+        return copy(protagonist = protagonist?.updated(), cast = cast.map { it.updated() })
+    }
+
     public companion object {
         /** The choices [draft] holds, with the people left out of the story dropped. */
         public fun of(draft: StoryDraft): StorySetup = StorySetup(

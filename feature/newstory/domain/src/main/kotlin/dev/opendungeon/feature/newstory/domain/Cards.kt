@@ -31,6 +31,8 @@ public data class PersonCard(
     val id: CharacterId,
     val role: String?,
     val name: String?,
+    /** What is true of them, values only and in their order: "fifty · selkie". */
+    val properties: String?,
     val appearance: String?,
     val lines: List<ShownLine>,
     val secret: ShownSecret,

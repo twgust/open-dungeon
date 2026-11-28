@@ -87,28 +87,11 @@ public class DefaultCastSeed(
     }
 
     /** Someone without a name cannot be put in a sentence, so the answer is not used. */
-    private fun PersonPayload.toCharacter(secret: Boolean): Character? {
-        val name = name.clean() ?: return null
-        return Character(
-            id = CharacterId(ids.next()),
-            role = role.clean(),
-            name = name,
-            age = age.clean(),
-            gender = gender.clean(),
-            appearance = appearance.clean(),
-            personality = personality.mapNotNull { it.clean() },
-            speech = speech.clean(),
-            voiceLine = voiceLine.clean()?.removeSurrounding("\""),
-            wants = wants.clean(),
-            flaw = flaw.clean(),
-            habit = habit.clean(),
-            goodAt = goodAt.clean(),
-            // The player's own card never has a secret, whatever the model wrote there.
-            secret = this.secret.clean()?.takeIf { secret }?.let(Secret::Sealed) ?: Secret.None,
-        )
-    }
-
-    private fun String.clean(): String? = trim().takeIf(String::isNotEmpty)
+    private fun PersonPayload.toCharacter(secret: Boolean): Character? = toCharacter(
+        id = CharacterId(ids.next()),
+        // The player's own card never has a secret, whatever the model wrote there.
+        secret = this.secret.clean()?.takeIf { secret }?.let(Secret::Sealed) ?: Secret.None,
+    )
 }
 
 /** The instructions and the ask for a seeded story's two people. */
@@ -137,7 +120,8 @@ internal class SeedCastPrompt(private val brief: StoryBrief, private val guide: 
             """
             You cast the two people an interactive story starts with: the player's character, addressed as "you", and the person the premise names, "them".
             Where the player describes a person, keep everything they said and fill in the rest so it fits. Where they do not, invent someone who fits the premise.
-            Give both a name that fits the story's world, something concrete they want, a habit with a trigger ("when …, she …"), and one line they would say.
+            Nobody has to be human: either may be a starship's mind, a galactic emperor or a talking cat, whatever this story's world holds.
+            Give both a name that fits the story's world, their properties under labels that fit them (always their age, in whatever terms fit what they are), something concrete they want, a habit and what sets it off, and two lines they would say.
             Give them a secret that would change the story if it came out; it is never shown to the player. The player's character has no secret: leave it empty.
             Keep every field to a phrase or one short sentence.
             """.trimIndent()
@@ -158,15 +142,14 @@ internal data class SeedCastPayload(val you: PersonPayload, val them: PersonPayl
             you = PersonPayload(
                 role = "night-shift nurse",
                 name = "Noor Haddad",
-                age = "thirty-one",
-                gender = "woman",
-                appearance = "Scrubs under a raincoat, hair in a pencil-pinned knot.",
+                properties = listOf(PropertyPayload("Age", "thirty-one"), PropertyPayload("Gender", "woman")),
+                looks = listOf("scrubs under a raincoat", "hair in a pencil-pinned knot"),
                 personality = listOf("dry", "tired", "kind"),
                 speech = "Quick, with jokes she doesn't wait to land",
-                voiceLine = "I can explain, and most of it is even true.",
+                voiceLines = listOf("I can explain, and most of it is even true.", "Sit. No, the other chair."),
                 wants = "Three days off without anyone asking why",
                 flaw = "Lies to avoid a fuss",
-                habit = "Hums when she is cornered",
+                habit = HabitPayload("hums", "when she is cornered"),
                 goodAt = "Calming people down",
                 secret = "",
             ),

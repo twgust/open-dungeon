@@ -3,6 +3,7 @@ package dev.opendungeon.data.story
 import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
+import app.cash.turbine.test
 import dev.opendungeon.core.database.OpenDungeonDatabase
 import dev.opendungeon.core.model.Outcome
 import dev.opendungeon.domain.story.Beat
@@ -12,7 +13,10 @@ import dev.opendungeon.domain.story.CharacterId
 import dev.opendungeon.domain.story.Composer
 import dev.opendungeon.domain.story.ContentLimits
 import dev.opendungeon.domain.story.DraftId
+import dev.opendungeon.domain.story.Feature
+import dev.opendungeon.domain.story.Habit
 import dev.opendungeon.domain.story.Phrase
+import dev.opendungeon.domain.story.Property
 import dev.opendungeon.domain.story.Secret
 import dev.opendungeon.domain.story.StorageError
 import dev.opendungeon.domain.story.Story
@@ -21,6 +25,7 @@ import dev.opendungeon.domain.story.StoryId
 import dev.opendungeon.domain.story.StorySetup
 import dev.opendungeon.domain.story.StorySummary
 import dev.opendungeon.domain.story.Unsent
+import dev.opendungeon.domain.story.Voice
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.After
@@ -205,6 +210,59 @@ class DefaultStoryRepositoryTest {
         assertEquals(longer, repository.story(salt.id).value())
     }
 
+    @Test
+    fun `a story is followed through every change, and gone once trashed`() = runTest {
+        repository.observe(salt.id).test {
+            assertNull(awaitItem())
+            repository.begin(salt, from = DraftId("none"))
+            assertEquals(salt, awaitItem())
+            val played = salt.copy(guide = "Maren lies.")
+            repository.save(played)
+            assertEquals(played, awaitItem())
+            repository.trash(salt.id)
+            assertNull(awaitItem())
+        }
+    }
+
+    @Test
+    fun `a card is written in place, and how they started stays as the story began`() = runTest {
+        repository.begin(salt, from = DraftId("none"))
+        val ilse = checkNotNull(salt.setup.protagonist)
+        val edited = ilse.copy(
+            name = "Ilse Varga",
+            properties = listOf(Property("Age", "ninety")),
+            voice = ilse.voice.copy(neverSays = listOf("sorry")),
+            secret = Secret.None,
+        )
+
+        assertEquals(Outcome.Success(Unit), repository.updateCard(salt.id, edited))
+
+        val stored = repository.story(salt.id).value()?.setup
+        assertEquals(edited.copy(properties = ilse.properties, secret = ilse.secret), stored?.protagonist)
+        assertEquals(salt.setup.cast, stored?.cast)
+        assertEquals(
+            Outcome.Success(Unit),
+            repository.updateCard(salt.id, Character(CharacterId("nobody"))),
+            "nobody to edit changes nothing",
+        )
+    }
+
+    @Test
+    fun `a person stored before cards held lists reads their old single lines`() = runTest {
+        repository.begin(salt, from = DraftId("none"))
+        database.openHelper.writableDatabase.execSQL(
+            "UPDATE story_character SET card = NULL, age = '17', gender = 'girl', appearance = 'a red coat', " +
+                "voice_line = 'Kneel.', habit = 'hums' WHERE id = 'c1'",
+        )
+
+        val maren = repository.story(salt.id).value()?.setup?.cast?.first()
+
+        assertEquals(listOf(Property("Age", "17"), Property("Gender", "girl")), maren?.properties)
+        assertEquals(listOf(Feature("a red coat")), maren?.features)
+        assertEquals(listOf("Kneel."), maren?.voice?.examples)
+        assertEquals(listOf(Habit("hums")), maren?.habits)
+    }
+
     /** Each reading is a millisecond after the last, so the story saved last is never tied. */
     private class TickingClock : Clock {
         private var millis = 1_700_000_000_000L
@@ -224,7 +282,11 @@ class DefaultStoryRepositoryTest {
                     id = CharacterId("me"),
                     role = "a reliquary thief",
                     name = "Ilse",
+                    properties = listOf(Property("Age", "thirty-one"), Property("Has", "a bent lockpick")),
                     personality = listOf("patient", "wry"),
+                    voice = Voice(style = "low and dry", examples = listOf("Mind the water.", "Hush.")),
+                    habits = listOf(Habit("taps the lockpick", "when she is lying")),
+                    features = listOf(Feature("a salt-white streak of hair", pinned = true), Feature("wet sleeves")),
                     secret = Secret.Known("She sold her brother's name."),
                 ),
                 tone = Phrase.Own("hushed and cruel"),
@@ -242,7 +304,11 @@ class DefaultStoryRepositoryTest {
                         wants = "Her mother's bones back.",
                         secret = Secret.Sealed("She is the one who sold them."),
                     ),
-                    Character(id = CharacterId("c2"), name = "Father Oszkar", voiceLine = "Kneel, or swim."),
+                    Character(
+                        id = CharacterId("c2"),
+                        name = "Father Oszkar",
+                        voice = Voice(examples = listOf("Kneel, or swim.")),
+                    ),
                 ),
             ),
             beats = listOf(

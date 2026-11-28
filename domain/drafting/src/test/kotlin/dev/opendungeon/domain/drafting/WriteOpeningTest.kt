@@ -8,9 +8,12 @@ import dev.opendungeon.domain.story.Character
 import dev.opendungeon.domain.story.CharacterId
 import dev.opendungeon.domain.story.DefaultSentenceBuilder
 import dev.opendungeon.domain.story.DraftId
+import dev.opendungeon.domain.story.Feature
+import dev.opendungeon.domain.story.Habit
 import dev.opendungeon.domain.story.Phrase
 import dev.opendungeon.domain.story.Secret
 import dev.opendungeon.domain.story.StoryDraft
+import dev.opendungeon.domain.story.Voice
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -33,10 +36,10 @@ class WriteOpeningTest {
                     id = CharacterId("maren"),
                     role = "reliquary keeper",
                     name = "Maren Kask",
-                    appearance = "Ink-stained fingers and a coat two winters too thin.",
+                    features = listOf(Feature("ink-stained fingers"), Feature("a coat two winters too thin")),
                     wants = "To buy back the relic her brother sold",
-                    habit = "Counts the coins twice when she is lying",
-                    voiceLine = "Saints don't haggle. I do.",
+                    habits = listOf(Habit("counts the coins twice", "when she is lying")),
+                    voice = Voice(examples = listOf("Saints don't haggle. I do.")),
                     secret = Secret.Sealed("She forged the relic herself"),
                 ),
                 CastMember.Origin.Offered,

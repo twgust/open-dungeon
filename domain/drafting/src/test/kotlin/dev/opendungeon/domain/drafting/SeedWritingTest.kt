@@ -263,8 +263,12 @@ class SeedWritingTest {
         )
         assertEquals(FillsPayload.serializer().descriptor.names().toSet(), FillsPayload.DESCRIPTIONS.keys)
         assertEquals(
-            (SeedCastPayload.serializer().descriptor.names() + PersonPayload.serializer().descriptor.names()).toSet() +
-                "Cast.people",
+            listOf(
+                SeedCastPayload.serializer(),
+                PersonPayload.serializer(),
+                PropertyPayload.serializer(),
+                HabitPayload.serializer(),
+            ).flatMap { it.descriptor.names() }.toSet() + "Cast.people",
             SeedCastPayload.DESCRIPTIONS.keys,
         )
     }

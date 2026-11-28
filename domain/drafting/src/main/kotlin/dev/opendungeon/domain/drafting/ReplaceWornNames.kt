@@ -5,6 +5,7 @@ import dev.opendungeon.domain.generation.ChatMessage
 import dev.opendungeon.domain.generation.StructuredGenerator
 import dev.opendungeon.domain.generation.StructuredRequest
 import dev.opendungeon.domain.story.Character
+import dev.opendungeon.domain.story.Habit
 import dev.opendungeon.domain.story.Secret
 import dev.opendungeon.domain.story.SentenceBuilder
 import dev.opendungeon.domain.story.StoryDraft
@@ -130,14 +131,19 @@ internal fun Character.renamed(to: String): Character {
     return copy(
         name = to,
         role = role.swapped(),
-        appearance = appearance.swapped(),
+        properties = properties.map { it.copy(value = it.value.swapped()) },
         personality = personality.map { it.swapped() },
-        speech = speech.swapped(),
-        voiceLine = voiceLine.swapped(),
         wants = wants.swapped(),
         flaw = flaw.swapped(),
-        habit = habit.swapped(),
         goodAt = goodAt.swapped(),
+        voice = voice.copy(
+            style = voice.style.swapped(),
+            examples = voice.examples.map { it.swapped() },
+            tics = voice.tics.map { it.swapped() },
+            neverSays = voice.neverSays.map { it.swapped() },
+        ),
+        habits = habits.map { Habit(it.behaviour.swapped(), it.trigger.swapped()) },
+        features = features.map { it.copy(text = it.text.swapped()) },
         secret = when (val secret = secret) {
             Secret.None -> Secret.None
             is Secret.Known -> Secret.Known(secret.text.swapped())

@@ -6,8 +6,12 @@ import dev.opendungeon.domain.story.CastMember
 import dev.opendungeon.domain.story.Character
 import dev.opendungeon.domain.story.CharacterId
 import dev.opendungeon.domain.story.DefaultSentenceBuilder
+import dev.opendungeon.domain.story.Feature
+import dev.opendungeon.domain.story.Habit
 import dev.opendungeon.domain.story.Phrase
+import dev.opendungeon.domain.story.Property
 import dev.opendungeon.domain.story.Secret
+import dev.opendungeon.domain.story.Voice
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.descriptors.SerialDescriptor
 import kotlinx.serialization.descriptors.elementNames
@@ -23,15 +27,20 @@ class CastPeopleTest {
     private fun person(name: String, secret: String = "Sold the map") = PersonPayload(
         role = " ferry pilot ",
         name = name,
-        age = "",
-        gender = "woman",
-        appearance = "Tar on her sleeves.",
+        properties = listOf(
+            PropertyPayload("Age", ""),
+            PropertyPayload(" ", "unlabelled"),
+            PropertyPayload("Species", "river otter"),
+            PropertyPayload("species ", "a second, ignored"),
+            PropertyPayload("Gender", "woman"),
+        ),
+        looks = listOf("tar on her sleeves", " "),
         personality = listOf("wry", " ", "loyal"),
         speech = "Clipped",
-        voiceLine = "\"The river keeps no promises.\"",
+        voiceLines = listOf("\"The river keeps no promises.\"", ""),
         wants = "To leave town",
         flaw = "Owes everyone",
-        habit = "Whistles when she lies",
+        habit = HabitPayload("whistles", "when she lies"),
         goodAt = "Reading water",
         secret = secret,
     )
@@ -48,7 +57,7 @@ class CastPeopleTest {
     }
 
     @Test
-    fun `people come back as characters with fresh ids and sealed secrets`() = runTest {
+    fun `people come back as characters with fresh ids, their own labels and sealed secrets`() = runTest {
         val (_, castPeople) = cast(Outcome.Success(CastPayload(listOf(person("Ottilie")))))
 
         val people = assertIs<Outcome.Success<List<Character>>>(castPeople(draft, drafter)).value
@@ -58,14 +67,13 @@ class CastPeopleTest {
                 id = CharacterId("person-1"),
                 role = "ferry pilot",
                 name = "Ottilie",
-                gender = "woman",
-                appearance = "Tar on her sleeves.",
+                properties = listOf(Property("Species", "river otter"), Property("Gender", "woman")),
                 personality = listOf("wry", "loyal"),
-                speech = "Clipped",
-                voiceLine = "The river keeps no promises.",
+                voice = Voice(style = "Clipped", examples = listOf("The river keeps no promises.")),
                 wants = "To leave town",
                 flaw = "Owes everyone",
-                habit = "Whistles when she lies",
+                habits = listOf(Habit("whistles", "when she lies")),
+                features = listOf(Feature("tar on her sleeves")),
                 goodAt = "Reading water",
                 secret = Secret.Sealed("Sold the map"),
             ),
@@ -177,8 +185,12 @@ class CastPeopleTest {
 
     @Test
     fun `every description names a field the schema has, and every field is described`() {
-        val fields = listOf(CastPayload.serializer().descriptor, PersonPayload.serializer().descriptor)
-            .flatMap { it.qualifiedNames() }
+        val fields = listOf(
+            CastPayload.serializer().descriptor,
+            PersonPayload.serializer().descriptor,
+            PropertyPayload.serializer().descriptor,
+            HabitPayload.serializer().descriptor,
+        ).flatMap { it.qualifiedNames() }
 
         assertEquals(fields.toSet(), CastPayload.DESCRIPTIONS.keys)
     }

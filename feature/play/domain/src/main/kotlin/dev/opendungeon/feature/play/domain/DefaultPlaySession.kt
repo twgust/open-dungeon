@@ -1,6 +1,7 @@
 package dev.opendungeon.feature.play.domain
 
 import dev.opendungeon.core.model.Outcome
+import dev.opendungeon.domain.continuity.KeepLedger
 import dev.opendungeon.domain.drafting.BeatAsk
 import dev.opendungeon.domain.drafting.DraftingError
 import dev.opendungeon.domain.drafting.DraftingModel
@@ -8,6 +9,7 @@ import dev.opendungeon.domain.drafting.ResolveDraftingModel
 import dev.opendungeon.domain.drafting.WriteBeat
 import dev.opendungeon.domain.drafting.WritingProgress
 import dev.opendungeon.domain.generation.GenerationError
+import dev.opendungeon.domain.ledger.PeopleNow
 import dev.opendungeon.domain.story.Beat
 import dev.opendungeon.domain.story.BeatId
 import dev.opendungeon.domain.story.Composer
@@ -61,6 +63,8 @@ internal class DefaultPlaySession(
     private val writeBeat: WriteBeat,
     private val ids: IdGenerator,
     drafter: ResolveDraftingModel,
+    private val keepLedger: KeepLedger,
+    private val peopleNow: PeopleNow,
     private val typingSettles: Duration = TYPING_SETTLES,
 ) : PlaySession {
 
@@ -128,7 +132,25 @@ internal class DefaultPlaySession(
                 } else {
                     stored = opened
                     show(opened)
+                    keep(opened.id)
                 }
+            }
+        }
+    }
+
+    /**
+     * Keeps the story's ledger in step with its stored beats for as long as the session lives, beside the loop:
+     * reading a beat takes a request, and play never waits for one.
+     */
+    @Suppress("TooGenericExceptionCaught")
+    private fun keep(story: StoryId) {
+        scope.launch {
+            try {
+                keepLedger(story)
+            } catch (cause: Exception) {
+                // KeepLedger reports nothing by contract; anything thrown is a bug below, and play goes on.
+                if (cause is CancellationException) throw cause
+                enqueue { report(PlayFailure.Unexpected(cause)) }
             }
         }
     }
@@ -373,7 +395,8 @@ internal class DefaultPlaySession(
     @Suppress("TooGenericExceptionCaught")
     private suspend fun write(run: Run, model: DraftingModel) {
         try {
-            writeBeat(run.shown, run.ask, model).collect { progress -> enqueue { onWritten(run, progress) } }
+            // The prompt reads everyone as the story has made them by now: their age, looks, whereabouts.
+            writeBeat(peopleNow(run.shown), run.ask, model).collect { progress -> enqueue { onWritten(run, progress) } }
             // Reached only when the writer ended without its last word, which no writer should do.
             enqueue { endUnexpectedly(run, IllegalStateException("The beat writer ended without a result")) }
         } catch (e: CancellationException) {
@@ -623,7 +646,9 @@ public class DefaultPlaySessionFactory(
     private val writeBeat: WriteBeat,
     private val ids: IdGenerator,
     private val drafter: ResolveDraftingModel,
+    private val keepLedger: KeepLedger,
+    private val peopleNow: PeopleNow,
 ) : PlaySession.Factory {
     override fun create(scope: CoroutineScope): PlaySession =
-        DefaultPlaySession(scope, repository, writeBeat, ids, drafter)
+        DefaultPlaySession(scope, repository, writeBeat, ids, drafter, keepLedger, peopleNow)
 }

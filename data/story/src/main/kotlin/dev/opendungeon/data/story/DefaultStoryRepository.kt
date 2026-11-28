@@ -5,6 +5,8 @@ import android.database.sqlite.SQLiteFullException
 import dev.opendungeon.core.database.play.BeatEntity
 import dev.opendungeon.core.database.play.StoryDao
 import dev.opendungeon.core.model.Outcome
+import dev.opendungeon.core.model.map
+import dev.opendungeon.domain.story.Character
 import dev.opendungeon.domain.story.DraftId
 import dev.opendungeon.domain.story.StorageError
 import dev.opendungeon.domain.story.Story
@@ -45,6 +47,11 @@ public class DefaultStoryRepository(private val dao: StoryDao, private val clock
         .catch { cause -> if (cause is SQLiteException) emit(emptyList()) else throw cause }
         .distinctUntilChanged()
 
+    override fun observe(id: StoryId): Flow<Story?> = dao.observe(id.value)
+        .map { it?.toDomain() }
+        .catch { cause -> if (cause is SQLiteException) emit(null) else throw cause }
+        .distinctUntilChanged()
+
     override suspend fun story(id: StoryId): Outcome<Story?, StorageError> = lock.withLock {
         storage {
             val stored = dao.get(id.value)
@@ -78,6 +85,9 @@ public class DefaultStoryRepository(private val dao: StoryDao, private val clock
         if (saved is Outcome.Success) written[story.id] = beats
         saved
     }
+
+    override suspend fun updateCard(story: StoryId, card: Character): Outcome<Unit, StorageError> =
+        storage { dao.editCharacter(story.value, card.id.value) { it.withCard(card) } }.map {}
 
     override suspend fun rename(id: StoryId, title: String): Outcome<Unit, StorageError> =
         storage { dao.rename(id.value, title) }

@@ -8,7 +8,10 @@ import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
+import dev.opendungeon.domain.story.CharacterId
 import dev.opendungeon.domain.story.StoryId
+import dev.opendungeon.feature.cast.ui.PeopleRoute
+import dev.opendungeon.feature.cast.ui.PersonRoute
 import dev.opendungeon.feature.connect.ui.ConnectRoute
 import dev.opendungeon.feature.library.ui.LibraryRoute
 import dev.opendungeon.feature.models.ui.picker.ModelPickerRoute
@@ -48,6 +51,14 @@ private data object SeededStory : NavKey
 /** A story being played. Holds the id's text, since that is what survives the process. */
 @Serializable
 private data class Play(val story: String) : NavKey
+
+/** Everyone in a story, to inspect and to change. */
+@Serializable
+private data class People(val story: String) : NavKey
+
+/** One person of a story, on their own page. */
+@Serializable
+private data class Person(val story: String, val person: String) : NavKey
 
 /**
  * One back stack for the whole app. Each entry gets its own ViewModel store, so a screen's work, a
@@ -109,7 +120,18 @@ internal fun AppScreens() {
                     story = StoryId(key.story),
                     onLeave = backStack::pop,
                     onModels = { backStack.add(Models) },
+                    onPeople = { backStack.add(People(key.story)) },
                 )
+            }
+            entry<People> { key ->
+                PeopleRoute(
+                    story = StoryId(key.story),
+                    onPerson = { person -> backStack.add(Person(key.story, person.value)) },
+                    onLeave = backStack::pop,
+                )
+            }
+            entry<Person> { key ->
+                PersonRoute(story = StoryId(key.story), person = CharacterId(key.person), onLeave = backStack::pop)
             }
         },
     )

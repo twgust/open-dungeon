@@ -7,8 +7,11 @@ import dev.opendungeon.domain.story.CastMember
 import dev.opendungeon.domain.story.Character
 import dev.opendungeon.domain.story.CharacterId
 import dev.opendungeon.domain.story.DefaultSentenceBuilder
+import dev.opendungeon.domain.story.Habit
 import dev.opendungeon.domain.story.Phrase
+import dev.opendungeon.domain.story.Property
 import dev.opendungeon.domain.story.Secret
+import dev.opendungeon.domain.story.Voice
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -26,12 +29,25 @@ class ReplaceWornNamesTest {
         id = CharacterId("p-1"),
         role = "barista",
         name = "Kael Voss",
-        gender = "man",
-        habit = "Kael hums when the milk burns",
+        properties = listOf(Property("Gender", "man"), Property("Has", "Kael's old apron")),
+        habits = listOf(Habit("Kael hums", "when the milk burns")),
+        voice = Voice(examples = listOf("Kael Voss, at your service.")),
         secret = Secret.Sealed("Voss is not his real name; Kael Voss owes the landlord"),
     )
-    private val ida = Character(id = CharacterId("p-2"), role = "regular", name = "Ida", gender = "woman")
-    private val elara = Character(id = CharacterId("p-3"), role = "baker", name = "Elara", gender = "woman")
+    private val ida =
+        Character(
+            id = CharacterId("p-2"),
+            role = "regular",
+            name = "Ida",
+            properties = listOf(Property("Gender", "woman")),
+        )
+    private val elara =
+        Character(
+            id = CharacterId("p-3"),
+            role = "baker",
+            name = "Elara",
+            properties = listOf(Property("Gender", "woman")),
+        )
 
     private fun renames(vararg names: Pair<Int, String>): Outcome<Any, GenerationError> =
         Outcome.Success(RenamesPayload(names.map { (person, name) -> RenamePayload(person, name) }))
@@ -58,7 +74,9 @@ class ReplaceWornNamesTest {
             listOf(
                 kael.copy(
                     name = "Tom Berg",
-                    habit = "Tom hums when the milk burns",
+                    properties = listOf(Property("Gender", "man"), Property("Has", "Tom's old apron")),
+                    habits = listOf(Habit("Tom hums", "when the milk burns")),
+                    voice = Voice(examples = listOf("Tom Berg, at your service.")),
                     secret = Secret.Sealed("Berg is not his real name; Tom Berg owes the landlord"),
                 ),
                 ida,
@@ -162,14 +180,14 @@ class ReplaceWornNamesTest {
         val doctor = Character(
             id = CharacterId("d"),
             name = "Dr. Aris Thorne",
-            habit = "Thorne taps the Thornefield file",
+            habits = listOf(Habit("Thorne taps the Thornefield file")),
             wants = "To make Aris proud",
         )
 
         val renamed = doctor.renamed("Dr. Hanna Berg")
 
         assertEquals("Dr. Hanna Berg", renamed.name)
-        assertEquals("Berg taps the Thornefield file", renamed.habit)
+        assertEquals(listOf(Habit("Berg taps the Thornefield file")), renamed.habits)
         assertEquals("To make Aris proud", renamed.wants, "only the first and last words follow the rename")
     }
 

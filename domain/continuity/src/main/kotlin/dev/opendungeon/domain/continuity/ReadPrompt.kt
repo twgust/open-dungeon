@@ -1,0 +1,97 @@
+package dev.opendungeon.domain.continuity
+
+import dev.opendungeon.domain.generation.ChatMessage
+import dev.opendungeon.domain.ledger.Audience
+import dev.opendungeon.domain.ledger.Entry
+import dev.opendungeon.domain.story.Character
+
+/**
+ * The instructions and the ask for reading one beat. The prompt has a fixed shape whatever the story's length:
+ * the setup, the people with what is true of them now, at most a slice of the ledger, the last scene and the
+ * beat itself. Secrets are in the ledger like any fact: reading needs to know them to know who learns them.
+ */
+internal object ReadPrompt {
+
+    fun messages(frame: ReadingFrame): List<ChatMessage> =
+        listOf(ChatMessage.System(SYSTEM), ChatMessage.User(ask(frame)))
+
+    private fun ask(frame: ReadingFrame): String = buildString {
+        val setup = frame.story.setup
+        append("The story's setup:")
+        setup.premise?.let { append("\nPremise: ").append(it.text) }
+        setup.setting?.let { append("\nSetting: ").append(it.text) }
+        append("\n\n\"You\" (you) is the player's character")
+        setup.protagonist?.let { append(", ").append(person(it, frame)) }
+        append(".")
+        append("\n\nThe cast, by handle:")
+        if (frame.cast.isEmpty()) append("\n(no one)")
+        frame.cast.forEach { (handle, character) ->
+            append("\n- ").append(handle).append(": ").append(person(character, frame))
+        }
+
+        append("\n\nThe ledger, by handle")
+        if (frame.shown.size < frame.holding) append(", the facts that still hold which bear most on this beat")
+        append(":")
+        if (frame.shown.isEmpty()) append("\n(nothing yet)")
+        frame.shown.forEach { (handle, entry) ->
+            append("\n- [").append(handle).append("] ").append(line(entry, frame))
+        }
+
+        append("\n\nThe last scene: ")
+        val last = frame.lastScene
+        if (last == null) {
+            append("none, this is the opening.")
+        } else {
+            append(last.time?.label ?: "time unknown").append("; present besides you: ")
+            append(names(frame.ledger.present(last).mapNotNull(frame::handle), frame)).append(".")
+        }
+
+        append("\n\nBeat ").append(frame.number).append(", the beat to read:")
+        frame.turn?.let { append("\n[The player's turn]\n").append(it) }
+        append("\n[Story]\n").append(frame.narration)
+    }
+
+    /** "Helga Berg, the neighbour; Age: seventy; Where: the bakery", as the ledger has them before the beat. */
+    private fun person(character: Character, frame: ReadingFrame): String = buildList {
+        listOfNotNull(character.name, character.role).joinToString(", ").takeIf(String::isNotEmpty)?.let(::add)
+        frame.properties(character.id).forEach { add("${it.fact.property}: ${it.fact.text}") }
+    }.joinToString("; ").ifEmpty { "unnamed" }
+
+    /** A fact as the reader sees it: since when, who knows it, and the claim. */
+    private fun line(entry: Entry, frame: ReadingFrame): String {
+        val since = entry.since.time?.label ?: if (entry.since == frame.ledger.start) "the start" else "earlier"
+        val who = when (entry.fact.audience) {
+            Audience.Public -> "public"
+            Audience.Visible, Audience.Private -> {
+                val knowers = frame.ledger.knowers(entry.id)
+                    .filter { it.at <= frame.before }
+                    .mapNotNull { frame.handle(it.who) }
+                    .distinct()
+                "known by " + names(knowers, frame)
+            }
+        }
+        return "(since $since; $who) ${entry.fact.text}"
+    }
+
+    private fun names(handles: List<String>, frame: ReadingFrame): String = handles.joinToString { handle ->
+        if (handle == ReadingFrame.YOU) "you" else "${frame.cast[handle]?.name ?: handle} ($handle)"
+    }.ifEmpty { "no one" }
+
+    private val SYSTEM =
+        """
+        You keep the ledger of an interactive story: the facts that matter later, who knows each one, and since when. The story is told to the player in the second person; "you" is the player's character, who perceives everything told to the player.
+        After each beat you read that beat alone, with the ledger as it stands, and say what it changed. Report only what the beat says or makes unmistakable, never guesses. People are named by their handles: you, c1, c2 and so on.
+        Nobody has to be human: a person may be a starship's mind, a galactic emperor or a talking cat.
+
+        - time: when this beat happens, in the story's own words ("Thursday evening"). Keep the last scene's time when the story moves on without saying.
+        - present: the cast in the scene this beat, besides you: who could see and hear what happened openly. Start from the last scene; people arrive and leave.
+        - record: each new fact worth remembering: events, plans, promises, secrets, who someone is, where something is, how someone has changed. One plain claim each, standing on its own, with names, not pronouns. Leave out what the ledger already holds and passing detail; a quiet beat may record nothing.
+          - property: when the fact is something true of someone that can change, such as their age, body, looks, where they are or what they carry, give it a short label and only the new value as its text ("Hair": "short and dyed blue"), with about naming whose it is. Use the label the cast list already shows for the same thing, so the new value takes the old one's place.
+          - visible: true for what anyone who sees them can tell, such as looks, clothes or a wound.
+          - knownBy: who surely perceived it as it happened. Those present perceived what was said and done openly; a thought or something done unseen is known by no one else; a whisper only by those who heard it. Someone knows what they did or went through themselves.
+          - unsureOf: who may have perceived it when the story leaves it unclear, such as someone in the next room. They are checked by the player, so use it rather than guess either way.
+          - public: true only for what everyone in the setting knows, whether or not they were there.
+          - replaces: only when this fact makes a ledger fact no longer true, the two being states of the same thing, such as whether a plan still stands. Most facts replace nothing.
+        - tell: when someone learns a ledger fact this beat because they were told, shown, overheard it or worked it out: its handle, who learned it, who told them, and whether it is unclear that they took it in.
+        """.trimIndent()
+}

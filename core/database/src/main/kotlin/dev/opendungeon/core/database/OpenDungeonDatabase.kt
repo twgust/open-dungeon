@@ -4,6 +4,8 @@ import androidx.room.AutoMigration
 import androidx.room.Database
 import androidx.room.RoomDatabase
 import androidx.room.TypeConverters
+import dev.opendungeon.core.database.ledger.LedgerDao
+import dev.opendungeon.core.database.ledger.LedgerOpEntity
 import dev.opendungeon.core.database.model.CatalogDao
 import dev.opendungeon.core.database.model.CatalogFetchEntity
 import dev.opendungeon.core.database.model.CatalogModelEntity
@@ -39,8 +41,9 @@ import dev.opendungeon.core.database.story.StoryDraftEntity
         StoryEntity::class,
         StoryCharacterEntity::class,
         BeatEntity::class,
+        LedgerOpEntity::class,
     ],
-    version = 6,
+    version = 7,
     exportSchema = true,
     autoMigrations = [
         // 2 adds the model catalog, the chosen model and tunings: new tables only.
@@ -53,6 +56,9 @@ import dev.opendungeon.core.database.story.StoryDraftEntity
         AutoMigration(from = 4, to = 5),
         // 6 adds the trash: one nullable column, so no story arrives deleted.
         AutoMigration(from = 5, to = 6),
+        // 7 adds each card's properties, voice, habits and looks in one nullable column, and the ledger log as a
+        // new table: rows from before it read their old columns, and stories begun before it start with an empty log.
+        AutoMigration(from = 6, to = 7),
     ],
 )
 @TypeConverters(StorageConverters::class)
@@ -66,6 +72,8 @@ public abstract class OpenDungeonDatabase : RoomDatabase() {
     public abstract fun setupDao(): SetupDao
 
     public abstract fun storyDao(): StoryDao
+
+    public abstract fun ledgerDao(): LedgerDao
 
     public companion object {
         public const val FILE_NAME: String = "open-dungeon.db"

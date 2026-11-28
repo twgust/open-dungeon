@@ -8,11 +8,14 @@ import dev.opendungeon.domain.story.BeatId
 import dev.opendungeon.domain.story.Character
 import dev.opendungeon.domain.story.CharacterId
 import dev.opendungeon.domain.story.DefaultSentenceBuilder
+import dev.opendungeon.domain.story.Habit
 import dev.opendungeon.domain.story.Phrase
+import dev.opendungeon.domain.story.Property
 import dev.opendungeon.domain.story.Secret
 import dev.opendungeon.domain.story.Story
 import dev.opendungeon.domain.story.StoryId
 import dev.opendungeon.domain.story.StorySetup
+import dev.opendungeon.domain.story.Voice
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -34,7 +37,9 @@ class WriteBeatTest {
         role = "reliquary keeper",
         name = "Maren Kask",
         wants = "To buy back the relic her brother sold",
-        habit = "Counts the coins twice when she is lying",
+        properties = listOf(Property("Age", "fifty"), Property("Species", "selkie")),
+        habits = listOf(Habit("counts the coins twice", "when she is lying")),
+        voice = Voice(style = "dry", examples = listOf("Saints don't haggle.", "I do."), neverSays = listOf("please")),
         secret = Secret.Sealed("She forged the relic herself"),
     )
 

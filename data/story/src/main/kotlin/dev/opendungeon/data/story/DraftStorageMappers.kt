@@ -10,6 +10,7 @@ import dev.opendungeon.domain.story.ContentLimits
 import dev.opendungeon.domain.story.CreationStep
 import dev.opendungeon.domain.story.DraftId
 import dev.opendungeon.domain.story.StoryDraft
+import dev.opendungeon.domain.story.Voice
 
 /*
  * Enum values are written as fixed storage names (see StorageNames.kt), and an unknown name falls back
@@ -91,36 +92,33 @@ private fun Character.toEntity(
     inStory = inStory,
     role = role,
     name = name,
-    age = age,
-    gender = gender,
-    appearance = appearance,
+    // The old single-line columns are left empty: the card column holds what they held.
+    age = null,
+    gender = null,
+    appearance = null,
     personality = personality,
-    speech = speech,
-    voiceLine = voiceLine,
+    speech = voice.style,
+    voiceLine = null,
     wants = wants,
     flaw = flaw,
-    habit = habit,
+    habit = null,
     goodAt = goodAt,
     secretKind = secret.storageName,
     secretText = secret.storedText,
+    card = toCardColumns(),
 )
 
 private fun DraftCharacterEntity.toCharacter() = Character(
     id = CharacterId(id),
     role = role,
     name = name,
-    age = age,
-    gender = gender,
-    appearance = appearance,
     personality = personality,
-    speech = speech,
-    voiceLine = voiceLine,
+    voice = Voice(style = speech),
     wants = wants,
     flaw = flaw,
-    habit = habit,
     goodAt = goodAt,
     secret = secretOf(secretKind, secretText),
-)
+).withStoredLists(card, LegacyCardLines(age, gender, appearance, voiceLine, habit))
 
 private val CreationStep.storageName: String
     get() = when (this) {
