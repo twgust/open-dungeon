@@ -6,12 +6,21 @@ import dev.opendungeon.domain.drafting.DraftingError
 import dev.opendungeon.domain.generation.GenerationError
 import dev.opendungeon.domain.story.Beat
 import dev.opendungeon.domain.story.BeatId
+import dev.opendungeon.domain.story.Character
+import dev.opendungeon.domain.story.CharacterId
 import dev.opendungeon.domain.story.Composer
+import dev.opendungeon.domain.story.Property
 import dev.opendungeon.domain.story.StorageError
 import dev.opendungeon.domain.story.Story
 import dev.opendungeon.domain.story.StoryId
 import dev.opendungeon.domain.story.StorySetup
 import dev.opendungeon.domain.story.Unsent
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertIs
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
@@ -21,12 +30,6 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
-import kotlin.test.Test
-import kotlin.test.assertEquals
-import kotlin.test.assertFalse
-import kotlin.test.assertIs
-import kotlin.test.assertNull
-import kotlin.test.assertTrue
 
 /** Play's rules: opening a story, writing beats, notes, edits, stopping, undo, failures and leaving. */
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -34,6 +37,8 @@ class DefaultPlaySessionTest {
 
     private val beats = ScriptedBeats()
     private val drafter = FakeDrafter()
+    private val kept = KeptLedgers()
+    private val peopleNow = AgedPeople()
 
     private fun test(
         story: Story = salt,
@@ -41,7 +46,7 @@ class DefaultPlaySessionTest {
         block: suspend TestScope.(PlaySession, InMemoryStories) -> Unit,
     ) = runTest(UnconfinedTestDispatcher()) {
         val repository = InMemoryStories(story)
-        val session = DefaultPlaySession(backgroundScope, repository, beats, CountingIds("new"), drafter)
+        val session = DefaultPlaySession(backgroundScope, repository, beats, CountingIds("new"), drafter, kept, peopleNow)
         if (open != null) session.start(open)
         block(session, repository)
     }
@@ -64,9 +69,18 @@ class DefaultPlaySessionTest {
     }
 
     @Test
+    fun `an opened story's ledger is kept while the session lives, and a missing one's is not`() =
+        test { session, _ ->
+            assertEquals(listOf(salt.id), kept.following)
+            session.start(salt.id)
+            assertEquals(listOf(salt.id), kept.following, "opening twice keeps it once")
+        }
+
+    @Test
     fun `a story that is gone says so`() = test(open = null) { session, _ ->
         session.start(StoryId("gone"))
         assertEquals(Play.Missing, session.state.value)
+        assertEquals(emptyList(), kept.following)
     }
 
     @Test
@@ -141,6 +155,17 @@ class DefaultPlaySessionTest {
         beats.last.written("Then don’t.")
         assertEquals(listOf("“And if I don’t go?”", "Then don’t."), session.playing.texts.takeLast(2))
         assertEquals("", repository.stored().unsent.turn)
+    }
+
+    @Test
+    fun `the writer reads everyone as the story has made them, and only what it writes is kept`() = test(
+        story = salt.copy(setup = StorySetup(protagonist = Character(CharacterId("me"), name = "Ilse"))),
+    ) { session, repository ->
+        session.advance()
+        assertEquals("a year older", beats.last.story.setup.protagonist?.property(Property.AGE)?.value)
+
+        beats.last.written("Then don't.")
+        assertEquals(null, repository.stored().setup.protagonist?.property(Property.AGE))
     }
 
     @Test
@@ -505,7 +530,7 @@ class DefaultPlaySessionTest {
     fun `what is unsaved is saved when the screen goes`() = runTest(UnconfinedTestDispatcher()) {
         val repository = InMemoryStories(salt)
         val scope = CoroutineScope(coroutineContext + Job())
-        val session = DefaultPlaySession(scope, repository, beats, CountingIds(), drafter)
+        val session = DefaultPlaySession(scope, repository, beats, CountingIds(), drafter, kept, peopleNow)
         session.start(salt.id)
         session.typeTurn("I wait.")
         scope.cancel()

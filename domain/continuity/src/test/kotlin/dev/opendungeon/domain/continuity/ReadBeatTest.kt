@@ -1,0 +1,176 @@
+package dev.opendungeon.domain.continuity
+
+import dev.opendungeon.core.model.Outcome
+import dev.opendungeon.domain.drafting.DraftingError
+import dev.opendungeon.domain.generation.ChatMessage
+import dev.opendungeon.domain.generation.GenerationError
+import dev.opendungeon.domain.ledger.Audience
+import dev.opendungeon.domain.ledger.Certainty
+import dev.opendungeon.domain.ledger.Check
+import dev.opendungeon.domain.ledger.CreationFacts
+import dev.opendungeon.domain.ledger.DefaultStoryLedgers
+import dev.opendungeon.domain.ledger.How
+import dev.opendungeon.domain.ledger.LedgerOp
+import dev.opendungeon.domain.ledger.OpId
+import dev.opendungeon.domain.ledger.Source
+import dev.opendungeon.domain.ledger.StoryTime
+import dev.opendungeon.domain.story.BeatId
+import kotlinx.coroutines.test.runTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertIs
+import kotlin.test.assertNotEquals
+import kotlin.test.assertTrue
+
+class ReadBeatTest {
+
+    private val noon = BeatId("noon")
+    private val dawn = BeatId("dawn")
+
+    /** The ledger as the opening left it: the setup's facts and a read of dawn, Mom there. */
+    private val log = listOf(
+        LedgerOp.Scene(
+            OpId("dawn-scene"),
+            Source.Scraper(dawn),
+            dawn,
+            StoryTime("Sunday, dawn"),
+            setOf(mom.id),
+        ),
+    )
+    private val ledger = DefaultStoryLedgers.fold(linden, log)
+
+    private fun record(
+        text: String,
+        about: List<String> = emptyList(),
+        property: String = "",
+        visible: Boolean = false,
+        public: Boolean = false,
+        knownBy: List<String> = emptyList(),
+        unsureOf: List<String> = emptyList(),
+        replaces: String = "",
+        key: String = "",
+    ) = RecordReading(key, text, about, property, public, visible, knownBy, unsureOf, replaces)
+
+    private val reading = BeatReading(
+        time = " ",
+        present = listOf("c3", "you", "nobody"),
+        record = listOf(
+            record("a girl", about = listOf("you"), property = "body ", visible = true),
+            record("sixteen", about = listOf("you"), property = "Age", visible = true),
+            record(
+                "Saga promised to keep your secret from Helga",
+                about = listOf("c3"),
+                knownBy = listOf("c3"),
+                unsureOf = listOf("c2", "c3"),
+            ),
+            record("  "),
+            record("loud", property = "Voice"),
+        ),
+        tell = listOf(
+            TellReading(fact = "[f1]", to = listOf("c3", "c2"), by = "c2", unsure = true),
+            TellReading(fact = "f9", to = listOf("c1"), by = "", unsure = false),
+        ),
+    )
+
+    private suspend fun read(answer: Outcome<Any, GenerationError> = Outcome.Success(reading)) =
+        ScriptedStructuredGenerator(answer).let { generator ->
+            generator to DefaultReadBeat(generator, CountingIds())(linden, ledger, noon, reader)
+        }
+
+    @Test
+    fun `a reading becomes one scene and the facts it holds up, all from the beat's scraper`() = runTest {
+        val ops = assertIs<Outcome.Success<List<LedgerOp>>>(read().second).value
+
+        assertTrue(ops.all { it.source == Source.Scraper(noon) })
+        val scene = assertIs<LedgerOp.Scene>(ops.first())
+        assertEquals(setOf(saga.id), scene.present, "you and handles that name no one are left out")
+        assertEquals(StoryTime("Sunday, dawn"), scene.time, "no time given keeps the last scene's")
+        assertEquals(ReadBeat.digest(linden, noon), scene.read)
+
+        val facts = ops.filterIsInstance<LedgerOp.Establish>().map { it.fact }
+        assertEquals(
+            listOf("a girl", "Saga promised to keep your secret from Helga", "loud"),
+            facts.map { it.text },
+            "a blank claim and an age that did not change are not new",
+        )
+        val body = facts.first()
+        assertEquals("Body", body.property, "the ledger's own spelling of the label")
+        assertEquals(CreationFacts.propertyId(alex.id, "Body"), body.replaces)
+        assertEquals(Audience.Visible, body.audience)
+        assertEquals(null, facts.last().property, "a property of nobody is a plain fact")
+    }
+
+    @Test
+    fun `you perceive what is recorded, the unclear are unsure, and a telling names its teller`() = runTest {
+        val ops = assertIs<Outcome.Success<List<LedgerOp>>>(read().second).value
+        val after = DefaultStoryLedgers.fold(linden, log + ops)
+        val promise = after.entries.single { it.fact.text.startsWith("Saga promised") }
+
+        assertTrue(after.knows(alex.id, promise.id))
+        assertTrue(after.knows(saga.id, promise.id))
+        assertEquals(Certainty.Unsure, after.learned(helga.id, promise.id, includeUnsure = true)?.certainty)
+        assertTrue(!after.knows(helga.id, promise.id), "unsure is not known until the player confirms it")
+
+        val diary = CreationFacts.secretId(helga.id)
+        val told = assertIs<How.Told>(after.learned(saga.id, diary, includeUnsure = true)?.how)
+        assertEquals(helga.id, told.by)
+        assertEquals(1, after.perceptions(diary).count { it.who == helga.id }, "who knew already learns nothing")
+        assertEquals(2, after.checks.filterIsInstance<Check.Unsure>().size)
+        assertEquals(
+            listOf("a girl"),
+            after.properties(alex.id).filter { it.fact.property == "Body" }.map { it.fact.text },
+        )
+    }
+
+    @Test
+    fun `the prompt names people and facts by handle, with what is true of them before the beat`() = runTest {
+        val (generator, _) = read()
+        val ask = (generator.requests.single().messages.last() as ChatMessage.User).text
+
+        assertTrue(
+            "\"You\" (you) is the player's character, Alex Lind, a sixteen-year-old; Body: a boy; Age: sixteen." in ask,
+        )
+        assertTrue("- c2: Helga Berg, the neighbour" in ask)
+        assertTrue("- [f1] (since the start; known by Helga Berg (c2)) Helga has read your diary" in ask)
+        assertTrue("The last scene: Sunday, dawn; present besides you: Ingrid Lind (c1)." in ask)
+        assertTrue(
+            "Beat 2, the beat to read:\n[The player's turn]\nI text Saga to come over.\n[Story]\nSaga stares" in ask,
+        )
+    }
+
+    @Test
+    fun `a failed request is a generation failure`() = runTest {
+        assertEquals(
+            Outcome.Failure(DraftingError.Generation(GenerationError.Refused)),
+            read(Outcome.Failure(GenerationError.Refused)).second,
+        )
+    }
+
+    @Test
+    fun `only a beat a model wrote is read, and its digest follows the turn it answers`() = runTest {
+        assertFailsWith<IllegalArgumentException> {
+            DefaultReadBeat(ScriptedStructuredGenerator(Outcome.Success(reading)), CountingIds())(
+                linden,
+                ledger,
+                BeatId("t1"),
+                reader,
+            )
+        }
+        val rewritten = linden.copy(
+            beats = linden.beats.map { if (it.id == BeatId("t1")) it.copy(text = "I wait.") else it },
+        )
+        assertNotEquals(ReadBeat.digest(linden, noon), ReadBeat.digest(rewritten, noon))
+        assertEquals(ReadBeat.digest(linden, dawn), ReadBeat.digest(rewritten, dawn))
+    }
+
+    @Test
+    fun `every description names a field the schema has, and every field is described`() {
+        val names = listOf(BeatReading.serializer(), RecordReading.serializer(), TellReading.serializer())
+            .flatMap { serializer ->
+                val descriptor = serializer.descriptor
+                (0 until descriptor.elementsCount).map { "${descriptor.serialName}.${descriptor.getElementName(it)}" }
+            }
+        assertEquals(names.toSet(), BeatReading.DESCRIPTIONS.keys)
+    }
+}

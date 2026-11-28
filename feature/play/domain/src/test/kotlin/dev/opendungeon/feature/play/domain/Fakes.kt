@@ -2,23 +2,28 @@ package dev.opendungeon.feature.play.domain
 
 import dev.opendungeon.core.model.Outcome
 import dev.opendungeon.core.model.Tuning
+import dev.opendungeon.domain.continuity.KeepLedger
 import dev.opendungeon.domain.drafting.BeatAsk
 import dev.opendungeon.domain.drafting.DraftingError
 import dev.opendungeon.domain.drafting.DraftingModel
 import dev.opendungeon.domain.drafting.ResolveDraftingModel
 import dev.opendungeon.domain.drafting.WriteBeat
 import dev.opendungeon.domain.drafting.WritingProgress
+import dev.opendungeon.domain.ledger.PeopleNow
 import dev.opendungeon.domain.openrouter.testing.aiModel
 import dev.opendungeon.domain.story.Beat
 import dev.opendungeon.domain.story.BeatId
+import dev.opendungeon.domain.story.Character
 import dev.opendungeon.domain.story.DraftId
 import dev.opendungeon.domain.story.IdGenerator
+import dev.opendungeon.domain.story.Property
 import dev.opendungeon.domain.story.StorageError
 import dev.opendungeon.domain.story.Story
 import dev.opendungeon.domain.story.StoryId
 import dev.opendungeon.domain.story.StoryRepository
 import dev.opendungeon.domain.story.StorySetup
 import dev.opendungeon.domain.story.StorySummary
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -69,7 +74,14 @@ internal class InMemoryStories(vararg stories: Story) : StoryRepository {
         stories.values.map { StorySummary(it.id, it.title, it.setup.genres, Instant.DISTANT_PAST) }
     }
 
+    override fun observe(id: StoryId): Flow<Story?> = byId.map { it[id] }
+
     override suspend fun begin(story: Story, from: DraftId): Outcome<Unit, StorageError> = save(story)
+
+    override suspend fun updateCard(story: StoryId, card: Character): Outcome<Unit, StorageError> {
+        byId.value[story]?.let { byId.value += story to it.copy(setup = it.setup.withCard(card)) }
+        return Outcome.Success(Unit)
+    }
 
     override suspend fun save(story: Story): Outcome<Unit, StorageError> {
         if (failSaves > 0) {
@@ -91,6 +103,25 @@ internal class InMemoryStories(vararg stories: Story) : StoryRepository {
     override suspend fun restore(id: StoryId): Outcome<Unit, StorageError> = error("Play never deletes")
 
     override suspend fun emptyTrash(): Outcome<Unit, StorageError> = error("Play never deletes")
+}
+
+/** Ledgers kept until cancelled, as the real keeper keeps them, recording which stories it follows. */
+internal class KeptLedgers : KeepLedger {
+    val following = mutableListOf<StoryId>()
+
+    override suspend fun invoke(story: StoryId) {
+        following += story
+        awaitCancellation()
+    }
+}
+
+/** Everyone as the ledger has them now: in tests, a year older, so a prompt can be seen to use it. */
+internal class AgedPeople : PeopleNow {
+    override suspend fun invoke(story: Story): Story = story.copy(
+        setup = story.setup.copy(
+            protagonist = story.setup.protagonist?.withProperty(Property.AGE, "a year older"),
+        ),
+    )
 }
 
 /** The drafting model a test sets. */
