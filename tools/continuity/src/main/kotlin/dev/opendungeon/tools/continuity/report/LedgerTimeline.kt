@@ -7,6 +7,7 @@ import dev.opendungeon.tools.continuity.scenario.Scenario
 import dev.opendungeon.tools.continuity.scrape.ScrapeStep
 import dev.opendungeon.tools.continuity.scrape.ScrapeTrace
 import kotlinx.serialization.Serializable
+import java.math.BigDecimal
 
 /**
  * How a scraped ledger built up, turn by turn, for a person to read beside the story: what the scraper was
@@ -23,8 +24,13 @@ internal object LedgerTimeline {
         val names = Names(scenario)
         val prompts = trace.steps.map { it.promptCharacters }
         append("# How the ledger built up: ").append(scenario.title).append("\n\n")
-        append(trace.steps.size).append(" turns scraped, one call each. ")
-        append("The scraper's prompt ran from ").append(prompts.min()).append(" to ").append(prompts.max())
+        val requests = trace.steps.sumOf { it.requests }
+        append(trace.steps.size).append(" turns scraped in ").append(requests).append(" requests. ")
+        val costs = trace.steps.mapNotNull { it.costUsd?.toBigDecimalOrNull() }
+        if (costs.size == trace.steps.size) {
+            append("They cost $").append(costs.fold(BigDecimal.ZERO, BigDecimal::add).toPlainString()).append(". ")
+        }
+        append("The largest request per turn ran from ").append(prompts.min()).append(" to ").append(prompts.max())
         append(" characters; the ledger ended with ").append(trace.ledger.entries.size).append(" facts, ")
         append(trace.ledger.current.size).append(" of them still holding.\n")
         append("\nUnder each turn, **Scraped** is what the scraper did and **Written by hand** is the scenario's own ")
@@ -34,7 +40,20 @@ internal object LedgerTimeline {
             step.time?.let { append(": ").append(it) }
             append("\n\n")
             append("Prompt ").append(step.promptCharacters).append(" characters, ")
-            append(step.shown).append(" of ").append(step.held).append(" holding facts shown.\n\n")
+            append(step.shown).append(" of ").append(step.held).append(" holding facts shown")
+            if (step.requests > 1) {
+                append(
+                    "; ",
+                ).append(
+                    step.requests,
+                ).append(" requests, ").append(step.sentCharacters).append(" characters sent in all")
+            }
+            append(".\n\n")
+            if (step.calls.isNotEmpty()) {
+                append(
+                    "Tool calls: ",
+                ).append(step.calls.joinToString(separator = "; ")).append("\n\n")
+            }
             step.error?.let { append("**The scraper failed:** ").append(it).append("\n\n") }
             append("**Scraped**\n\n")
             scraped(step, trace, names)

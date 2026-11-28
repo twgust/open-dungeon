@@ -18,8 +18,6 @@ import java.time.Instant
 internal object ReportFiles {
     const val REPORT = "report.json"
     const val SAMPLES = "samples.json"
-    const val TIMELINE = "ledger-timeline.md"
-    private const val TIMELINE_JSON = "ledger-timeline.json"
 
     /** Writes [result] into [directory] and returns the page that was written to report.md. */
     fun write(result: RunResult, directory: Path): String {
@@ -35,14 +33,20 @@ internal object ReportFiles {
         return markdown
     }
 
-    /** Writes how [trace]'s ledger built up into [directory]: a page to read beside the story, and every step as JSON. */
-    fun writeTimeline(scenario: Scenario, trace: ScrapeTrace, directory: Path) {
+    /**
+     * Writes how [trace]'s ledger built up through the source named [suffix] into [directory]: a page to read
+     * beside the story, `ledger-<source>.md`, and every step as JSON. Returns the page's path.
+     */
+    fun writeTimeline(scenario: Scenario, trace: ScrapeTrace, suffix: String, directory: Path): Path {
         Files.createDirectories(directory)
-        Files.writeString(directory.resolve(TIMELINE), LedgerTimeline.markdown(scenario, trace))
+        val name = "ledger-${suffix.removePrefix("@")}"
+        val page = directory.resolve("$name.md")
+        Files.writeString(page, LedgerTimeline.markdown(scenario, trace))
         Files.writeString(
-            directory.resolve(TIMELINE_JSON),
+            directory.resolve("$name.json"),
             Pretty.encodeToString(LedgerTimeline.Json.serializer(), LedgerTimeline.json(scenario, trace)),
         )
+        return page
     }
 
     /** What an earlier run was, read from its report.json; any version of the report holds these fields. */

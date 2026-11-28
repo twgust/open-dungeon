@@ -24,17 +24,18 @@ internal data class TurnReading(
             "TurnReading.time" to "When this turn happens, as the story puts it; the last turn's time if it gives none",
             "TurnReading.present" to "Ids of the cast in the scene this turn, besides the player's character",
             "TurnReading.thoughts" to "Parts of the player's line that are private thoughts, each copied exactly",
-            "TurnReading.asides" to "Parts of the story not everyone present perceived, each copied exactly",
+            "TurnReading.asides" to "Parts of the story not everyone present perceived, by sentence number",
             "TurnReading.record" to "New facts this turn establishes",
             "TurnReading.tell" to "Facts already known to someone that others learn this turn",
-            "Aside.text" to "The words of the story, copied exactly",
+            "Aside.sentences" to "The numbers of the story's sentences that make it up",
             "Aside.perceivedBy" to "Ids of the cast who perceived it, besides the player's character; may be empty",
             "Record.key" to "A short handle for this new fact, unique in this answer, such as n1",
             "Record.text" to
                 "The fact as one plain, self-contained claim, using names, and you for the player's character",
             "Record.public" to "True only for what everyone in the setting knows, whether or not they were there",
             "Record.knownBy" to "Ids of the cast who learned it as it happened, besides the player's character",
-            "Record.replaces" to "The id of the ledger fact this one replaces, such as f4; empty if none",
+            "Record.replaces" to
+                "The id of the ledger fact this one makes no longer true, such as f4; empty for most facts",
             "Tell.fact" to "The id of a ledger fact, or the key of a fact recorded in this answer",
             "Tell.to" to "Ids of the cast who learn it this turn",
         )
@@ -43,7 +44,7 @@ internal data class TurnReading(
             time = "Friday evening",
             present = listOf("mara"),
             thoughts = listOf("*She can't know about the key.*"),
-            asides = listOf(AsideReading(text = "Mara slips the vial into her sleeve.", perceivedBy = emptyList())),
+            asides = listOf(AsideReading(sentences = listOf(3, 4), perceivedBy = emptyList())),
             record = listOf(
                 RecordReading(
                     key = "n1",
@@ -60,7 +61,7 @@ internal data class TurnReading(
 
 @Serializable
 @SerialName("Aside")
-internal data class AsideReading(val text: String, val perceivedBy: List<String>)
+internal data class AsideReading(val sentences: List<Int>, val perceivedBy: List<String>)
 
 @Serializable
 @SerialName("Record")

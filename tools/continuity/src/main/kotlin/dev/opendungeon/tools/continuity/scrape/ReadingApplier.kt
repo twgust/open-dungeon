@@ -11,8 +11,8 @@ import dev.opendungeon.tools.continuity.scenario.ScriptedTurn
 
 /**
  * Applies a scraper's [TurnReading] to the ledger, checking each part against the turn it read. What does
- * not hold up is left out and listed, never guessed at: a thought that is not in the player's line, an
- * aside that is not in the narration, an id that names no one or no fact.
+ * not hold up is left out and listed, never guessed at: a thought that is not in the player's line, a
+ * sentence the narration does not have, an id that names no one or no fact.
  */
 internal class ReadingApplier(private val cast: Set<CastId>, private val protagonist: CastId) {
 
@@ -79,39 +79,43 @@ internal class ReadingApplier(private val cast: Set<CastId>, private val protago
             }
         }
 
-        fun thoughts(thoughts: List<String>, line: String): List<String> = thoughts.filter { thought ->
-            (thought.isNotBlank() && thought in line).also { found ->
-                if (!found) rejected += "thought not in the player's line: \"$thought\""
-            }
+        /** The thoughts that are really in [line], each as [line] spells it. */
+        fun thoughts(thoughts: List<String>, line: String): List<String> = thoughts.mapNotNull { thought ->
+            TextMatch.locate(line, thought)?.let { line.substring(it) }
+                ?: null.also { rejected += "thought not in the player's line: \"$thought\"" }
         }
 
-        /** The asides that are really in [narration], in story order, with any that overlap an earlier one left out. */
+        /**
+         * The asides the sentence numbers name, in story order, each run of neighbouring sentences its own
+         * passage; a sentence already claimed by an earlier aside is left out.
+         */
         fun asides(asides: List<AsideReading>, narration: String): List<SeenAside> {
-            val placed = asides.mapNotNull { aside ->
-                val start = aside.text.takeIf { it.isNotBlank() }?.let(narration::indexOf) ?: -1
-                if (start < 0) {
-                    rejected += "aside not in the story: \"${aside.text}\""
-                    null
-                } else {
-                    start to SeenAside(aside.text, castOf(aside.perceivedBy, "aside"))
+            val sentences = Sentences(narration)
+            val claimed = mutableSetOf<Int>()
+            return asides.flatMap { aside ->
+                val outside = aside.sentences.filterNot { it in 1..sentences.count }
+                if (outside.isNotEmpty()) rejected += "aside: the story has no sentence ${outside.joinToString()}"
+                val taken = aside.sentences.filter { it in claimed }
+                if (taken.isNotEmpty()) {
+                    rejected +=
+                        "aside: sentence ${taken.joinToString()} is in another aside already"
                 }
-            }.sortedBy { it.first }
-            var end = 0
-            return placed.mapNotNull { (from, aside) ->
-                if (from < end) {
-                    rejected += "aside overlaps another: \"${aside.text}\""
-                    null
-                } else {
-                    end = from + aside.text.length
-                    aside
-                }
-            }
+                val fresh = aside.sentences.filter { it in 1..sentences.count && claimed.add(it) }
+                val who = castOf(aside.perceivedBy, "aside")
+                sentences.passages(fresh).map { range -> range.first to SeenAside(narration.substring(range), who) }
+            }.sortedBy { it.first }.map { it.second }
         }
 
         fun record(record: RecordReading, moment: Moment) {
             val text = record.text.trim()
             if (text.isEmpty()) {
                 rejected += "record ${record.key}: no text"
+                return
+            }
+            val twin = entries.values.firstOrNull { it.replacedBy == null && it.text.equals(text, ignoreCase = true) }
+            if (twin != null) {
+                rejected += "record ${record.key}: the ledger holds it already as ${twin.id.value}"
+                if (record.key.isNotBlank()) keys[record.key.trim()] = twin.id
                 return
             }
             val id = EntryId("f${entries.size + 1}")

@@ -4,10 +4,6 @@ import dev.opendungeon.core.model.Outcome
 import dev.opendungeon.tools.continuity.ledger.KnowledgeSource
 import dev.opendungeon.tools.continuity.ledger.KnowledgeTracker
 import dev.opendungeon.tools.continuity.ledger.Ledger
-import dev.opendungeon.tools.continuity.ledger.LedgerEntry
-import dev.opendungeon.tools.continuity.model.ModelChoice
-import dev.opendungeon.tools.continuity.scenario.CastId
-import dev.opendungeon.tools.continuity.scenario.CastMember
 import dev.opendungeon.tools.continuity.scenario.Passage
 import dev.opendungeon.tools.continuity.scenario.Scenario
 import dev.opendungeon.tools.continuity.scenario.ScriptedTurn
@@ -15,25 +11,16 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
 /**
- * Knowledge a model scrapes from the story as it is played, one call per turn, the way the game will have
- * to: the scraper reads only the new turn as the player and narrator wrote it, the last turn's scene, and at
- * most [slice] of the ledger's facts, so its prompt stays the same size however long the story runs.
+ * Knowledge a model scrapes from the story as it is played, turn by turn, the way the game will have to: the
+ * [reader] sees only the new turn as the player and narrator wrote it, the last turn's scene, and what of the
+ * ledger it is shown or looks up, so its prompt stays bounded however long the story runs.
  *
- * Every policy on this source reads the same scrape. The first replay of a story calls the scraper; later
- * ones reuse its steps, so policies differ only in how they show what was scraped, and the scrape is paid
- * for once.
+ * Every policy on this source reads the same scrape. The first replay of a story calls the reader; later ones
+ * reuse its steps, so policies differ only in how they show what was scraped, and the scrape is paid for once.
  */
-internal class ScrapedKnowledge(
-    private val scraper: TurnScraper,
-    private val model: ModelChoice,
-    private val slice: Int = DEFAULT_SLICE,
-) : KnowledgeSource {
+internal class ScrapedKnowledge(private val reader: TurnReader) : KnowledgeSource {
 
-    init {
-        require(slice >= 1) { "Show the scraper at least one fact, not $slice" }
-    }
-
-    override val suffix: String = "@scrape"
+    override val suffix: String = reader.suffix
 
     private val lock = Mutex()
     private val scrapes = mutableMapOf<String, MutableList<Scraped>>()
@@ -67,108 +54,42 @@ internal class ScrapedKnowledge(
 
     private suspend fun scrape(scenario: Scenario, turn: ScriptedTurn, index: Int, last: Scraped?): Scraped {
         val before = last?.ledger ?: Ledger.Empty
-        val raw =
-            ScriptedTurn(
-                id = turn.id,
-                player = turn.player,
-                narration = listOf(Passage(turn.narrationText)),
-                interlude = turn.interlude,
-            )
-        val scene = last?.let { ScrapePrompts.Scene(it.perceived.time, it.perceived.present) }
-        val shown = sliceFor(before, raw, scenario, scene?.present.orEmpty())
-        val messages = ScrapePrompts.messages(
-            scenario,
-            ScrapePrompts.RawTurn(index + 1, raw.player, raw.narrationText),
-            scene,
-            before,
-            shown,
+        // The turn as the player read it: their line as typed, the narration as one text, and the story time
+        // the narrator gave it. Who was there, what was thought and who perceived what are for the scraper.
+        val raw = ScriptedTurn(
+            id = turn.id,
+            player = turn.player,
+            narration = listOf(Passage(turn.narrationText)),
+            time = turn.time,
+            interlude = turn.interlude,
         )
+        val scene = last?.let { Scene(it.perceived.time, it.perceived.present) }
+        val read = reader.read(ReadInput(scenario, index + 1, raw.player, raw.narrationText, raw.time, scene, before))
         val step = ScrapeStep(
             turn = turn.id,
             index = index,
-            promptCharacters = messages.sumOf { it.text.length },
-            shown = shown.size,
+            promptCharacters = read.largestRequest,
+            shown = read.shown,
             held = before.current.size,
+            requests = read.requests,
+            sentCharacters = read.sent,
+            costUsd = read.usage?.cost?.toPlainString(),
+            calls = read.calls,
         )
-        return when (val reading = scraper.read(messages, model)) {
+        return when (val reading = read.reading) {
             is Outcome.Failure -> {
                 // A turn the scraper could not read changes nothing; the scene carries on as it was.
-                val carried = raw.copy(present = scene?.present.orEmpty(), time = scene?.time)
-                Scraped(
-                    before,
-                    carried,
-                    step.copy(time = scene?.time, present = carried.present, error = reading.error.toString()),
-                )
+                val carried = raw.copy(present = scene?.present.orEmpty(), time = raw.time ?: scene?.time)
+                val failed = step.copy(time = carried.time, present = carried.present, error = reading.error.toString())
+                Scraped(before, carried, failed)
             }
             is Outcome.Success -> {
                 val applied = ReadingApplier(scenario.cast.mapTo(HashSet()) { it.id }, scenario.protagonist.id)
-                    .apply(before, raw, index, reading.value, scene?.time, step)
+                    .apply(before, raw, index, reading.value, raw.time ?: scene?.time, step)
                 Scraped(applied.ledger, applied.perceived, applied.step)
             }
         }
     }
 
-    /**
-     * The facts that still hold which bear most on [turn]: those about, or known to, the people it names or
-     * the last scene held, the newest first among equals. Shown in the order they were written.
-     */
-    private fun sliceFor(
-        ledger: Ledger,
-        turn: ScriptedTurn,
-        scenario: Scenario,
-        lastPresent: Set<CastId>,
-    ): List<LedgerEntry> {
-        val handles = Handles(scenario)
-        val text = turn.player.orEmpty() + " " + turn.narrationText
-        val involved = scenario.cast.filter { it.id in lastPresent || handles.mentions(text, it) }
-
-        fun bearing(entry: LedgerEntry): Int = involved.count { member ->
-            member.id in entry.knownBy || entry.toldTo.any { it.who == member.id } ||
-                handles.mentions(entry.text, member)
-        }
-        // The ledger lists entries in the order they were written, so a later position is a newer fact.
-        return ledger.current.withIndex()
-            .sortedWith(
-                compareByDescending<IndexedValue<LedgerEntry>> {
-                    bearing(it.value)
-                }.thenByDescending { it.index },
-            )
-            .take(slice)
-            .sortedBy { it.index }
-            .map { it.value }
-    }
-
     private data class Scraped(val ledger: Ledger, val perceived: ScriptedTurn, val step: ScrapeStep)
-
-    companion object {
-        /** Enough for a scene's worth of facts, small enough that the prompt stays a couple of thousand tokens. */
-        const val DEFAULT_SLICE: Int = 40
-    }
-}
-
-/**
- * The words a text names a cast member by: their id ("mom") and each part of their name, less the parts they
- * share with the protagonist, such as a family name. Matched as whole words, ignoring case.
- */
-private class Handles(scenario: Scenario) {
-    private val shared = words(scenario.protagonist.name)
-    private val patterns = scenario.cast.associate { member ->
-        val handles = (words(member.name) - shared) + member.id.value.lowercase()
-        member.id to
-            Regex(
-                handles.joinToString(separator = "|", prefix = "\\b(", postfix = ")\\b") {
-                    Regex.escape(it)
-                },
-                RegexOption.IGNORE_CASE,
-            )
-    }
-
-    fun mentions(text: String, member: CastMember): Boolean = patterns.getValue(member.id).containsMatchIn(text)
-
-    private fun words(name: String): Set<String> =
-        name.lowercase().split(Regex("""[^\p{L}]+""")).filter { it.length >= MIN_HANDLE }.toSet()
-
-    private companion object {
-        const val MIN_HANDLE = 3
-    }
 }

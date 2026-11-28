@@ -2,6 +2,7 @@ package dev.opendungeon.tools.continuity.di
 
 import dev.opendungeon.core.credentials.ApiKeyStore
 import dev.opendungeon.core.network.AppAttribution
+import dev.opendungeon.domain.generation.ToolGenerator
 import dev.opendungeon.tools.continuity.model.ModelResolver
 import dev.opendungeon.tools.continuity.pad.PadScenario
 import dev.opendungeon.tools.continuity.run.ContinuityRun
@@ -25,6 +26,7 @@ internal interface HarnessGraph {
     val verify: VerifyFacts
     val models: ModelResolver
     val scraper: TurnScraper
+    val tools: ToolGenerator
 
     @DependencyGraph.Factory
     fun interface Factory {

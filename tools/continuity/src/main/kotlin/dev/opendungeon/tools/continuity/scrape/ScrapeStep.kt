@@ -10,7 +10,11 @@ import kotlinx.serialization.Serializable
  * What the scraper did with one turn: what it was shown, what it read, and what it changed. A run's steps
  * in order are the ledger's history, for a person to read how the facts built up.
  *
- * @property promptCharacters the length of the scraper's prompt, which must stay flat as the story grows.
+ * @property promptCharacters the length of the scraper's longest request, which must stay bounded as the story grows.
+ * @property requests how many requests reading the turn took: one for a single call, one per round for a loop.
+ * @property sentCharacters the characters of every request together.
+ * @property costUsd what OpenRouter charged for them, when it said.
+ * @property calls the tools a loop called, in order.
  * @property shown how many of the ledger's [held] facts that still held went into the prompt.
  * @property rejected what the scraper answered that could not be applied, such as a thought not copied
  *   from the player's line or an id that names no one.
@@ -23,6 +27,10 @@ internal data class ScrapeStep(
     val promptCharacters: Int,
     val shown: Int,
     val held: Int,
+    val requests: Int = 1,
+    val sentCharacters: Int = promptCharacters,
+    val costUsd: String? = null,
+    val calls: List<String> = emptyList(),
     val time: String? = null,
     val present: Set<CastId> = emptySet(),
     val thoughts: List<String> = emptyList(),

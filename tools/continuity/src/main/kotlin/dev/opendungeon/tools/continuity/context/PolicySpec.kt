@@ -22,8 +22,9 @@ import dev.opendungeon.tools.continuity.ledger.OracleKnowledge
  *
  * Layers, after the window (see [KnowledgeLayer]): `+common`, `+ledger`, `+dated` and `+gaps`.
  *
- * A policy reads the scenario's own record of who perceived and knows what, unless it ends in `@scrape`:
- * then a scraper works both out from the raw turns as they are played, as in `perceived/recent:3+dated@scrape`.
+ * A policy reads the scenario's own record of who perceived and knows what, unless it ends in a scraper's
+ * suffix: then the scraper works both out from the raw turns as they are played, as in
+ * `perceived/recent:3+dated@scrape` (one structured call per turn) or `...@scrape-tools` (a tool-calling loop).
  */
 internal object PolicySpec {
 
@@ -34,18 +35,21 @@ internal object PolicySpec {
     val Defaults: List<String> = listOf("none", "full", "chars:12000", "recent:3", "recent:6", "perceived/full")
 
     /**
-     * The policy [spec] names, or a message saying what is wrong with it. [scraped] is the source an `@scrape`
-     * policy reads; without one, such a policy is refused.
+     * The policy [spec] names, or a message saying what is wrong with it. [sources] are the scraped sources a
+     * spec may name by their suffix, such as `@scrape`; a spec naming one not given is refused.
      */
-    fun parse(spec: String, scraped: KnowledgeSource? = null): Result<ContextPolicy> = runCatching {
+    fun parse(spec: String, sources: List<KnowledgeSource> = emptyList()): Result<ContextPolicy> = runCatching {
         val trimmed = spec.trim()
-        val scrape = scrapes(trimmed)
-        val source = if (scrape) {
-            requireNotNull(scraped) { "Policy '$spec' scrapes the story, but no scraper was set up" }
-        } else {
+        val suffix = sourceOf(trimmed)
+        val source = if (suffix == null) {
             OracleKnowledge
+        } else {
+            requireNotNull(sources.firstOrNull { it.suffix == suffix }) {
+                "Policy '$spec' reads knowledge from $suffix, but no such scraper was set up"
+            }
         }
-        val parts = trimmed.removeSuffix(SCRAPE).split(LAYER)
+        val scrape = source != OracleKnowledge
+        val parts = trimmed.removeSuffix(suffix.orEmpty()).split(LAYER)
         val (projection, windowSpec) = Projection.split(parts.first())
         val window = when {
             windowSpec == Window.All.spec -> Window.All
@@ -62,14 +66,15 @@ internal object PolicySpec {
         if (layers.isEmpty() && !scrape) transcript else KnowledgePolicy(transcript, layers, source)
     }
 
-    /** Whether [spec] has its knowledge scraped, and so needs a scraper to [parse]. */
-    fun scrapes(spec: String): Boolean = spec.trim().endsWith(SCRAPE)
+    /** The source suffix [spec] ends in, such as `@scrape`, or `null` when it reads the scenario's own record. */
+    fun sourceOf(spec: String): String? = spec.trim().substringAfterLast(SOURCE, missingDelimiterValue = "")
+        .takeIf { it.isNotEmpty() }?.let { SOURCE + it }
 
     private fun count(text: String, spec: String): Int =
         requireNotNull(text.toIntOrNull()?.takeIf { it >= 1 }) { "Policy '$spec' needs a whole number of at least 1" }
 
     private const val LAYER = "+"
-    private const val SCRAPE = "@scrape"
+    private const val SOURCE = "@"
     private const val RECENT = "recent:"
     private const val CHARS = "chars:"
 }

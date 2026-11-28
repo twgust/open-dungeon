@@ -118,6 +118,26 @@ scenario ──► policy session ──► probe prompt ──► model under t
     they know was replaced.
   - `+gaps`: for a character, the facts so far that they do not know, stated as gaps. It tests
     whether naming a secret to the one who must not know it keeps it, or spreads it.
+- **Scraped knowledge** (`scrape/`, `ledger/`). The layers above read the scenario's hand-written
+  record. Add `@scrape` or `@scrape-tools` to a policy, as in `perceived/recent:3+common+dated@scrape`,
+  and they read a ledger a model builds instead, one turn at a time, during the replay. The policy's
+  own perceived projection also follows the scrape: who was present, which sentences were asides,
+  which words were thoughts. The scraper never sees the scenario's facts or perception marks.
+  - The ledger (`Ledger`) keeps every fact with since when it held, who knows it and who was told
+    it later. A fact that stops holding is replaced, never deleted, so a character who missed the
+    change still holds the old one.
+  - The scraper's prompt stays a fixed size: the setup, the last turn's scene, at most
+    `--scrape-slice` ledger facts (40 by default, those about the people in the turn first, then the
+    newest), and the new turn with its sentences numbered. Asides are named by sentence number, so a
+    paraphrase can never lose one.
+  - `@scrape` reads each turn in one structured call. `@scrape-tools` lets the scraper look facts up,
+    record them one tool call at a time and hear at once what was rejected, for up to 8 rounds.
+  - Anything that does not hold up (an unknown id, a sentence the story lacks, a fact replaced
+    twice, a fact the ledger already holds) is left out and listed.
+  - The scrape is paid for once per scenario and shared by every policy with the same suffix.
+    `--scrape-model` picks its model (the model under test by default).
+  - Each run writes `ledger-scrape.md` and `.json` (or `ledger-scrape-tools`): turn by turn, the
+    prompt size, what was scraped beside what the scenario says by hand, and the ledger at the end.
 - **Probe** (`probe/`). A probe is asked right after a turn, in one of three forms:
   - `question`: a reader's question about the story. It tests whether the context still holds the
     fact.

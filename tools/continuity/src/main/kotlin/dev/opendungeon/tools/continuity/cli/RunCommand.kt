@@ -11,11 +11,15 @@ import com.github.ajalt.clikt.parameters.types.double
 import com.github.ajalt.clikt.parameters.types.int
 import com.github.ajalt.clikt.parameters.types.path
 import com.github.ajalt.clikt.parameters.types.restrictTo
+import dev.opendungeon.core.model.ModelParameter.Known
 import dev.opendungeon.tools.continuity.context.PolicySpec
+import dev.opendungeon.tools.continuity.di.HarnessGraph
 import dev.opendungeon.tools.continuity.model.ModelChoice
 import dev.opendungeon.tools.continuity.run.RunEvent
 import dev.opendungeon.tools.continuity.run.RunPlan
 import dev.opendungeon.tools.continuity.scrape.ScrapedKnowledge
+import dev.opendungeon.tools.continuity.scrape.SingleCallReader
+import dev.opendungeon.tools.continuity.scrape.ToolLoopReader
 
 /** Replays a scenario through each policy, probes it, and writes the report. */
 internal class RunCommand : SuspendingCliktCommand(name = "run") {
@@ -24,7 +28,7 @@ internal class RunCommand : SuspendingCliktCommand(name = "run") {
         "Replay a scenario through each --policy, ask every probe --samples times, judge the answers and " +
             "write report.md, report.json and samples.json. Policies: none, full, recent:N, chars:N, each optionally " +
             "after perceived/, perceived-raw/ or tagged/, then layers such as +common+dated, then optionally @scrape " +
-            "to have a model scrape who knows what turn by turn instead of reading the scenario's record. Default: ${PolicySpec.Defaults.joinToString()}."
+            "or @scrape-tools to have a model scrape who knows what turn by turn instead of reading the scenario's record. Default: ${PolicySpec.Defaults.joinToString()}."
 
     private val scenario by argument(help = "A scenario file, or the name of a bundled scenario")
     private val policies by option("--policy", help = "A context policy to compare; repeat for several").multiple()
@@ -44,8 +48,8 @@ internal class RunCommand : SuspendingCliktCommand(name = "run") {
     )
     private val scrapeSlice by option(
         "--scrape-slice",
-        help = "At most this many ledger facts go into each scrape prompt",
-    ).int().restrictTo(min = 1).default(ScrapedKnowledge.DEFAULT_SLICE)
+        help = "At most this many ledger facts go into each @scrape prompt",
+    ).int().restrictTo(min = 1).default(SingleCallReader.DEFAULT_SLICE)
     private val models by ModelOptions()
 
     override suspend fun run() {
@@ -53,18 +57,14 @@ internal class RunCommand : SuspendingCliktCommand(name = "run") {
         val specs = policies.ifEmpty { PolicySpec.Defaults }
         val graph = harness(models)
         val scraperId = scrapeModel ?: models.model
-        val scrapes = specs.any { PolicySpec.scrapes(it) }
-        val resolved = if (scrapes) {
-            resolve(graph, models.model, models.judgeModelId, scraperId)
-        } else {
+        val suffixes = specs.mapNotNull(PolicySpec::sourceOf).toSet()
+        val resolved = if (suffixes.isEmpty()) {
             resolve(graph, models.model, models.judgeModelId)
-        }
-        val scraped = if (scrapes) {
-            ScrapedKnowledge(graph.scraper, ModelChoice.scraper(resolved.getValue(scraperId)), scrapeSlice)
         } else {
-            null
+            resolve(graph, models.model, models.judgeModelId, scraperId)
         }
-        val chosen = specs.map { spec -> PolicySpec.parse(spec, scraped).getOrElse { fail(it.message.orEmpty()) } }
+        val sources = sourcesFor(suffixes, graph, resolved[scraperId]?.let(ModelChoice::scraper))
+        val chosen = specs.map { spec -> PolicySpec.parse(spec, sources).getOrElse { fail(it.message.orEmpty()) } }
         if (chosen.map { it.name }.distinct().size != chosen.size) fail("A policy is named twice")
         val plan = RunPlan(
             scenario = loaded,
@@ -74,7 +74,11 @@ internal class RunCommand : SuspendingCliktCommand(name = "run") {
             samples = samples,
             concurrency = models.concurrency,
         )
-        if (scrapes) echo("Each turn is scraped once by $scraperId, at most $scrapeSlice ledger facts per prompt.")
+        if (sources.isNotEmpty()) {
+            echo(
+                "Each turn is scraped once per source (${suffixes.joinToString()}) by $scraperId.",
+            )
+        }
         echo(
             "${loaded.probes.size} probes × ${chosen.size} policies × $samples sample(s) on ${models.model}, judged by ${models.judgeModelId}.",
         )
@@ -88,9 +92,10 @@ internal class RunCommand : SuspendingCliktCommand(name = "run") {
                 is RunEvent.Finished -> {
                     val directory = out ?: OutputRoot.resolve("${loaded.id}-${timestamp()}")
                     echo(ReportFiles.write(event.result, directory))
-                    scraped?.trace(loaded)?.let { trace ->
-                        ReportFiles.writeTimeline(loaded, trace, directory)
-                        echo("How the ledger built up: ${directory.resolve(ReportFiles.TIMELINE)}")
+                    sources.forEach { source ->
+                        val trace = source.trace(loaded) ?: return@forEach
+                        val page = ReportFiles.writeTimeline(loaded, trace, source.suffix, directory)
+                        echo("How the ledger built up through ${source.suffix}: $page")
                     }
                     echo("Report written to $directory")
                 }
@@ -98,8 +103,27 @@ internal class RunCommand : SuspendingCliktCommand(name = "run") {
         }
     }
 
+    /** A scraped source for each suffix the policies name, all scraping with [scraper]. */
+    private fun sourcesFor(suffixes: Set<String>, graph: HarnessGraph, scraper: ModelChoice?): List<ScrapedKnowledge> =
+        suffixes.map { suffix ->
+            val choice = requireNotNull(scraper) { "A scraped policy needs a scraper model" }
+            val reader = when (suffix) {
+                SCRAPE -> SingleCallReader(graph.scraper, choice, scrapeSlice)
+                SCRAPE_TOOLS -> {
+                    if (Known.Tools !in choice.model.supportedParameters) {
+                        fail("${choice.model.id.value} does not take tools; pick a --scrape-model that does")
+                    }
+                    ToolLoopReader(graph.tools, choice)
+                }
+                else -> fail("Unknown knowledge source '$suffix'; use $SCRAPE or $SCRAPE_TOOLS")
+            }
+            ScrapedKnowledge(reader)
+        }
+
     private companion object {
         const val DEFAULT_SAMPLES = 3
+        const val SCRAPE = "@scrape"
+        const val SCRAPE_TOOLS = "@scrape-tools"
 
         /** Progress is printed at every tenth of the way. */
         const val PROGRESS_STEPS = 10

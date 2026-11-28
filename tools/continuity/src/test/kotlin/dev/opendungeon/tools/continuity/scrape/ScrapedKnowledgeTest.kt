@@ -63,7 +63,7 @@ class ScrapedKnowledgeTest {
         ),
         reading(
             present = listOf("kael", "mara"),
-            asides = listOf(AsideReading("You alone see the phial.", emptyList())),
+            asides = listOf(AsideReading(listOf(2), emptyList())),
             record = listOf(
                 record("n1", "Mara poisoned the wine."),
                 record("n2", "Mara poured the wine.", listOf("kael", "mara")),
@@ -82,14 +82,14 @@ class ScrapedKnowledgeTest {
         scenario: Scenario,
         reader: Reader,
     ): List<ContextBlock> {
-        val session = PolicySpec.parse(spec, scraped).getOrThrow().open(scenario)
+        val session = PolicySpec.parse(spec, listOf(scraped)).getOrThrow().open(scenario)
         scenario.turns.forEach { session.advance(it) }
         return session.contextFor(reader)
     }
 
     @Test
     fun `a character's transcript and ledger come from the scrape alone`() = runTest {
-        val scraped = ScrapedKnowledge(FakeScraper(*tinyReadings()), JUDGE)
+        val scraped = ScrapedKnowledge(SingleCallReader(FakeScraper(*tinyReadings()), JUDGE))
 
         val kael = play(scraped, "perceived/full+dated@scrape", tinyScenario(), Reader.Character(KAEL))
 
@@ -104,7 +104,7 @@ class ScrapedKnowledgeTest {
 
     @Test
     fun `the narrator's dated ledger shows a replaced fact until its successor began`() = runTest {
-        val scraped = ScrapedKnowledge(FakeScraper(*tinyReadings()), JUDGE)
+        val scraped = ScrapedKnowledge(SingleCallReader(FakeScraper(*tinyReadings()), JUDGE))
 
         val dated = play(scraped, "none+dated@scrape", tinyScenario(), Reader.Narrator).first()
 
@@ -119,12 +119,12 @@ class ScrapedKnowledgeTest {
     fun `the scraper never reads the scenario's own record`() = runTest {
         val scraper = FakeScraper(*tinyReadings())
 
-        play(ScrapedKnowledge(scraper, JUDGE), "none@scrape", tinyScenario(), Reader.Narrator)
+        play(ScrapedKnowledge(SingleCallReader(scraper, JUDGE)), "none@scrape", tinyScenario(), Reader.Narrator)
 
         val first = scraper.prompts.first()
         assertTrue("(nothing yet)" in first, first)
         // The second turn's passages arrive as one text, with nothing saying the phial was private.
-        assertTrue("Mara pours the wine. You alone see the phial." in scraper.prompts[1], scraper.prompts[1])
+        assertTrue("[1] Mara pours the wine. [2] You alone see the phial." in scraper.prompts[1], scraper.prompts[1])
         assertTrue("present besides you: Kael (kael)." in scraper.prompts[1], scraper.prompts[1])
         assertTrue("[f1] (since dusk; public) The lighthouse is dark." in scraper.prompts[1], scraper.prompts[1])
     }
@@ -132,7 +132,7 @@ class ScrapedKnowledgeTest {
     @Test
     fun `every policy on one source reads the same scrape, paid for once`() = runTest {
         val scraper = FakeScraper(*tinyReadings())
-        val scraped = ScrapedKnowledge(scraper, JUDGE)
+        val scraped = ScrapedKnowledge(SingleCallReader(scraper, JUDGE))
 
         play(scraped, "full+dated@scrape", tinyScenario(), Reader.Narrator)
         play(scraped, "perceived/recent:1+common@scrape", tinyScenario(), Reader.Character(MARA))
@@ -149,14 +149,14 @@ class ScrapedKnowledgeTest {
             reading(present = listOf("kael", "ghost", "you")),
             reading(
                 thoughts = listOf("I never typed this"),
-                asides = listOf(AsideReading("Nothing like this was written.", listOf("kael"))),
+                asides = listOf(AsideReading(listOf(9), listOf("kael"))),
                 record = listOf(record("n1", "Mara poisoned the wine.", replaces = "f9")),
                 tell = listOf(TellReading("f7", listOf("kael"))),
             ),
             reading(),
             reading(),
         )
-        val scraped = ScrapedKnowledge(scraper, JUDGE)
+        val scraped = ScrapedKnowledge(SingleCallReader(scraper, JUDGE))
 
         play(scraped, "none@scrape", tinyScenario(), Reader.Narrator)
 
@@ -166,7 +166,7 @@ class ScrapedKnowledgeTest {
         assertEquals(
             listOf(
                 "thought not in the player's line: \"I never typed this\"",
-                "aside not in the story: \"Nothing like this was written.\"",
+                "aside: the story has no sentence 9",
                 "record n1: replaces 'f9', which is not in the ledger",
                 "tell: no fact 'f7'",
             ),
@@ -183,7 +183,7 @@ class ScrapedKnowledgeTest {
             reading(),
             reading(),
         )
-        val scraped = ScrapedKnowledge(scraper, JUDGE)
+        val scraped = ScrapedKnowledge(SingleCallReader(scraper, JUDGE))
 
         play(scraped, "none@scrape", tinyScenario(), Reader.Narrator)
 
@@ -198,7 +198,7 @@ class ScrapedKnowledgeTest {
         val many =
             (1..6).map { record("n$it", "Kael fact $it.", listOf("kael")) } + record("m", "Mara fact.", listOf("mara"))
         val scraper = FakeScraper(reading(present = listOf("kael"), record = many), reading(), reading(), reading())
-        val scraped = ScrapedKnowledge(scraper, JUDGE, slice = 2)
+        val scraped = ScrapedKnowledge(SingleCallReader(scraper, JUDGE, slice = 2))
 
         play(scraped, "none@scrape", tinyScenario(), Reader.Narrator)
 
@@ -211,19 +211,40 @@ class ScrapedKnowledgeTest {
     }
 
     @Test
+    fun `a fact the ledger already holds is not recorded twice, and its key names the one held`() = runTest {
+        val scraper = FakeScraper(
+            reading(record = listOf(record("n1", "The lighthouse is dark.", public = true))),
+            reading(
+                record = listOf(record("n1", "the lighthouse is dark.")),
+                tell = listOf(TellReading("n1", listOf(MARA.value))),
+            ),
+            reading(),
+            reading(),
+        )
+        val scraped = ScrapedKnowledge(SingleCallReader(scraper, JUDGE))
+
+        play(scraped, "none@scrape", tinyScenario(), Reader.Narrator)
+
+        val trace = scraped.trace(tinyScenario())!!
+        assertEquals(listOf("record n1: the ledger holds it already as f1"), trace.steps[1].rejected)
+        assertEquals(1, trace.ledger.entries.size)
+    }
+
+    @Test
     fun `a scraped policy is named for it, and refused without a scraper`() {
-        val scraped = ScrapedKnowledge(FakeScraper(), JUDGE)
+        val scraped = ScrapedKnowledge(SingleCallReader(FakeScraper(), JUDGE))
 
         assertEquals(
             "perceived/recent:3+common+dated@scrape",
-            PolicySpec.parse("perceived/recent:3+common+dated@scrape", scraped).getOrThrow().name,
+            PolicySpec.parse("perceived/recent:3+common+dated@scrape", listOf(scraped)).getOrThrow().name,
         )
         assertEquals(
             "perceived/recent:2@scrape",
-            PolicySpec.parse("perceived/recent:2@scrape", scraped).getOrThrow().name,
+            PolicySpec.parse("perceived/recent:2@scrape", listOf(scraped)).getOrThrow().name,
         )
         assertTrue(PolicySpec.parse("full+dated@scrape").isFailure)
-        assertTrue(PolicySpec.scrapes("full@scrape"))
-        assertNull(PolicySpec.parse("full+dated", scraped).getOrThrow().name.takeIf { "@" in it })
+        assertEquals("@scrape", PolicySpec.sourceOf("full@scrape"))
+        assertNull(PolicySpec.sourceOf("perceived/full+dated"))
+        assertNull(PolicySpec.parse("full+dated", listOf(scraped)).getOrThrow().name.takeIf { "@" in it })
     }
 }
