@@ -21,6 +21,12 @@ public interface StoryRepository {
      */
     public val stories: Flow<List<StorySummary>>
 
+    /**
+     * The story with [id] after every change to it, or `null` while there is none or it is in the trash. A
+     * database that cannot be read offers `null`, rather than fail whoever follows it.
+     */
+    public fun observe(id: StoryId): Flow<Story?>
+
     /** Writes [story] and removes the draft it began from, in one go, so a begun story is never both. */
     public suspend fun begin(story: Story, from: DraftId): Outcome<Unit, StorageError>
 
@@ -29,6 +35,13 @@ public interface StoryRepository {
      * written apart, so neither is written again. A story that is no longer stored is not brought back.
      */
     public suspend fun save(story: Story): Outcome<Unit, StorageError>
+
+    /**
+     * Writes [card] in place of the card of the person with its id: everything an author writes about them.
+     * How they started, their properties and their secret, stays as the story began: the ledger owns it now.
+     * Does nothing when the story has no such person.
+     */
+    public suspend fun updateCard(story: StoryId, card: Character): Outcome<Unit, StorageError>
 
     /** Calls the story [title], whatever it was called. Does not change when it was last played. */
     public suspend fun rename(id: StoryId, title: String): Outcome<Unit, StorageError>

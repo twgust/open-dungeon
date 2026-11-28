@@ -66,6 +66,7 @@ private fun CastCard(person: PersonCard, enabled: Boolean, onIntent: (WizardInte
     CharacterCard(label = (person.role ?: stringResource(R.string.wizard_someone)).uppercase()) {
         Column(Modifier.padding(end = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             person.name?.let { Text(it, style = Paper.type.cardName, color = colors.ink) }
+            person.properties?.let { Text(it, style = Paper.type.caption, color = colors.muted) }
             person.appearance?.let {
                 Text(
                     it,

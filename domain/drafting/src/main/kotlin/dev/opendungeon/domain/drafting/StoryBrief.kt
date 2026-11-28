@@ -1,8 +1,8 @@
 package dev.opendungeon.domain.drafting
 
 import dev.opendungeon.domain.story.Character
-import dev.opendungeon.domain.story.CharacterLine
 import dev.opendungeon.domain.story.CreationStep
+import dev.opendungeon.domain.story.Habit
 import dev.opendungeon.domain.story.SentenceBuilder
 import dev.opendungeon.domain.story.StoryChoices
 
@@ -18,38 +18,13 @@ internal class StoryBrief(private val sentences: SentenceBuilder) {
         append(sentences.story(choices, before = CreationStep.Premise, ending = SentenceBuilder.Ending.Period).text)
         choices.protagonist?.let { you ->
             append("\n\nThe player's character, addressed as \"you\":")
-            YOU_LINES.forEach { line -> you[line]?.let { append("\n- ${line.label}: $it") } }
+            you.lines(withName = true).forEach { (label, text) -> append("\n- $label: $text") }
         }
         if (withPremise) choices.premise?.let { append("\n\nPremise: ${it.text}") }
         append("\n\nLimits:")
         LimitsInstructions.of(choices.limits).forEach { append("\n- $it") }
     }
-
-    private companion object {
-        /**
-         * What the model may know of the player's character. Every line but the secret, which the player's
-         * own card never has.
-         */
-        val YOU_LINES: List<CharacterLine> = CharacterLine.entries
-    }
 }
-
-/** How a line is named in prompts. Plain words, since the model reads them as a character sheet. */
-internal val CharacterLine.label: String
-    get() = when (this) {
-        CharacterLine.Role -> "Role"
-        CharacterLine.Name -> "Name"
-        CharacterLine.Age -> "Age"
-        CharacterLine.Gender -> "Gender"
-        CharacterLine.Appearance -> "Looks"
-        CharacterLine.Personality -> "Personality"
-        CharacterLine.Speech -> "Speech"
-        CharacterLine.VoiceLine -> "Says"
-        CharacterLine.Wants -> "Wants"
-        CharacterLine.Flaw -> "Flaw"
-        CharacterLine.Habit -> "Habit"
-        CharacterLine.GoodAt -> "Good at"
-    }
 
 /** "Maren Kask, reliquary keeper", or whichever of the two is known. */
 internal fun Character.tag(): String? = listOfNotNull(name, role).joinToString(", ").ifEmpty { null }
@@ -60,10 +35,37 @@ internal fun Character.tag(): String? = listOfNotNull(name, role).joinToString("
  */
 internal fun Character.sheet(): String = buildString {
     append(tag() ?: SOMEONE)
-    SHEET_LINES.forEach { line -> this@sheet[line]?.let { append("\n  - ${line.label}: $it") } }
+    lines(withName = false).forEach { (label, text) -> append("\n  - $label: $text") }
 }
 
 private const val SOMEONE = "Someone"
 
-/** A person's lines after their name and role, which [tag] already gives. */
-private val SHEET_LINES: List<CharacterLine> = CharacterLine.entries - CharacterLine.Name - CharacterLine.Role
+/**
+ * A person's card as labelled lines, in the order a sheet reads: who they are, what is true of them under
+ * their own labels, how they look and sound, then what drives them. [withName] puts their role and name first,
+ * which a [sheet] gives in its [tag] instead. Their secret is never among them.
+ */
+private fun Character.lines(withName: Boolean): List<Pair<String, String>> = buildList {
+    fun line(label: String, text: String?) {
+        text?.takeIf(String::isNotBlank)?.let { add(label to it) }
+    }
+
+    fun line(label: String, items: List<String>, separator: String) {
+        line(label, items.takeIf { it.isNotEmpty() }?.joinToString(separator))
+    }
+    if (withName) {
+        line("Role", role)
+        line("Name", name)
+    }
+    properties.forEach { line(it.label, it.value) }
+    line("Looks", features.map { it.text }, separator = "; ")
+    line("Personality", personality, separator = ", ")
+    line("Speech", voice.style)
+    line("Says", voice.examples, separator = " / ")
+    line("Verbal tics", voice.tics, separator = ", ")
+    line("Never says", voice.neverSays, separator = ", ")
+    line("Wants", wants)
+    line("Flaw", flaw)
+    line("Habit", habits.map(Habit::toString), separator = "; ")
+    line("Good at", goodAt)
+}

@@ -26,6 +26,11 @@ class BeginStoryTest {
 
         override suspend fun save(story: Story): Outcome<Unit, StorageError> = Outcome.Success(Unit)
 
+        override fun observe(id: StoryId): Flow<Story?> = flowOf(null)
+
+        override suspend fun updateCard(story: StoryId, card: Character): Outcome<Unit, StorageError> =
+            Outcome.Success(Unit)
+
         override suspend fun rename(id: StoryId, title: String): Outcome<Unit, StorageError> = Outcome.Success(Unit)
 
         override suspend fun nameIfUntitled(id: StoryId, title: String): Outcome<Unit, StorageError> =

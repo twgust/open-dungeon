@@ -8,19 +8,21 @@ import dev.opendungeon.domain.story.CharacterId
 import dev.opendungeon.domain.story.CharacterLine
 import dev.opendungeon.domain.story.ContentLimits
 import dev.opendungeon.domain.story.Phrase
+import dev.opendungeon.domain.story.Property
 import dev.opendungeon.domain.story.Secret
 import dev.opendungeon.domain.story.StoryDraft
+import dev.opendungeon.domain.story.Voice
 import dev.opendungeon.feature.newstory.domain.policy.CastPolicy
 import dev.opendungeon.feature.newstory.domain.policy.LimitsPolicy
 import dev.opendungeon.feature.newstory.domain.policy.OpeningPolicy
 import dev.opendungeon.feature.newstory.domain.policy.PremisePolicy
-import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.coroutines.test.runTest
 
 class OtherPoliciesTest {
 
@@ -84,7 +86,8 @@ class OtherPoliciesTest {
             name = "Maren Kask",
             wants = "Her mother's bones back.",
             flaw = "Trusts no one twice.",
-            voiceLine = "Count it again.",
+            properties = listOf(Property("Age", "fifty"), Property("Species", "selkie")),
+            voice = Voice(examples = listOf("Count it again.", "Again.")),
             secret = Secret.Sealed("She sold them herself."),
         )
         val draft = emptyDraft.copy(cast = listOf(CastMember(maren, CastMember.Origin.Offered, inStory = true)))
@@ -101,6 +104,7 @@ class OtherPoliciesTest {
             ),
             card.lines,
         )
+        assertEquals("fifty · selkie", card.properties)
         assertTrue(card.inStory)
     }
 

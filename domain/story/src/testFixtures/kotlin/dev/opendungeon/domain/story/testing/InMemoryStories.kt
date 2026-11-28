@@ -1,6 +1,7 @@
 package dev.opendungeon.domain.story.testing
 
 import dev.opendungeon.core.model.Outcome
+import dev.opendungeon.domain.story.Character
 import dev.opendungeon.domain.story.DraftId
 import dev.opendungeon.domain.story.StorageError
 import dev.opendungeon.domain.story.Story
@@ -10,6 +11,7 @@ import dev.opendungeon.domain.story.StorySummary
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlin.time.Instant
 
@@ -43,6 +45,16 @@ public class InMemoryStories(vararg stories: Story) : StoryRepository {
                 StorySummary(story.id, story.title, story.setup.genres, Instant.fromEpochMilliseconds(playedAt))
             }
     }
+
+    override fun observe(id: StoryId): Flow<Story?> =
+        stored.map { entries -> entries[id]?.takeUnless(Entry::trashed)?.story }.distinctUntilChanged()
+
+    override suspend fun updateCard(story: StoryId, card: Character): Outcome<Unit, StorageError> =
+        write("card ${story.value}: ${card.id.value}") {
+            stored.value[story]?.let { entry ->
+                stored.value += story to entry.copy(story = entry.story.copy(setup = entry.story.setup.withCard(card)))
+            }
+        }
 
     override suspend fun story(id: StoryId): Outcome<Story?, StorageError> =
         Outcome.Success(stored.value[id]?.takeUnless(Entry::trashed)?.story)

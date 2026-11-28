@@ -28,6 +28,8 @@ Names:
 Rename these people:
 1. Kael Voss, barista
   - Gender: man
+  - Has: Kael's old apron
+  - Says: Kael Voss, at your service.
   - Habit: Kael hums when the milk burns
 2. Elara, baker
   - Gender: woman

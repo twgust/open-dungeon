@@ -6,10 +6,14 @@ import dev.opendungeon.domain.generation.StructuredGenerator
 import dev.opendungeon.domain.generation.StructuredRequest
 import dev.opendungeon.domain.story.Character
 import dev.opendungeon.domain.story.CharacterId
+import dev.opendungeon.domain.story.Feature
+import dev.opendungeon.domain.story.Habit
 import dev.opendungeon.domain.story.IdGenerator
+import dev.opendungeon.domain.story.Property
 import dev.opendungeon.domain.story.Secret
 import dev.opendungeon.domain.story.SentenceBuilder
 import dev.opendungeon.domain.story.StoryDraft
+import dev.opendungeon.domain.story.Voice
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.Inject
@@ -85,27 +89,8 @@ public class DefaultCastPeople(
     }
 
     /** Someone without a name cannot be put in a sentence, so they are left out. */
-    private fun PersonPayload.toCharacter(): Character? {
-        val name = name.clean() ?: return null
-        return Character(
-            id = CharacterId(ids.next()),
-            role = role.clean(),
-            name = name,
-            age = age.clean(),
-            gender = gender.clean(),
-            appearance = appearance.clean(),
-            personality = personality.mapNotNull { it.clean() },
-            speech = speech.clean(),
-            voiceLine = voiceLine.clean()?.removeSurrounding("\""),
-            wants = wants.clean(),
-            flaw = flaw.clean(),
-            habit = habit.clean(),
-            goodAt = goodAt.clean(),
-            secret = secret.clean()?.let(Secret::Sealed) ?: Secret.None,
-        )
-    }
-
-    private fun String.clean(): String? = trim().takeIf(String::isNotEmpty)
+    private fun PersonPayload.toCharacter(): Character? =
+        toCharacter(CharacterId(ids.next()), secret.clean()?.let(Secret::Sealed) ?: Secret.None)
 }
 
 /** The instructions and the ask for new people. */
@@ -135,7 +120,9 @@ internal class CastPrompt(private val brief: StoryBrief, private val guide: Nami
             """
             You cast the people the player meets in an interactive story. The player plays its main character, who is addressed as "you"; never cast them.
             Each person is distinct from the others, belongs in this story's world, and has a name that fits it.
-            Give each one something concrete they want, a habit with a trigger ("when …, she …"), one line they would say, and a secret.
+            Nobody has to be human: a person may be a starship's mind, a galactic emperor or a talking cat, whatever this story's world holds.
+            Give each one their properties under labels that fit them: always their age, in whatever terms fit what they are, then anything else that matters, such as species, gender, title or where they are.
+            Give each one something concrete they want, a habit and what sets it off, two lines they would say, and a secret.
             The secret is never shown to the player. Make it one that would change the story if it came out.
             Keep every field to a phrase or one short sentence.
             """.trimIndent()
@@ -151,15 +138,20 @@ internal data class CastPayload(val people: List<PersonPayload>) {
             "Cast.people" to "The people, in the order they matter to the story",
             "Person.role" to "What they are to the story, lower case, e.g. \"reliquary keeper\"",
             "Person.name" to "Their name",
-            "Person.age" to "Their age, in a word or a number",
-            "Person.gender" to "Their gender, in a word",
-            "Person.appearance" to "How they look, in one sentence",
+            "Person.properties" to
+                "What is true of them when the story begins: Age first, then what else matters, such as " +
+                "Species, Gender or Title. Leave out what the story would not show",
+            "Property.label" to "A short label, capitalised, e.g. \"Age\" or \"Species\"",
+            "Property.value" to "The value, a word or a short phrase, e.g. \"fifty\" or \"house cat\"",
+            "Person.looks" to "One to three things about how they look, each a short phrase",
             "Person.personality" to "Two or three traits, one or two words each",
             "Person.speech" to "How they speak",
-            "Person.voiceLine" to "One line of their dialogue, without quotation marks",
+            "Person.voiceLines" to "Two lines of their dialogue, without quotation marks",
             "Person.wants" to "What they want, concretely",
             "Person.flaw" to "The flaw that gets in their way",
-            "Person.habit" to "A habit with its trigger",
+            "Person.habit" to "A habit and what sets it off",
+            "Habit.behaviour" to "What they do, e.g. \"counts the coins twice\"",
+            "Habit.trigger" to "When they do it, e.g. \"when she is lying\"",
             "Person.goodAt" to "What they are good at",
             "Person.secret" to "What they hide; never shown to the player",
         )
@@ -169,15 +161,14 @@ internal data class CastPayload(val people: List<PersonPayload>) {
                 PersonPayload(
                     role = "reliquary keeper",
                     name = "Maren Kask",
-                    age = "fifty",
-                    gender = "woman",
-                    appearance = "Ink-stained fingers and a coat two winters too thin.",
+                    properties = listOf(PropertyPayload("Age", "fifty"), PropertyPayload("Gender", "woman")),
+                    looks = listOf("ink-stained fingers", "a coat two winters too thin"),
                     personality = listOf("patient", "dry"),
                     speech = "Short sentences, never a question she can avoid",
-                    voiceLine = "Saints don't haggle. I do.",
+                    voiceLines = listOf("Saints don't haggle. I do.", "Put it on the table where I can see it."),
                     wants = "To buy back the relic her brother sold",
                     flaw = "Trusts paper more than people",
-                    habit = "Counts the coins twice when she is lying",
+                    habit = HabitPayload("counts the coins twice", "when she is lying"),
                     goodAt = "Spotting a forged seal",
                     secret = "She forged the relic herself, years ago",
                 ),
@@ -191,15 +182,55 @@ internal data class CastPayload(val people: List<PersonPayload>) {
 internal data class PersonPayload(
     val role: String,
     val name: String,
-    val age: String,
-    val gender: String,
-    val appearance: String,
+    val properties: List<PropertyPayload>,
+    val looks: List<String>,
     val personality: List<String>,
     val speech: String,
-    val voiceLine: String,
+    val voiceLines: List<String>,
     val wants: String,
     val flaw: String,
-    val habit: String,
+    val habit: HabitPayload,
     val goodAt: String,
     val secret: String,
 )
+
+/**
+ * The person the model wrote, as [id] with [secret], or `null` when they have no name. Blank answers read as
+ * nothing, and a label given twice keeps its first value.
+ */
+internal fun PersonPayload.toCharacter(id: CharacterId, secret: Secret): Character? {
+    val name = name.clean() ?: return null
+    val labelled = properties
+        .mapNotNull { property ->
+            val label = property.label.clean() ?: return@mapNotNull null
+            property.value.clean()?.let { Property(label, it) }
+        }
+        .distinctBy(Property::key)
+    return Character(
+        id = id,
+        role = role.clean(),
+        name = name,
+        properties = labelled,
+        personality = personality.mapNotNull { it.clean() },
+        wants = wants.clean(),
+        flaw = flaw.clean(),
+        goodAt = goodAt.clean(),
+        voice = Voice(
+            style = speech.clean(),
+            examples = voiceLines.mapNotNull { it.clean()?.removeSurrounding("\"") },
+        ),
+        habits = listOfNotNull(habit.behaviour.clean()?.let { Habit(it, habit.trigger.clean()) }),
+        features = looks.mapNotNull { it.clean()?.let(::Feature) },
+        secret = secret,
+    )
+}
+
+internal fun String.clean(): String? = trim().takeIf(String::isNotEmpty)
+
+@Serializable
+@SerialName("Property")
+internal data class PropertyPayload(val label: String, val value: String)
+
+@Serializable
+@SerialName("Habit")
+internal data class HabitPayload(val behaviour: String, val trigger: String)
