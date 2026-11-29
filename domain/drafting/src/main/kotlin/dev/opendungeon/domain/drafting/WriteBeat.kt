@@ -200,18 +200,22 @@ public class DefaultWriteBeat(
                     val ownLine = narrated.text.cueOnOwnLine && !(cut && narrated.text.parts.isEmpty())
                     cut = false
                     val line = speakAs(out, speaker, ownLine) ?: return
-                    parts += line
-                    endsCut = false
-                    voices++
-                    afterLine = line.opensParagraph
-                    prompt.goOn(
-                        asked,
-                        narrated.raw.upToCue(),
-                        nameOf(speaker) ?: narrated.text.cue.orEmpty(),
-                        line.text,
-                        last =
-                            voices == MOST_VOICES,
-                    )
+                    // Someone who only says again what they said in this beat has nothing more to add: it ends there.
+                    if (parts.echoes(line)) {
+                        null
+                    } else {
+                        parts += line
+                        endsCut = false
+                        voices++
+                        afterLine = line.opensParagraph
+                        prompt.goOn(
+                            asked,
+                            narrated.raw.upToCue(),
+                            nameOf(speaker) ?: narrated.text.cue.orEmpty(),
+                            line.text,
+                            last = voices == MOST_VOICES,
+                        )
+                    }
                 }
             }
             if (endsCut) {
@@ -357,6 +361,10 @@ public class DefaultWriteBeat(
             val written = before.filter { it.speaker == null }.map { words(it.text) }
             return filterNot { part -> part.speaker == null && written.any { alike(words(part.text), it) } }
         }
+
+        /** Whether [line] is one its speaker already said in this beat, more or less word for word. */
+        fun List<Told>.echoes(line: Told): Boolean =
+            any { it.speaker != null && it.speaker == line.speaker && alike(words(it.text), words(line.text)) }
 
         private fun words(text: String): Set<String> =
             text.lowercase().split(NON_WORD).filterTo(HashSet()) { it.length > 2 }

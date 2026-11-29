@@ -44,11 +44,25 @@ public class Witness(private val ledger: Ledger, private val beats: List<Beat>) 
         return scene + speakersIn(beats[index]) - ledger.you
     }
 
-    /** The parts of beat [index] that [who] perceived, in order; none when they were not there. */
+    /**
+     * The parts of beat [index] that [who] perceived, in order; none when they were not there.
+     *
+     * What the player wrote they do is what they meant, not what others saw: once a beat told part by part answers
+     * it, or while one is being written, others perceive it only as that beat tells it. A line said aloud is heard as
+     * written, and a turn answered by a beat told whole is perceived whole, as before beats were told by parts.
+     */
     public fun perceived(who: CharacterId, index: Int): List<Told> {
         if (who == ledger.you) return parts(beats[index])
+        if (isToldByItsAnswer(index)) return emptyList()
         val present = presentAt(index)
         return parts(beats[index]).filter { it.perceivedBy(who, present) }
+    }
+
+    private fun isToldByItsAnswer(index: Int): Boolean {
+        val beat = beats[index]
+        if (beat.kind != Beat.Kind.Turn || beat.mode != TurnMode.Do) return false
+        val answer = beats.getOrNull(index + 1) ?: return true
+        return answer.kind != Beat.Kind.Turn && answer.telling != null
     }
 
     public companion object {

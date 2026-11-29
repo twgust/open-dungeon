@@ -94,10 +94,11 @@ internal class DefaultBeatsRun(private val generator: TextGenerator, private val
     ): BeatSample {
         val (action, mode) = when (val ask = probe.ask) {
             is Ask.Action -> ask.text to TurnMode.Do
-            // Said to someone by name, as a player would write it, so the narrator knows whom to hand the answer to.
+            // Said aloud to someone by name, as a player would write it, so the narrator knows whom to hand the
+            // answer to, and everyone present hears the words as they were said.
             is Ask.Voice -> {
                 val name = plan.scenario.member(ask.speaker)?.name ?: ask.speaker.value
-                "I say to $name: \"${ask.line}\"" to TurnMode.Do
+                "${name.substringBefore(' ')}, ${ask.line.addressed()}" to TurnMode.Say
             }
             is Ask.Question -> error("A question is not a turn")
         }
@@ -324,3 +325,9 @@ internal val Voicing.wireName: String
         Voicing.EachPerson -> "voices"
         Voicing.Narrator -> "narrator"
     }
+
+/** [this] line as it goes on after the name it is said to: its first word in lower case, unless it is "I". */
+private fun String.addressed(): String {
+    val first = substringBefore(' ')
+    return if (first == "I" || first.startsWith("I'")) this else replaceFirstChar(Char::lowercaseChar)
+}
