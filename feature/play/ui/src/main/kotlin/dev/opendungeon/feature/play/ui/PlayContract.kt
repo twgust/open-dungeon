@@ -2,6 +2,7 @@ package dev.opendungeon.feature.play.ui
 
 import dev.opendungeon.domain.story.BeatId
 import dev.opendungeon.domain.story.StoryId
+import dev.opendungeon.domain.story.StoryStyle
 import dev.opendungeon.domain.story.TurnMode
 import dev.opendungeon.feature.play.domain.LeaveAnswer
 import dev.opendungeon.feature.play.domain.Play
@@ -39,6 +40,9 @@ sealed interface PlayIntent {
     data object Cancel : PlayIntent
 
     data object RemoveGuide : PlayIntent
+
+    /** Every beat from now on is written in [style]. */
+    data class SetStyle(val style: StoryStyle) : PlayIntent
 
     /** By the Stop button or by tapping the text being written. */
     data object Stop : PlayIntent

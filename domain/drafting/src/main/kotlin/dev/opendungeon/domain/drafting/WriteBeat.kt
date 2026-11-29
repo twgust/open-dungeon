@@ -10,6 +10,7 @@ import dev.opendungeon.domain.generation.TextRequest
 import dev.opendungeon.domain.story.Beat
 import dev.opendungeon.domain.story.SentenceBuilder
 import dev.opendungeon.domain.story.Story
+import dev.opendungeon.domain.story.StoryStyle
 import dev.opendungeon.domain.story.TurnMode
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
@@ -142,6 +143,7 @@ internal class BeatPrompt(private val brief: StoryBrief, private val guide: Nami
                     append("\n\n")
                     append(ask.reason?.let { "What was wrong with it, in the player's words: $it" } ?: DIFFERENT)
                 }
+                style(story.style)
                 ask.guide?.let {
                     append("\n\nThe player's direction for the next beat, not part of the story: $it")
                 }
@@ -189,6 +191,29 @@ internal class BeatPrompt(private val brief: StoryBrief, private val guide: Nami
         }
     }
 
+    /** How the player wants the story written: always its length, and its talk, pace and note when they chose them. */
+    private fun StringBuilder.style(style: StoryStyle) {
+        append("\n\nHow to write it: ")
+        append(
+            when (style.length) {
+                StoryStyle.Length.Short -> "each beat is one short paragraph."
+                StoryStyle.Length.Medium -> "each beat is one or two short paragraphs."
+                StoryStyle.Length.Long -> "each beat is three or four paragraphs."
+            },
+        )
+        when (style.dialogue) {
+            StoryStyle.Dialogue.Sparse -> append(" Tell more than people say: they speak when it matters.")
+            StoryStyle.Dialogue.Balanced -> Unit
+            StoryStyle.Dialogue.Rich -> append(" Let people talk a lot, each in their own voice.")
+        }
+        when (style.pace) {
+            StoryStyle.Pace.Slow -> append(" Take it slowly: let each moment linger, with room for detail and feeling.")
+            StoryStyle.Pace.Steady -> Unit
+            StoryStyle.Pace.Brisk -> append(" Keep it moving: things happen, and quiet moments pass quickly.")
+        }
+        style.note?.let { append("\n\nThe player's standing note, for every beat, not part of the story: ").append(it) }
+    }
+
     /** What a turn is, by how the player meant it. */
     private fun turnMark(mode: TurnMode): String = when (mode) {
         TurnMode.Do -> "[The player's turn: what you do]"
@@ -211,12 +236,12 @@ internal class BeatPrompt(private val brief: StoryBrief, private val guide: Nami
         val SYSTEM =
             """
             You narrate an interactive story. The player plays its main character, who is addressed as "you", in the second person and the present tense.
-            You write one beat at a time: one or two short paragraphs that move the story on from exactly where it stands. When the story ends on the player's turn, the beat answers that turn.
+            You write one beat at a time, as long as the player asks, that moves the story on from exactly where it stands. When the story ends on the player's turn, the beat answers that turn.
             Use only what the story gives you and what follows from it. Keep the people as they are written, and bring them in by name.
             What the story has established is the record of its earlier beats: keep to it. A fact that is no longer true held only in its own time, so the past is told as it was then, never as if it had always been as things are now.
             A turn says what you do, what you say aloud, or what you think. A thought is yours alone: nobody in the story hears it or answers it, though it can colour how you see things. When the player writes the story's words themselves, they are part of the story as written: carry on from where they leave off.
             Never decide what the player does, says, thinks or feels beyond what their turns state. Stop at a moment the player can answer.
-            The player may give a direction for the next beat. Follow it, but never mention it or quote it.
+            The player may give a standing note and a direction for the next beat. Follow both, but never mention them or quote them.
             Answer with the beat alone: plain prose, no title, no headings, no preamble, no list of choices.
             """.trimIndent()
 

@@ -29,6 +29,7 @@ import dev.opendungeon.domain.story.Secret
 import dev.opendungeon.domain.story.Story
 import dev.opendungeon.domain.story.StoryId
 import dev.opendungeon.domain.story.StorySetup
+import dev.opendungeon.domain.story.StoryStyle
 import dev.opendungeon.domain.story.TurnMode
 import dev.opendungeon.domain.story.Voice
 import kotlinx.coroutines.flow.toList
@@ -198,6 +199,19 @@ class WriteBeatTest {
             ),
         )
         assertGolden("beat-modes", prompted(turns, BeatAsk.Next()))
+    }
+
+    @Test
+    fun `the prompt carries the story's style and the player's standing note`() = runTest {
+        val styled = story.copy(
+            style = StoryStyle(
+                length = StoryStyle.Length.Long,
+                dialogue = StoryStyle.Dialogue.Rich,
+                pace = StoryStyle.Pace.Slow,
+                note = "Keep Maren's lines short.",
+            ),
+        )
+        assertGolden("beat-styled", prompted(styled, BeatAsk.Next(guide = "Maren lies about the coins.")))
     }
 
     @Test

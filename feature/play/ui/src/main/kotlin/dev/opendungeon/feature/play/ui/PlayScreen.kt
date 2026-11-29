@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -27,6 +28,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -111,6 +113,8 @@ internal fun PlayScreen(
     modifier: Modifier = Modifier,
 ) {
     BackHandler { onIntent(PlayIntent.Back) }
+    var styling by rememberSaveable { mutableStateOf(false) }
+    val playing = (state.play as? Play.Playing)?.state
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -119,7 +123,11 @@ internal fun PlayScreen(
             .imePadding(),
     ) {
         Column(Modifier.fillMaxSize()) {
-            Header(onBack = { onIntent(PlayIntent.Back) }, onPeople = { onIntent(PlayIntent.OpenPeople) })
+            Header(
+                onBack = { onIntent(PlayIntent.Back) },
+                onPeople = { onIntent(PlayIntent.OpenPeople) },
+                onStyle = if (playing != null && playing.writing == null) ({ styling = true }) else null,
+            )
             when (val play = state.play) {
                 // Reading a story takes a moment; an empty page is calmer than a flash of a spinner.
                 Play.Opening -> Unit
@@ -133,16 +141,28 @@ internal fun PlayScreen(
         }
         PaperNotices(notices, Modifier.align(Alignment.BottomCenter))
     }
+    if (styling && playing != null) {
+        StyleSheet(
+            style = playing.style,
+            onKeep = { style ->
+                styling = false
+                onIntent(PlayIntent.SetStyle(style))
+            },
+            onDismiss = { styling = false },
+        )
+    }
 }
 
+/** Back, then the story's style when it can be changed, and its people. */
 @Composable
-private fun Header(onBack: () -> Unit, onPeople: () -> Unit) {
+private fun Header(onBack: () -> Unit, onPeople: () -> Unit, onStyle: (() -> Unit)?) {
     Row(
         Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween,
     ) {
         GhostIconButton(PaperIcons.Back, stringResource(R.string.play_back), onClick = onBack)
+        Spacer(Modifier.weight(1f))
+        onStyle?.let { GhostTextButton(stringResource(R.string.play_style), onClick = it) }
         GhostIconButton(PaperIcons.People, stringResource(R.string.play_people), onClick = onPeople)
     }
 }

@@ -1,0 +1,52 @@
+## system
+You narrate an interactive story. The player plays its main character, who is addressed as "you", in the second person and the present tense.
+You write one beat at a time, as long as the player asks, that moves the story on from exactly where it stands. When the story ends on the player's turn, the beat answers that turn.
+Use only what the story gives you and what follows from it. Keep the people as they are written, and bring them in by name.
+What the story has established is the record of its earlier beats: keep to it. A fact that is no longer true held only in its own time, so the past is told as it was then, never as if it had always been as things are now.
+A turn says what you do, what you say aloud, or what you think. A thought is yours alone: nobody in the story hears it or answers it, though it can colour how you see things. When the player writes the story's words themselves, they are part of the story as written: carry on from where they leave off.
+Never decide what the player does, says, thinks or feels beyond what their turns state. Stop at a moment the player can answer.
+The player may give a standing note and a direction for the next beat. Follow both, but never mention them or quote them.
+Answer with the beat alone: plain prose, no title, no headings, no preamble, no list of choices.
+
+## user
+Story: A gothic story, twisted by a heist, set in a salt-war border town.
+
+Premise: You owe the salt-wardens a cargo you sank.
+
+Limits:
+- Desire can go as far as a kiss and a closing door. Anything further happens off the page.
+- Violence can happen on the page, felt through its weight and cost, without lingering on wounds.
+- Everyone involved in desire is an adult.
+
+People in the story:
+- Maren Kask, reliquary keeper
+  - Age: fifty
+  - Species: selkie
+  - Speech: dry
+  - Says: Saints don't haggle. / I do.
+  - Never says: please
+  - Wants: To buy back the relic her brother sold
+  - Habit: counts the coins twice when she is lying
+
+Names, for anyone new who needs one:
+- Name people the way their families in this world would have: from the language, class and era the setting implies. Use names real people carry or have carried; a name never announces who someone is. Each genre's examples show the kind of name, so choose others like them.
+- Gothic: Period names of the setting's place and century, spelled as a parish register spells them: Agnes, Edmund Pole, Harriet, Josiah Crane.
+
+The story so far:
+
+[Story]
+Rain falls on the salt flats and does not wash them.
+
+[The player's turn: what you do]
+You lay your hand over hers, on the key.
+
+[Story]
+Maren does not pull away.
+
+How to write it: each beat is three or four paragraphs. Let people talk a lot, each in their own voice. Take it slowly: let each moment linger, with room for detail and feeling.
+
+The player's standing note, for every beat, not part of the story: Keep Maren's lines short.
+
+The player's direction for the next beat, not part of the story: Maren lies about the coins.
+
+Write the next beat.

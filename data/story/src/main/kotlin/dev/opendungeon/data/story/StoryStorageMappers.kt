@@ -16,6 +16,7 @@ import dev.opendungeon.domain.story.Secret
 import dev.opendungeon.domain.story.Story
 import dev.opendungeon.domain.story.StoryId
 import dev.opendungeon.domain.story.StorySetup
+import dev.opendungeon.domain.story.StoryStyle
 import dev.opendungeon.domain.story.StorySummary
 import dev.opendungeon.domain.story.TurnMode
 import dev.opendungeon.domain.story.Unsent
@@ -50,6 +51,10 @@ internal fun Story.toEntity(updatedAt: Long): StoryEntity {
         guide = progress.guide,
         unsentTurn = progress.unsentTurn,
         unsentMode = progress.unsentMode,
+        styleLength = progress.styleLength,
+        styleDialogue = progress.styleDialogue,
+        stylePace = progress.stylePace,
+        authorNote = progress.authorNote,
         composerKind = progress.composerKind,
         composerText = progress.composerText,
         composerBeatId = progress.composerBeatId,
@@ -65,6 +70,10 @@ internal fun Story.toProgress(updatedAt: Long): StoryProgress {
         guide = guide,
         unsentTurn = unsent.turn,
         unsentMode = unsent.mode.storageName,
+        styleLength = LENGTHS.getValue(style.length),
+        styleDialogue = DIALOGUES.getValue(style.dialogue),
+        stylePace = PACES.getValue(style.pace),
+        authorNote = style.note,
         composerKind = composer?.storageName,
         composerText = composer?.text,
         composerBeatId = (composer as? Composer.Edit)?.beat?.value,
@@ -120,6 +129,12 @@ internal fun StoredStory.toDomain(): Story? {
         beats = beats,
         guide = story.guide,
         unsent = Unsent(turn = story.unsentTurn, mode = modeOf(story.unsentMode), composer = composerOf(beats)),
+        style = StoryStyle(
+            length = LENGTHS.read(story.styleLength, StoryStyle.Length.Medium),
+            dialogue = DIALOGUES.read(story.styleDialogue, StoryStyle.Dialogue.Balanced),
+            pace = PACES.read(story.stylePace, StoryStyle.Pace.Steady),
+            note = story.authorNote?.takeIf(String::isNotBlank),
+        ),
     )
 }
 
@@ -176,6 +191,28 @@ private val TurnMode.storageName: String
         TurnMode.Think -> "think"
         TurnMode.Story -> "story"
     }
+
+private val LENGTHS = mapOf(
+    StoryStyle.Length.Short to "short",
+    StoryStyle.Length.Medium to "medium",
+    StoryStyle.Length.Long to "long",
+)
+
+private val DIALOGUES = mapOf(
+    StoryStyle.Dialogue.Sparse to "sparse",
+    StoryStyle.Dialogue.Balanced to "balanced",
+    StoryStyle.Dialogue.Rich to "rich",
+)
+
+private val PACES = mapOf(
+    StoryStyle.Pace.Slow to "slow",
+    StoryStyle.Pace.Steady to "steady",
+    StoryStyle.Pace.Brisk to "brisk",
+)
+
+/** The value stored as [name]; none, or one this version does not know, reads as [default]. */
+private fun <T> Map<T, String>.read(name: String?, default: T): T =
+    entries.firstOrNull { it.value == name }?.key ?: default
 
 /** No mode, or one this version does not know, reads as done: what every turn was before modes. */
 private fun modeOf(stored: String?): TurnMode = TurnMode.entries.firstOrNull { it.storageName == stored } ?: TurnMode.Do

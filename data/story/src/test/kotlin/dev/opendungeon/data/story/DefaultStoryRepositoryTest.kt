@@ -23,6 +23,7 @@ import dev.opendungeon.domain.story.Story
 import dev.opendungeon.domain.story.StoryDraft
 import dev.opendungeon.domain.story.StoryId
 import dev.opendungeon.domain.story.StorySetup
+import dev.opendungeon.domain.story.StoryStyle
 import dev.opendungeon.domain.story.StorySummary
 import dev.opendungeon.domain.story.TurnMode
 import dev.opendungeon.domain.story.Unsent
@@ -77,6 +78,7 @@ class DefaultStoryRepositoryTest {
             beats = salt.beats + Beat(BeatId("b4"), Beat.Kind.Turn, "Where is it?", TurnMode.Say) +
                 Beat(BeatId("b5"), Beat.Kind.Narration, "The key is cold.").rewritten("The key is warm.").showing(0),
             guide = "Maren lies.",
+            style = StoryStyle(StoryStyle.Length.Long, StoryStyle.Dialogue.Rich, StoryStyle.Pace.Slow, "Keep it wet."),
             unsent = Unsent(
                 turn = "She is lying",
                 mode = TurnMode.Think,

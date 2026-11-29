@@ -59,8 +59,9 @@ import dev.opendungeon.core.database.story.StoryDraftEntity
         // 7 adds each card's properties, voice, habits and looks in one nullable column, and the ledger log as a
         // new table: rows from before it read their old columns, and stories begun before it start with an empty log.
         AutoMigration(from = 6, to = 7),
-        // 8 adds how each turn and the unsent turn are meant, and the versions of a beat written again: nullable
-        // columns, so every earlier turn reads as done and every earlier beat as written once.
+        // 8 adds how each turn and the unsent turn are meant, the versions of a beat written again, and each story's
+        // style and author's note: nullable columns, so every earlier turn reads as done, every earlier beat as
+        // written once, and every earlier story as written in the default style with no note.
         AutoMigration(from = 7, to = 8),
     ],
 )

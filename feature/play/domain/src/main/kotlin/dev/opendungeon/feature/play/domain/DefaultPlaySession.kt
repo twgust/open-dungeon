@@ -17,6 +17,7 @@ import dev.opendungeon.domain.story.StorageError
 import dev.opendungeon.domain.story.Story
 import dev.opendungeon.domain.story.StoryId
 import dev.opendungeon.domain.story.StoryRepository
+import dev.opendungeon.domain.story.StoryStyle
 import dev.opendungeon.domain.story.TurnMode
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
@@ -226,6 +227,13 @@ internal class DefaultPlaySession(
     override fun cancel() = enqueue {
         val current = idle()?.takeIf { it.unsent.composer != null } ?: return@enqueue
         place(current.withComposer(null))
+    }
+
+    override fun setStyle(style: StoryStyle) = enqueue {
+        val current = idle() ?: return@enqueue
+        val note = style.note?.trim()?.take(StoryStyle.MAX_NOTE_LENGTH)?.takeIf(String::isNotEmpty)
+        val after = current.copy(style = style.copy(note = note)).takeIf { it != current } ?: return@enqueue
+        commit(before = current, after = after)
     }
 
     override fun removeGuide() = enqueue {
@@ -601,6 +609,7 @@ internal class DefaultPlaySession(
                 Secondary.Guide(replacing = shown.guide != null, enabled = run == null)
             },
             primary = primaryOf(story, run),
+            style = story.style,
             confirmingLeave = confirmingLeave,
         )
     }

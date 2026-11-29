@@ -4,6 +4,7 @@ import app.cash.turbine.test
 import dev.opendungeon.domain.story.BeatId
 import dev.opendungeon.domain.story.StorageError
 import dev.opendungeon.domain.story.StoryId
+import dev.opendungeon.domain.story.StoryStyle
 import dev.opendungeon.domain.story.TurnMode
 import dev.opendungeon.feature.play.domain.LeaveAnswer
 import dev.opendungeon.feature.play.domain.Play
@@ -67,6 +68,8 @@ class PlayViewModelTest {
 
         override fun redo() = record("redo")
 
+        override fun setStyle(style: StoryStyle) = record("setStyle(${style.length})")
+
         override fun previousVersion() = record("previousVersion")
 
         override fun nextVersion() = record("nextVersion")
@@ -111,6 +114,7 @@ class PlayViewModelTest {
             PlayIntent.Submit,
             PlayIntent.Cancel,
             PlayIntent.RemoveGuide,
+            PlayIntent.SetStyle(StoryStyle(length = StoryStyle.Length.Long)),
             PlayIntent.Stop,
             PlayIntent.Undo,
             PlayIntent.Redo,
@@ -137,6 +141,7 @@ class PlayViewModelTest {
                 "submit",
                 "cancel",
                 "removeGuide",
+                "setStyle(Long)",
                 "stop",
                 "undo",
                 "redo",

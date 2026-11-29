@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 8,
-    "identityHash": "3de79a86f62ec31e809cad8dba7828e2",
+    "identityHash": "5188c1e2b46fb7b83855643e480b7fa7",
     "entities": [
       {
         "tableName": "story_draft",
@@ -490,7 +490,7 @@
       },
       {
         "tableName": "story",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `title` TEXT, `genres` TEXT NOT NULL, `limit_desire` TEXT NOT NULL, `limit_violence` TEXT NOT NULL, `limit_note` TEXT, `guide` TEXT, `unsent_turn` TEXT NOT NULL, `unsent_mode` TEXT DEFAULT NULL, `composer_kind` TEXT, `composer_text` TEXT, `composer_beat_id` TEXT, `updated_at` INTEGER NOT NULL, `deleted_at` INTEGER, `twist_text` TEXT, `twist_own` INTEGER, `tone_text` TEXT, `tone_own` INTEGER, `setting_text` TEXT, `setting_own` INTEGER, `premise_text` TEXT, `premise_own` INTEGER, PRIMARY KEY(`id`))",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `title` TEXT, `genres` TEXT NOT NULL, `limit_desire` TEXT NOT NULL, `limit_violence` TEXT NOT NULL, `limit_note` TEXT, `guide` TEXT, `unsent_turn` TEXT NOT NULL, `unsent_mode` TEXT DEFAULT NULL, `style_length` TEXT DEFAULT NULL, `style_dialogue` TEXT DEFAULT NULL, `style_pace` TEXT DEFAULT NULL, `author_note` TEXT DEFAULT NULL, `composer_kind` TEXT, `composer_text` TEXT, `composer_beat_id` TEXT, `updated_at` INTEGER NOT NULL, `deleted_at` INTEGER, `twist_text` TEXT, `twist_own` INTEGER, `tone_text` TEXT, `tone_own` INTEGER, `setting_text` TEXT, `setting_own` INTEGER, `premise_text` TEXT, `premise_own` INTEGER, PRIMARY KEY(`id`))",
         "fields": [
           {
             "fieldPath": "id",
@@ -540,6 +540,30 @@
           {
             "fieldPath": "unsentMode",
             "columnName": "unsent_mode",
+            "affinity": "TEXT",
+            "defaultValue": "NULL"
+          },
+          {
+            "fieldPath": "styleLength",
+            "columnName": "style_length",
+            "affinity": "TEXT",
+            "defaultValue": "NULL"
+          },
+          {
+            "fieldPath": "styleDialogue",
+            "columnName": "style_dialogue",
+            "affinity": "TEXT",
+            "defaultValue": "NULL"
+          },
+          {
+            "fieldPath": "stylePace",
+            "columnName": "style_pace",
+            "affinity": "TEXT",
+            "defaultValue": "NULL"
+          },
+          {
+            "fieldPath": "authorNote",
+            "columnName": "author_note",
             "affinity": "TEXT",
             "defaultValue": "NULL"
           },
@@ -934,7 +958,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '3de79a86f62ec31e809cad8dba7828e2')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '5188c1e2b46fb7b83855643e480b7fa7')"
     ]
   }
 }

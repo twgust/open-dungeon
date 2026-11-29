@@ -5,6 +5,7 @@ import dev.opendungeon.domain.story.Beat
 import dev.opendungeon.domain.story.BeatId
 import dev.opendungeon.domain.story.StorageError
 import dev.opendungeon.domain.story.StoryId
+import dev.opendungeon.domain.story.StoryStyle
 import dev.opendungeon.domain.story.TurnMode
 
 /** Where opening the story stands. */
@@ -43,6 +44,8 @@ public data class PlayState(
     val status: Status?,
     val secondary: Secondary,
     val primary: Primary,
+    /** How the story's beats are written, to show and change. Changing it is offered while nothing writes. */
+    val style: StoryStyle = StoryStyle(),
     /** Back was pressed while a model writes: leaving stops it, so the player is asked first. */
     val confirmingLeave: Boolean = false,
 )

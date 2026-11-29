@@ -13,6 +13,7 @@ import dev.opendungeon.domain.story.StorageError
 import dev.opendungeon.domain.story.Story
 import dev.opendungeon.domain.story.StoryId
 import dev.opendungeon.domain.story.StorySetup
+import dev.opendungeon.domain.story.StoryStyle
 import dev.opendungeon.domain.story.TurnMode
 import dev.opendungeon.domain.story.Unsent
 import kotlinx.coroutines.CoroutineScope
@@ -174,6 +175,25 @@ class DefaultPlaySessionTest {
             assertEquals(TurnMode.Say, stored.unsent.mode)
             assertEquals(TurnMode.Say, stored.beats.single { it.text == "Where were you?" }.mode)
         }
+
+    @Test
+    fun `the style holds for every beat until changed, and a blank note is none`() = test { session, repository ->
+        val style =
+            StoryStyle(StoryStyle.Length.Short, StoryStyle.Dialogue.Rich, StoryStyle.Pace.Brisk, "  Keep it wet. ")
+        session.setStyle(style)
+        assertEquals(style.copy(note = "Keep it wet."), session.playing.style)
+        assertEquals(style.copy(note = "Keep it wet."), repository.stored().style)
+
+        session.advance()
+        assertEquals(style.copy(note = "Keep it wet."), beats.last.story.style)
+        beats.last.written("Rain.")
+        session.advance()
+        assertEquals(StoryStyle.Length.Short, beats.last.story.style.length, "not used once, like a direction")
+
+        beats.last.written("More rain.")
+        session.setStyle(style.copy(note = "   "))
+        assertNull(session.playing.style.note)
+    }
 
     @Test
     fun `a turn of only spaces sends nothing but asks for the next beat`() = test { session, _ ->

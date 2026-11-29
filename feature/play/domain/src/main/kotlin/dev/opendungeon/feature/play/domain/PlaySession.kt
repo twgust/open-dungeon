@@ -2,6 +2,7 @@ package dev.opendungeon.feature.play.domain
 
 import dev.opendungeon.domain.story.BeatId
 import dev.opendungeon.domain.story.StoryId
+import dev.opendungeon.domain.story.StoryStyle
 import dev.opendungeon.domain.story.TurnMode
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
@@ -54,6 +55,12 @@ public interface PlaySession {
 
     /** Closes the open composer, keeping nothing of it. */
     public fun cancel()
+
+    /**
+     * Writes every beat from now on in [style], with its note, until it is changed again. A blank note is none.
+     * Ignored while a model writes.
+     */
+    public fun setStyle(style: StoryStyle)
 
     /** Takes back the direction for the next beat. */
     public fun removeGuide()

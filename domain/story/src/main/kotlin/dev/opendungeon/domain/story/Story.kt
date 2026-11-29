@@ -17,6 +17,8 @@ public data class Story(
      * Set apart from play: saving the story never writes it, see [StoryRepository].
      */
     val title: String? = null,
+    /** How the player wants its beats written, for every beat until they change it. */
+    val style: StoryStyle = StoryStyle(),
 ) {
     init {
         require(beats.isNotEmpty()) { "A story begins with its opening, so it always has a beat" }
