@@ -1,0 +1,25 @@
+package dev.opendungeon.domain.drafting
+
+/**
+ * Who opens a beat. Most beats are the people in the scene answering the player, with no narration around them; the
+ * narrator steps in only when the player asks it to bring something to the scene, or when nobody is there to answer.
+ *
+ * A beat is told in three kinds of output: what people say, in quotes; what they do, between asterisks; and
+ * narration, which brings in what nobody in the scene could say.
+ */
+public enum class BeatLead(
+    /** Whether the narrator writes before anyone answers. */
+    public val narrated: Boolean,
+) {
+    /** The people in the scene answer for themselves: their words and their actions, and nothing else. */
+    People(narrated = false),
+
+    /** The narrator brings in something new, such as an event, an arrival or a turn, and the people answer it. */
+    SomethingHappens(narrated = true),
+
+    /** The narrator describes the scene as it stands, and nothing new happens. */
+    DescribeScene(narrated = true),
+
+    /** The narrator lets time pass to the next moment worth playing, and sets it. */
+    TimePasses(narrated = true),
+}

@@ -29,15 +29,28 @@ internal class BeatBudget private constructor(
     /** Tokens the ceiling still holds once [told] characters of the beat are written. Never below nothing. */
     fun tokensLeft(told: Int): Int = (tokens - tokensIn(told)).coerceAtLeast(0)
 
-    /** Words to ask for of what the ceiling still holds once [told] characters are written. */
-    fun wordsLeft(told: Int): Int = wordsIn(tokensLeft(told))
-
-    /** Whether [told] characters already reach the ceiling. */
-    fun isSpent(told: Int): Boolean = told >= chars
+    /**
+     * The most of the beat its narration may take, in tokens: all of it when nobody will [answer] it, else a share by
+     * how much the player wants people to talk, so the people always have the rest, whatever the narration writes.
+     */
+    fun narrationTokens(dialogue: StoryStyle.Dialogue, answer: Boolean): Int {
+        if (!answer) return tokens
+        val percent = when (dialogue) {
+            StoryStyle.Dialogue.Sparse -> NARRATION_SPARSE
+            StoryStyle.Dialogue.Balanced -> NARRATION_BALANCED
+            StoryStyle.Dialogue.Rich -> NARRATION_RICH
+        }
+        return tokens * percent / PERCENT
+    }
 
     companion object {
         /** A cautious count for English prose: it errs towards shorter beats, the side the player asked for. */
         const val CHARS_PER_TOKEN: Int = 4
+
+        /** The narration's share of a beat someone answers, in percent: most with little talk, least with much. */
+        private const val NARRATION_SPARSE = 60
+        private const val NARRATION_BALANCED = 40
+        private const val NARRATION_RICH = 25
 
         private const val SHORT = 100
         private const val MEDIUM = 200
@@ -105,13 +118,17 @@ internal class BeatBudget private constructor(
 /** Cutting text back to whole sentences. */
 internal object Sentences {
 
-    /** A sentence's end: its mark, any closing quotes or brackets, then a space or the end of the text. */
-    private val END = Regex("""[.!?…][”’"')\]]*(?=\s|$)""")
+    /**
+     * A sentence's end: its mark, any closing quotes, brackets or the asterisk that closes an action, then a space or
+     * the end of the text.
+     */
+    private val END = Regex("""[.!?…][”’"')\]*]*(?=\s|$)""")
 
     /**
-     * [text] up to its last whole sentence within [chars] characters, outside any open quote, so a line is never left
-     * hanging inside someone's words. When not even the first sentence fits, the first whole one, slightly over: one
-     * sentence past the ceiling reads better than a beat cut mid-sentence. `null` when [text] holds no whole sentence.
+     * [text] up to its last whole sentence within [chars] characters, outside any open quote or action, so a line is
+     * never left hanging inside someone's words or deeds. When not even the first sentence fits, the first whole one,
+     * slightly over: one sentence past the ceiling reads better than a beat cut mid-sentence. `null` when [text] holds
+     * no whole sentence.
      */
     fun within(text: String, chars: Int): String? {
         val ends = END.findAll(text).map { it.range.last + 1 }.filter { quotesClosed(text, it) }.toList()
@@ -119,17 +136,19 @@ internal object Sentences {
         return stop?.let { text.substring(0, it).trim() }
     }
 
-    /** Whether every quote opened before [end] in [text] is closed by then. */
+    /** Whether every quote and action opened before [end] in [text] is closed by then. */
     private fun quotesClosed(text: String, end: Int): Boolean {
         var straight = 0
         var curly = 0
+        var actions = 0
         for (i in 0 until end) {
             when (text[i]) {
                 '"' -> straight++
                 '“' -> curly++
                 '”' -> curly--
+                '*' -> actions++
             }
         }
-        return straight % 2 == 0 && curly <= 0
+        return straight % 2 == 0 && curly <= 0 && actions % 2 == 0
     }
 }

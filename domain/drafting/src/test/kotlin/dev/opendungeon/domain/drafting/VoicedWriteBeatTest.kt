@@ -160,6 +160,7 @@ class VoicedWriteBeatTest {
         DefaultAssembleNarration(ledgers),
         DefaultAssemblePerspective(ledgers),
         DefaultSpeakInCharacter(stage),
+        DefaultChooseResponders(),
         BundledNamingGuide(),
         DefaultSentenceBuilder(),
         Voicing.EachPerson,
@@ -170,57 +171,65 @@ class VoicedWriteBeatTest {
 
     private fun List<ChatMessage>.user(): String = filterIsInstance<ChatMessage.User>().first().text
 
+    /** A beat the narrator opens, bringing something to the scene. */
+    private val narrated = BeatAsk.Next(lead = BeatLead.SomethingHappens)
+
     @Test
-    fun `the narrator stops at a cue, the person speaks for themselves, and the narrator goes on from what they did`() =
-        runTest {
-            val stage = Stage(
-                narrator = listOf(
-                    said(
-                        "Helga looks up from her roses. <you>The ring is heavy in your pocket.</you>\n\n[[Helga]] and more",
-                    ),
-                    said("You wave back."),
-                ),
-                voices = mapOf("Helga Berg" to said("\"Morning,\" she says. \"You look different.\"", cost = "0.002")),
-            )
+    fun `when the player just goes on, the people answer for themselves and nobody narrates`() = runTest {
+        val stage = Stage(
+            narrator = emptyList(),
+            voices = mapOf("Helga Berg" to said("*Helga straightens.* \"Morning.\"", cost = "0.002")),
+        )
 
-            val progress = written(stage)
-            val done = assertIs<WritingProgress.Written>(progress.last())
+        val done = assertIs<WritingProgress.Written>(written(stage).last())
 
-            val telling = Telling(
-                listOf(
-                    Told("Helga looks up from her roses."),
-                    Told("The ring is heavy in your pocket.", Hearers.You),
-                    Told(
-                        "\"Morning,\" she says. \"You look different.\"",
-                        speaker = Speaker.Person(helga.id),
-                        opensParagraph = true,
-                    ),
-                    Told("You wave back.", opensParagraph = true),
+        val telling = Telling(listOf(Told("*Helga straightens.* \"Morning.\"", speaker = Speaker.Person(helga.id))))
+        assertEquals(WritingProgress.Written(telling.text, BigDecimal("0.002"), telling), done)
+        assertTrue(stage.narrated.isEmpty())
+    }
+
+    @Test
+    fun `the narrator opens the beat when asked, and stops where someone answers`() = runTest {
+        val stage = Stage(
+            narrator = listOf(
+                said(
+                    "Helga looks up from her roses. <you>The ring is heavy in your pocket.</you>\n\n[[Helga]] and more",
                 ),
-            )
-            assertEquals(WritingProgress.Written(telling.text, BigDecimal("0.002"), telling), done)
-            assertFalse(
-                progress.any {
-                    it is WritingProgress.Writing &&
-                        ("<you>" in it.text || "[[" in it.text || "and more" in it.text)
-                },
-            )
-            val goOn = stage.narrated.last().messages
-            assertEquals(
-                "Helga looks up from her roses. <you>The ring is heavy in your pocket.</you>\n\n[[Helga]]",
-                (goOn[2] as ChatMessage.Assistant).text,
-            )
-            assertTrue("Helga Berg, as they said and did it: \"Morning,\" she says." in goOn[3].text)
-        }
+            ),
+            voices = mapOf("Helga Berg" to said("\"Morning,\" she says. *She squints.*", cost = "0.002")),
+        )
+
+        val progress = written(stage, ask = narrated)
+        val done = assertIs<WritingProgress.Written>(progress.last())
+
+        val telling = Telling(
+            listOf(
+                Told("Helga looks up from her roses."),
+                Told("The ring is heavy in your pocket.", Hearers.You),
+                Told(
+                    "\"Morning,\" she says. *She squints.*",
+                    speaker = Speaker.Person(helga.id),
+                    opensParagraph = true,
+                ),
+            ),
+        )
+        assertEquals(WritingProgress.Written(telling.text, BigDecimal("0.002"), telling), done)
+        assertEquals(1, stage.narrated.size)
+        assertFalse(
+            progress.any {
+                it is WritingProgress.Writing && ("<you>" in it.text || "[[" in it.text || "and more" in it.text)
+            },
+        )
+    }
 
     @Test
     fun `a person speaks from only what they perceived, with their own secret and nobody else's`() = runTest {
         val stage = Stage(
-            narrator = listOf(said("Helga squints at you. [[Helga]]"), said("")),
+            narrator = listOf(said("Helga squints at you. [[Helga]]")),
             voices = mapOf("Helga Berg" to said("\"Hm,\" says Helga.")),
         )
 
-        written(stage)
+        written(stage, ask = narrated)
         val prompt = stage.voiced.getValue("Helga Berg").single().messages.user()
 
         assertTrue("She reads the post before she delivers it" in prompt, "her secret is hers to use")
@@ -234,186 +243,133 @@ class VoicedWriteBeatTest {
     @Test
     fun `a cue carries the name alone, so nothing the narrator knows rides along with it`() = runTest {
         val stage = Stage(
-            narrator = listOf(said("You smile. [[Helga: you hide the stolen ring]]"), said("")),
+            narrator = listOf(said("You smile. [[Helga: you hide the stolen ring]]")),
             voices = mapOf("Helga Berg" to said("Helga waves.")),
         )
 
-        written(stage)
+        written(stage, ask = narrated)
 
-        assertFalse("stolen" in stage.voiced.getValue("Helga Berg").single().messages.user())
+        stage.voiced.values.flatten().forEach { assertFalse("stolen" in it.messages.user()) }
     }
 
     @Test
-    fun `the narrator is told who is in the scene and to leave their words to them`() = runTest {
-        val stage = Stage(narrator = listOf(said("The street is quiet.")), voices = emptyMap())
+    fun `the narrator is told who is in the scene, and whom the turn names answers it`() = runTest {
+        val stage = Stage(
+            narrator = listOf(said("The street is quiet.")),
+            voices = mapOf("Helga Berg" to said("\"Morning yourself.\"")),
+        )
 
-        val done = assertIs<WritingProgress.Written>(written(stage).last())
+        val done = assertIs<WritingProgress.Written>(written(stage, ask = narrated).last())
 
         val prompt = stage.narrated.single().messages
         assertEquals(BeatPrompt.VOICED, prompt.first().text)
         assertTrue("In the scene with you now: Helga Berg." in prompt.user())
-        assertEquals(Telling(listOf(Told("The street is quiet."))), done.telling)
-    }
-
-    @Test
-    fun `someone who walks in joins the scene, and someone the story never met knows only what everyone does`() =
-        runTest {
-            val stage = Stage(
-                narrator = listOf(
-                    said("Pip vaults the hedge. [[Pip]]"),
-                    said("The postman stops at the gate. [[the postman]]"),
-                    said(""),
-                ),
-                voices = mapOf("Pip" to said("\"Hiya!\" Pip says."), "the postman" to said("\"Letter for Berg.\"")),
-            )
-
-            val done = assertIs<WritingProgress.Written>(written(stage).last())
-
-            assertEquals(
-                listOf(Speaker.Person(pip.id), Speaker.Unnamed("the postman")),
-                done.telling?.speakers,
-            )
-            val postman = stage.voiced.getValue("the postman").single().messages.user()
-            assertTrue("Pip vaults the hedge." in postman && "Hiya!" in postman)
-            assertFalse("Helga squints" in postman || "Sunday. Helga is watering" in postman)
-            assertFalse("Pip broke the fence" in postman)
-        }
-
-    @Test
-    fun `a cue for the player's character ends the beat there, since their words are the player's own`() = runTest {
-        val stage = Stage(narrator = listOf(said("Helga waits for an answer. [[Alex]] You say")), voices = emptyMap())
-
-        val done = assertIs<WritingProgress.Written>(written(stage).last())
-
-        assertEquals("Helga waits for an answer.", done.text)
-        assertEquals(1, stage.narrated.size)
-    }
-
-    @Test
-    fun `after the most voices a beat holds, the narrator is asked to finish without cues`() = runTest {
-        val stage = Stage(
-            narrator = List(5) { said("Helga goes on. [[Helga]]") },
-            voices = emptyMap(),
-            lines = mapOf(
-                "Helga Berg" to
-                    listOf("first", "second", "third", "fourth").map { said("\"My $it point,\" says Helga.") },
+        assertEquals(
+            listOf(
+                Told("The street is quiet."),
+                Told("\"Morning yourself.\"", speaker = Speaker.Person(helga.id), opensParagraph = true),
             ),
+            done.telling?.parts,
+        )
+    }
+
+    @Test
+    fun `someone the narration brings in answers, and joins the scene`() = runTest {
+        val stage = Stage(
+            narrator = listOf(said("Pip vaults the hedge. [[Pip]]")),
+            voices = mapOf("Pip" to said("\"Hiya!\" Pip says.")),
         )
 
-        val done = assertIs<WritingProgress.Written>(written(stage).last())
+        val done = assertIs<WritingProgress.Written>(written(stage, ask = narrated).last())
 
-        assertEquals(4, done.telling?.parts?.count { it.speaker != null })
-        assertTrue(BeatPrompt.FINISH in stage.narrated.last().messages.last().text)
+        assertEquals(listOf(Speaker.Person(pip.id)), done.telling?.speakers)
+        val prompt = stage.voiced.getValue("Pip").single().messages.user()
+        assertTrue("Pip vaults the hedge." in prompt)
+        assertFalse("Helga Berg" in stage.voiced.keys, "one answers, as the player wants it")
     }
 
     @Test
-    fun `a narrator that starts writing someone's words is cut there and asked to hand the moment over`() = runTest {
+    fun `someone the story never met knows only what everyone does`() = runTest {
         val stage = Stage(
-            narrator = listOf(
-                said("Helga looks up. \"Out,\" she says. [[Helga]]"),
-                said("[[Helga]]"),
-                said("The kettle clicks off."),
-            ),
+            narrator = listOf(said("The postman stops at the gate. <you>You hide the ring.</you> [[the postman]]")),
+            voices = mapOf("the postman" to said("\"Letter for Berg.\"")),
+        )
+
+        val done = assertIs<WritingProgress.Written>(written(stage, ask = narrated).last())
+
+        assertEquals(listOf(Speaker.Unnamed("the postman")), done.telling?.speakers)
+        val postman = stage.voiced.getValue("the postman").single().messages.user()
+        assertTrue("The postman stops at the gate." in postman)
+        assertFalse("You hide the ring" in postman || "Pip broke the fence" in postman)
+    }
+
+    @Test
+    fun `a cue for the player's character hands nobody their words`() = runTest {
+        val stage = Stage(
+            narrator = listOf(said("Helga waits for an answer. [[Alex]] You say")),
+            voices = mapOf("Helga Berg" to said("Helga taps her foot.")),
+        )
+
+        val done = assertIs<WritingProgress.Written>(written(stage, ask = narrated).last())
+
+        assertFalse("Alex" in stage.voiced.keys)
+        assertFalse("You say" in done.text)
+        assertTrue(done.text.startsWith("Helga waits for an answer."))
+    }
+
+    @Test
+    fun `a narrator that starts writing someone's words is cut there, and they answer for themselves`() = runTest {
+        val stage = Stage(
+            narrator = listOf(said("Helga looks up. \"Out,\" she says.")),
             voices = mapOf("Helga Berg" to said("\"Out,\" says Helga.")),
         )
 
-        val progress = written(stage)
+        val progress = written(stage, ask = narrated)
         val done = assertIs<WritingProgress.Written>(progress.last())
 
-        assertEquals("Helga looks up. \"Out,\" says Helga. The kettle clicks off.", done.text)
-        val handOver = stage.narrated[1].messages
-        assertEquals("Helga looks up.", handOver[handOver.size - 2].text)
-        assertEquals(
-            "${BeatPrompt.HAND_OVER} The beat has room for no more than 102 more words, everyone's words included.",
-            handOver.last().text,
-        )
+        assertEquals("Helga looks up.\n\n\"Out,\" says Helga.", done.text)
         assertTrue(progress.none { "she says" in (it as? WritingProgress.Writing)?.text.orEmpty() })
     }
 
     @Test
-    fun `a narrator that keeps writing others' words ends the beat where it was last cut`() = runTest {
+    fun `narration that stops short ends on its last whole sentence`() = runTest {
         val stage = Stage(
-            narrator = listOf(said("Helga looks up. 'Out,' she says."), said("She points. 'Now.'"), said("'Go.'")),
-            voices = emptyMap(),
+            narrator = listOf(said("The tank hums. You turn")),
+            voices = mapOf("Helga Berg" to said("Helga coughs.")),
         )
 
-        val done = assertIs<WritingProgress.Written>(written(stage).last())
+        val done = assertIs<WritingProgress.Written>(written(stage, ask = narrated).last())
 
-        assertEquals("Helga looks up. She points.", done.text)
-        assertEquals(3, stage.narrated.size)
+        assertEquals("The tank hums.\n\nHelga coughs.", done.text)
     }
 
     @Test
-    fun `a beat that ends on a cut ends on its last whole sentence`() = runTest {
-        val stage = Stage(
-            narrator = listOf(
-                said("Helga looks up. Pip pipes up from the end of the table, \"Me?\""),
-                said("Pip grins, 'Sure.'"),
-                said("'Go.'"),
-            ),
-            voices = emptyMap(),
-        )
+    fun `with nobody there to answer, the narrator brings something to the scene, and may take the whole beat`() =
+        runTest {
+            val empty = story.copy(id = StoryId("elsewhere"))
+            val stage = Stage(narrator = listOf(said("The street is empty.")), voices = emptyMap())
 
-        val done = assertIs<WritingProgress.Written>(written(stage).last())
+            val done = assertIs<WritingProgress.Written>(written(stage, empty).last())
 
-        assertEquals("Helga looks up.", done.text)
-    }
-
-    @Test
-    fun `a beat whose narration stops short ends on its last whole sentence`() = runTest {
-        val stage = Stage(narrator = listOf(said("The tank hums. You turn")), voices = emptyMap())
-
-        val done = assertIs<WritingProgress.Written>(written(stage).last())
-
-        assertEquals("The tank hums.", done.text)
-    }
+            assertEquals("The street is empty.", done.text)
+            val prompt = stage.narrated.single().messages.user()
+            assertTrue(BeatPrompt.ALONE in prompt)
+            assertTrue(BeatPrompt.SOMETHING_HAPPENS in prompt)
+            assertTrue("your narration is no more than 105 words, in one short paragraph." in prompt)
+        }
 
     @Test
-    fun `a narrator that repeats itself later in a stretch keeps only what is new`() = runTest {
+    fun `with much talk, two people answer in turn, and the second hears the first`() = runTest {
+        val rich = story.copy(style = StoryStyle(dialogue = StoryStyle.Dialogue.Rich))
         val stage = Stage(
-            narrator = listOf(
-                said("The lamp gutters. Helga looks up from the ledger. [[Helga]]"),
-                said("The rain eases.\n\nHelga looks up from the ledger again."),
-            ),
-            voices = mapOf("Helga Berg" to said("\"Yes?\" Helga says.")),
+            narrator = listOf(said("Pip vaults the hedge. [[Pip]]")),
+            voices = mapOf("Pip" to said("\"Hiya!\" Pip says."), "Helga Berg" to said("*Helga sighs.*")),
         )
 
-        val done = assertIs<WritingProgress.Written>(written(stage).last())
+        val done = assertIs<WritingProgress.Written>(written(stage, rich, narrated).last())
 
-        assertEquals(1, Regex("looks up from the ledger").findAll(done.text).count(), done.text)
-        assertTrue("The rain eases." in done.text, done.text)
-    }
-
-    @Test
-    fun `someone who only says again what they said in the beat ends it there`() = runTest {
-        val stage = Stage(
-            narrator = listOf(said("Pip looks up. [[Pip]]"), said("Pip waits. [[Pip]]"), said("The tank hums.")),
-            voices = mapOf("Pip" to said("\"What's under your pillow?\" Pip asks.")),
-        )
-
-        val done = assertIs<WritingProgress.Written>(written(stage).last())
-
-        assertEquals("Pip looks up. \"What's under your pillow?\" Pip asks. Pip waits.", done.text)
-        assertEquals(2, stage.narrated.size)
-    }
-
-    @Test
-    fun `a narrator that starts over after a hand-over keeps only what is new`() = runTest {
-        val stage = Stage(
-            narrator = listOf(
-                said("Pip looks up from the bowl and squints at the room. \"What?\""),
-                said("Pip looks up from the bowl, squinting at the room. [[Pip]]"),
-                said("The tank hums."),
-            ),
-            voices = mapOf("Pip" to said("\"What?\" says Pip.")),
-        )
-
-        val done = assertIs<WritingProgress.Written>(written(stage).last())
-
-        assertEquals(
-            "Pip looks up from the bowl and squints at the room. \"What?\" says Pip. The tank hums.",
-            done.text,
-        )
+        assertEquals(listOf(Speaker.Person(pip.id), Speaker.Person(helga.id)), done.telling?.speakers)
+        assertTrue("Hiya!" in stage.voiced.getValue("Helga Berg").single().messages.user())
     }
 
     @Test
@@ -423,13 +379,12 @@ class VoicedWriteBeatTest {
             beats = story.beats.dropLast(1) +
                 Beat(BeatId("b4"), Beat.Kind.Turn, said.text, TurnMode.Say, tellings = listOf(said)),
         )
-        val stage =
-            Stage(
-                narrator = listOf(said("Helga turns. [[Helga]]"), said("")),
-                voices = mapOf("Helga Berg" to said("Helga waits.")),
-            )
+        val stage = Stage(
+            narrator = listOf(said("Helga turns. [[Helga]]")),
+            voices = mapOf("Helga Berg" to said("Helga waits.")),
+        )
 
-        written(stage, whispered)
+        written(stage, whispered, narrated)
 
         assertTrue(
             "[The player's turn: what you say to Pip alone, out of everyone else's hearing]" in
@@ -439,25 +394,17 @@ class VoicedWriteBeatTest {
     }
 
     @Test
-    fun `a voice that fails fails the beat, and nothing after it is asked`() = runTest {
+    fun `a voice that fails fails the beat`() = runTest {
         val failure = GenerationError.Interrupted
-        val stage = Stage(
-            narrator = listOf(said("Helga turns. [[Helga]]")),
-            voices = mapOf("Helga Berg" to listOf(TextEvent.Failed(failure))),
-        )
+        val stage = Stage(narrator = emptyList(), voices = mapOf("Helga Berg" to listOf(TextEvent.Failed(failure))))
 
         assertEquals(WritingProgress.Failed(DraftingError.Generation(failure)), written(stage).last())
-        assertEquals(1, stage.narrated.size)
     }
 
     @Test
     fun `a beat written again is voiced from before the version turned down`() = runTest {
         val turnedDown = story.copy(beats = story.beats + Beat(BeatId("b5"), Beat.Kind.Narration, "Pip sneezes."))
-        val stage =
-            Stage(
-                narrator = listOf(said("Helga nods. [[Helga]]"), said("")),
-                voices = mapOf("Helga Berg" to said("Helga nods.")),
-            )
+        val stage = Stage(narrator = emptyList(), voices = mapOf("Helga Berg" to said("Helga nods.")))
 
         written(stage, turnedDown, BeatAsk.Again(reason = "Pip is not here"))
 
@@ -465,50 +412,48 @@ class VoicedWriteBeatTest {
     }
 
     @Test
-    fun `the whole beat, every voice and the narration together, keeps to its length`() = runTest {
+    fun `the whole beat, the narration and every voice together, keeps to its length`() = runTest {
         val short = story.copy(style = StoryStyle(length = StoryStyle.Length.Short))
         val stage = Stage(
-            narrator = listOf(said("Helga looks up. [[Helga]]"), said(*Array(30) { "The kettle clicks. " })),
+            narrator = listOf(said("Helga looks up. [[Helga]]")),
             voices = mapOf("Helga Berg" to said(*Array(30) { "Helga waits. " })),
         )
 
-        val done = assertIs<WritingProgress.Written>(written(stage, short).last())
+        val done = assertIs<WritingProgress.Written>(written(stage, short, narrated).last())
 
-        val line = List(14) { "Helga waits." }.joinToString(" ")
-        val after = List(10) { "The kettle clicks." }.joinToString(" ")
-        assertEquals("Helga looks up. $line $after", done.text)
+        assertEquals("Helga looks up.\n\n" + List(29) { "Helga waits." }.joinToString(" "), done.text)
         assertTrue(done.text.length <= 400)
-        // Half of what was left when she was cued is hers; the narrator is told what remains after her.
-        assertTrue("No more than 24 words in all." in stage.voiced.getValue("Helga Berg").single().messages.user())
-        assertTrue("no more than 26 more words" in stage.narrated.last().messages.last().text)
+        assertTrue("No more than 50 words in all." in stage.voiced.getValue("Helga Berg").single().messages.user())
     }
 
     @Test
-    fun `nobody is cued once the beat has no room left for a line`() = runTest {
+    fun `the narration keeps to its share, so the people always have the rest`() = runTest {
         val short = story.copy(style = StoryStyle(length = StoryStyle.Length.Short))
         val stage = Stage(
-            narrator = listOf(said(List(21) { "The lamp gutters." }.joinToString(" ") + " [[Helga]]")),
-            voices = emptyMap(),
+            narrator = listOf(said(*Array(30) { "The lamp gutters. " })),
+            voices = mapOf("Helga Berg" to said("\"Fine.\"")),
         )
 
-        val done = assertIs<WritingProgress.Written>(written(stage, short).last())
+        val done = assertIs<WritingProgress.Written>(written(stage, short, narrated).last())
 
-        assertEquals(List(21) { "The lamp gutters." }.joinToString(" "), done.text)
-        assertTrue(stage.voiced.isEmpty())
-        assertEquals(1, stage.narrated.size)
+        assertEquals(List(8) { "The lamp gutters." }.joinToString(" ") + "\n\n\"Fine.\"", done.text)
+        val narration = stage.narrated.single()
+        assertEquals(82, narration.tuning.maxTokens, "a ceiling for the narration's share alone")
+        assertTrue(
+            "your narration is no more than 21 words, then the moment is the people's." in narration.messages.user(),
+        )
     }
 
     @Test
     fun `the voiced prompts read as they should`() = runTest {
         val stage = Stage(
-            narrator = listOf(said("Helga squints at you. [[Helga]]"), said("")),
+            narrator = listOf(said("Helga squints at you. [[Helga]]")),
             voices = mapOf("Helga Berg" to said("\"Hm,\" says Helga.")),
         )
 
-        written(stage)
+        written(stage, ask = narrated)
 
-        assertGolden("beat-voiced", stage.narrated.first().messages.transcript())
-        assertGolden("beat-voiced-go-on", stage.narrated.last().messages.drop(2).transcript())
+        assertGolden("beat-voiced", stage.narrated.single().messages.transcript())
         assertGolden("voice", stage.voiced.getValue("Helga Berg").single().messages.transcript())
     }
 }

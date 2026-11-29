@@ -11,12 +11,16 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -51,6 +55,7 @@ import dev.opendungeon.core.designsystem.component.GhostTextButton
 import dev.opendungeon.core.designsystem.component.InkButton
 import dev.opendungeon.core.designsystem.component.PaperField
 import dev.opendungeon.core.ui.rememberEditedText
+import dev.opendungeon.domain.drafting.BeatLead
 import dev.opendungeon.feature.play.domain.ComposerState
 import dev.opendungeon.feature.play.domain.History
 import dev.opendungeon.feature.play.domain.PlayState
@@ -334,11 +339,17 @@ internal fun PlayBar(state: PlayState, onIntent: (PlayIntent) -> Unit) {
             )
         }
         when (val primary = state.primary) {
-            is Primary.Advance -> InkButton(
-                text = stringResource(if (primary.sends) R.string.play_send else R.string.play_continue),
-                icon = PaperIcons.Wand,
-                onClick = { onIntent(PlayIntent.Advance) },
-            )
+            is Primary.Advance -> Row(
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                NarrateMenu(onNarrate = { onIntent(PlayIntent.Narrate(it)) })
+                InkButton(
+                    text = stringResource(if (primary.sends) R.string.play_send else R.string.play_continue),
+                    icon = PaperIcons.Wand,
+                    onClick = { onIntent(PlayIntent.Advance) },
+                )
+            }
             is Primary.Submit -> InkButton(
                 text = stringResource(primary.action.label()),
                 icon = PaperIcons.Wand.takeIf { primary.action == SubmitAction.Retry },
@@ -354,6 +365,46 @@ internal fun PlayBar(state: PlayState, onIntent: (PlayIntent) -> Unit) {
         }
     }
 }
+
+/**
+ * Beside Continue, which leaves the next beat to the people in the scene: the narrator opening it instead, by what the
+ * player wants it to bring.
+ */
+@Composable
+private fun NarrateMenu(onNarrate: (BeatLead) -> Unit) {
+    var open by rememberSaveable { mutableStateOf(false) }
+    Box {
+        GhostTextButton(stringResource(R.string.play_narrate), onClick = { open = true })
+        DropdownMenu(
+            expanded = open,
+            onDismissRequest = { open = false },
+            shape = RoundedCornerShape(16.dp),
+            containerColor = Paper.colors.card,
+        ) {
+            NARRATED.forEach { (lead, title, note) ->
+                DropdownMenuItem(
+                    text = {
+                        Column(Modifier.padding(vertical = 6.dp)) {
+                            Text(stringResource(title), style = Paper.type.button, color = Paper.colors.ink)
+                            Text(stringResource(note), style = Paper.type.caption, color = Paper.colors.muted)
+                        }
+                    },
+                    onClick = {
+                        open = false
+                        onNarrate(lead)
+                    },
+                )
+            }
+        }
+    }
+}
+
+/** Each way the narrator can open a beat, with its title and what it does. */
+private val NARRATED = listOf(
+    Triple(BeatLead.SomethingHappens, R.string.play_narrate_happens, R.string.play_narrate_happens_note),
+    Triple(BeatLead.DescribeScene, R.string.play_narrate_describe, R.string.play_narrate_describe_note),
+    Triple(BeatLead.TimePasses, R.string.play_narrate_time, R.string.play_narrate_time_note),
+)
 
 private fun SubmitAction.label(): Int = when (this) {
     SubmitAction.AddGuide -> R.string.play_add_guide

@@ -4,6 +4,7 @@ import dev.opendungeon.domain.context.DefaultAssembleNarration
 import dev.opendungeon.domain.context.DefaultAssemblePerspective
 import dev.opendungeon.domain.drafting.BeatAsk
 import dev.opendungeon.domain.drafting.BundledNamingGuide
+import dev.opendungeon.domain.drafting.DefaultChooseResponders
 import dev.opendungeon.domain.drafting.DefaultSpeakInCharacter
 import dev.opendungeon.domain.drafting.DefaultWriteBeat
 import dev.opendungeon.domain.drafting.DraftingModel
@@ -118,6 +119,7 @@ internal class DefaultBeatsRun(
             DefaultAssembleNarration(scenario.ledgers),
             DefaultAssemblePerspective(scenario.ledgers),
             DefaultSpeakInCharacter(recording),
+            DefaultChooseResponders(),
             BundledNamingGuide(),
             DefaultSentenceBuilder(),
             voicing,

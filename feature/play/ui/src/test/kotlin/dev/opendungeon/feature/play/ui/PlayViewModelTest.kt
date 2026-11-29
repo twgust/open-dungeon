@@ -7,6 +7,7 @@ import dev.opendungeon.domain.assistant.EditResult
 import dev.opendungeon.domain.assistant.ProposalId
 import dev.opendungeon.domain.assistant.StoryAssistant
 import dev.opendungeon.domain.assistant.StoryEdits
+import dev.opendungeon.domain.drafting.BeatLead
 import dev.opendungeon.domain.story.BeatId
 import dev.opendungeon.domain.story.CharacterId
 import dev.opendungeon.domain.story.ContentLimits
@@ -54,6 +55,8 @@ class PlayViewModelTest {
         override fun chooseMode(mode: TurnMode) = record("chooseMode($mode)")
 
         override fun advance() = record("advance")
+
+        override fun narrate(lead: BeatLead) = record("narrate $lead")
 
         override fun retry() = record("retry")
 
@@ -150,6 +153,7 @@ class PlayViewModelTest {
             PlayIntent.TypeTurn("I wait."),
             PlayIntent.ChooseMode(TurnMode.Say),
             PlayIntent.Advance,
+            PlayIntent.Narrate(BeatLead.DescribeScene),
             PlayIntent.Retry,
             PlayIntent.OpenGuide,
             PlayIntent.OpenReason,
@@ -178,6 +182,7 @@ class PlayViewModelTest {
                 "typeTurn(I wait.)",
                 "chooseMode(Say)",
                 "advance",
+                "narrate DescribeScene",
                 "retry",
                 "openGuide",
                 "openReason",
