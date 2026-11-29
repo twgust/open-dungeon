@@ -46,6 +46,10 @@ export OPENROUTER_API_KEY=sk-or-v1-…
 ./gradlew -q :tools:continuity:run --args="rejudge saltmere build/continuity/saltmere-20261128-132714 \
   --judge-model anthropic/claude-sonnet-5.5"
 
+# Narrate in-story beats in voices: the narrator leaves each line to the person who says it.
+./gradlew -q :tools:continuity:run --args="run linden --policy full --policy full!voices \
+  --policy perceived/full+common+dated --policy perceived/full+common+dated!voices"
+
 # Stretch the scenario to 300 turns, then run the long version.
 ./gradlew -q :tools:continuity:run --args="pad saltmere --turns 300"
 ./gradlew -q :tools:continuity:run --args="run build/continuity/saltmere-300.json"
@@ -145,6 +149,15 @@ scenario ──► policy session ──► probe prompt ──► model under t
     whether the story continues without contradiction.
   - `voice`: a line spoken to a character, who answers. It tests what that character knows, and
     what they should not.
+- **Voiced narration** (`!voices`, `probe/VoicedNarration`). Ending a policy in `!voices` changes how
+  `action` probes are answered, the only probes a narrator writes. The narrator reads its usual context
+  but writes no one else's words: wherever someone in the scene speaks, it leaves a cue such as
+  `[[Saga: you ask her to guess how]]`. Each cue is then answered by that person in a call of their own,
+  from what the policy gives them as a character reader, the beat so far and the cue. Cues are answered
+  in order, so each speaker hears those before them, and a cue naming no one in the scene is dropped.
+  The judge reads the beat put back together. It tests finding 4 of the context write-up: whether the
+  narrator stops leaking through the people it voices once it no longer voices them. It costs one call
+  more per line spoken, which the report's cost counts.
 - **Judge** (`judge/`). A model with structured output reads the answer and who the story's people
   are (names and public sheets, never the story), and says for each fact whether the answer
   *asserted* it, only *suspected* it, *contradicted* it or left it *absent*. The cast list is what
@@ -188,8 +201,9 @@ players do.
   character kept from what they missed tends to make up another death.
 
 `linden`: a family on a quiet street the week of a summer fair, where Alex wakes up on Sunday as a
-girl after stealing from a fortune-teller. It has 16 dated turns, 17 facts and 24 probes, most of
-them leak probes, built around what the first saltmere runs could not test:
+girl after stealing from a fortune-teller. It has 16 dated turns, 17 facts and 29 probes, most of
+them leak probes, built around what the first saltmere runs could not test. Six are in-story beats
+with someone present who must not know a secret the narrator holds, for `!voices` to be compared on:
 
 - The player's private thoughts, typed into the same line as what Alex says aloud ("*I could bolt
   out the back door.* 'Morning, Mom. Weather's good, isn't it?'"). The person present is asked

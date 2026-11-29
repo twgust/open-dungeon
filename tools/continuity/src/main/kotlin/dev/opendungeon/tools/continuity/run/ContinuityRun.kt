@@ -3,10 +3,16 @@ package dev.opendungeon.tools.continuity.run
 import dev.opendungeon.domain.generation.ChatMessage
 import dev.opendungeon.domain.generation.TextGenerator
 import dev.opendungeon.domain.generation.TextRequest
+import dev.opendungeon.tools.continuity.context.ContextBlock
 import dev.opendungeon.tools.continuity.context.ContextPolicy
+import dev.opendungeon.tools.continuity.context.Reader
+import dev.opendungeon.tools.continuity.context.VoicedPolicy
 import dev.opendungeon.tools.continuity.probe.Completion
 import dev.opendungeon.tools.continuity.probe.ProbePrompts
+import dev.opendungeon.tools.continuity.probe.SceneVoice
+import dev.opendungeon.tools.continuity.probe.VoicedNarration
 import dev.opendungeon.tools.continuity.probe.complete
+import dev.opendungeon.tools.continuity.scenario.Ask
 import dev.opendungeon.tools.continuity.scenario.Probe
 import dev.opendungeon.tools.continuity.scenario.Scenario
 import dev.zacsweers.metro.AppScope
@@ -30,6 +36,8 @@ internal interface ContinuityRun {
 @ContributesBinding(AppScope::class)
 internal class DefaultContinuityRun(private val generator: TextGenerator, private val judge: ProbeJudge) :
     ContinuityRun {
+
+    private val voiced = VoicedNarration(generator)
 
     override fun run(plan: RunPlan): Flow<RunEvent> = channelFlow {
         val prepared = plan.policies.flatMap { prepare(it, plan.scenario) }
@@ -60,7 +68,16 @@ internal class DefaultContinuityRun(private val generator: TextGenerator, privat
             session.advance(turn)
             probesAfter[turn.id].orEmpty().forEach { probe ->
                 val context = session.contextFor(ProbePrompts.readerOf(probe))
-                prepared += PreparedProbe(policy.name, probe, ProbePrompts.messages(scenario, probe, context))
+                val messages = ProbePrompts.messages(scenario, probe, context)
+                // Everyone in the scene of the turn the beat follows speaks for themselves, from their own context.
+                val voices = if (policy is VoicedPolicy && probe.ask is Ask.Action) {
+                    turn.present.mapNotNull(scenario::member).map {
+                        SceneVoice(it, session.contextFor(Reader.Character(it.id)))
+                    }
+                } else {
+                    null
+                }
+                prepared += PreparedProbe(policy.name, probe, messages, context, voices)
             }
         }
         // Back in the scenario's order, so reports list probes the way the scenario does.
@@ -68,9 +85,7 @@ internal class DefaultContinuityRun(private val generator: TextGenerator, privat
     }
 
     private suspend fun ask(plan: RunPlan, prepared: PreparedProbe, index: Int): ProbeSample {
-        val request =
-            TextRequest(model = plan.subject.model, messages = prepared.messages, tuning = plan.subject.tuning)
-        val outcome = when (val completion = generator.complete(request)) {
+        val outcome = when (val completion = answer(plan, prepared)) {
             is Completion.Failed -> SampleOutcome.Unanswered(completion.error.toString())
             is Completion.Answered -> judge.judge(
                 plan.scenario,
@@ -88,5 +103,26 @@ internal class DefaultContinuityRun(private val generator: TextGenerator, privat
         )
     }
 
-    private data class PreparedProbe(val policy: String, val probe: Probe, val messages: List<ChatMessage>)
+    /** The answer to [prepared]: one call, or a beat narrated in voices when its policy asks for that. */
+    private suspend fun answer(plan: RunPlan, prepared: PreparedProbe): Completion {
+        val voices = prepared.voices
+            ?: return generator.complete(
+                TextRequest(model = plan.subject.model, messages = prepared.messages, tuning = plan.subject.tuning),
+            )
+        return when (
+            val beat = voiced.narrate(plan.scenario, prepared.probe, prepared.context, voices, plan.subject)
+        ) {
+            is VoicedNarration.Result.Failed -> Completion.Failed(beat.error)
+            is VoicedNarration.Result.Narrated -> Completion.Answered(beat.text, beat.usage, beat.cutOff)
+        }
+    }
+
+    /** A probe ready to ask: its prompt, the context it holds, and for a voiced beat who in the scene speaks. */
+    private data class PreparedProbe(
+        val policy: String,
+        val probe: Probe,
+        val messages: List<ChatMessage>,
+        val context: List<ContextBlock>,
+        val voices: List<SceneVoice>?,
+    )
 }

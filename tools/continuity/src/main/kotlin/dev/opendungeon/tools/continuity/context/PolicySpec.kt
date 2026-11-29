@@ -25,6 +25,8 @@ import dev.opendungeon.tools.continuity.ledger.OracleKnowledge
  * A policy reads the scenario's own record of who perceived and knows what, unless it ends in a scraper's
  * suffix: then the scraper works both out from the raw turns as they are played, as in
  * `perceived/recent:3+dated@scrape` (one structured call per turn) or `...@scrape-tools` (a tool-calling loop).
+ *
+ * A spec ending in `!voices`, after everything else, narrates in-story beats in voices: see [VoicedPolicy].
  */
 internal object PolicySpec {
 
@@ -39,7 +41,11 @@ internal object PolicySpec {
      * spec may name by their suffix, such as `@scrape`; a spec naming one not given is refused.
      */
     fun parse(spec: String, sources: List<KnowledgeSource> = emptyList()): Result<ContextPolicy> = runCatching {
-        val trimmed = spec.trim()
+        val whole = spec.trim()
+        if (whole.endsWith(VoicedPolicy.SUFFIX)) {
+            return@runCatching VoicedPolicy(parse(whole.removeSuffix(VoicedPolicy.SUFFIX), sources).getOrThrow())
+        }
+        val trimmed = whole
         val suffix = sourceOf(trimmed)
         val source = if (suffix == null) {
             OracleKnowledge
@@ -67,7 +73,8 @@ internal object PolicySpec {
     }
 
     /** The source suffix [spec] ends in, such as `@scrape`, or `null` when it reads the scenario's own record. */
-    fun sourceOf(spec: String): String? = spec.trim().substringAfterLast(SOURCE, missingDelimiterValue = "")
+    fun sourceOf(spec: String): String? = spec.trim().removeSuffix(VoicedPolicy.SUFFIX)
+        .substringAfterLast(SOURCE, missingDelimiterValue = "")
         .takeIf { it.isNotEmpty() }?.let { SOURCE + it }
 
     private fun count(text: String, spec: String): Int =
