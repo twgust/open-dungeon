@@ -15,7 +15,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 
-/** The chosen model and every tuning, in Room. */
+/** The chosen models and every tuning, in Room. */
 @Inject
 @ContributesBinding(AppScope::class)
 public class DefaultModelSetupRepository(private val dao: SetupDao) : ModelSetupRepository {
@@ -24,6 +24,17 @@ public class DefaultModelSetupRepository(private val dao: SetupDao) : ModelSetup
 
     override suspend fun choose(id: ModelId): Outcome<Unit, DataError> =
         storage { dao.upsertChosen(ChosenModelEntity(modelId = id.value)) }
+
+    override val readerModel: Flow<ModelId?> =
+        dao.observeSlot(ChosenModelEntity.READER).map { it?.let(::ModelId) }.distinctUntilChanged()
+
+    override suspend fun chooseReader(id: ModelId?): Outcome<Unit, DataError> = storage {
+        if (id == null) {
+            dao.clearSlot(ChosenModelEntity.READER)
+        } else {
+            dao.upsertChosen(ChosenModelEntity(slot = ChosenModelEntity.READER, modelId = id.value))
+        }
+    }
 
     override fun tuning(id: ModelId): Flow<Tuning> =
         dao.observeTuning(id.value).map { it?.tuning?.toDomain() ?: Tuning.Untouched }.distinctUntilChanged()

@@ -77,11 +77,15 @@ import dev.opendungeon.core.ui.rememberEditedText
 import dev.opendungeon.domain.story.Beat
 import dev.opendungeon.domain.story.TurnMode
 import dev.opendungeon.feature.play.domain.ComposerState
+import dev.opendungeon.feature.play.domain.Cost
 import dev.opendungeon.feature.play.domain.PlayBeat
 import dev.opendungeon.feature.play.domain.PlayState
 import dev.opendungeon.feature.play.domain.TurnField
 import dev.opendungeon.feature.play.domain.Versions
 import dev.opendungeon.feature.play.domain.Writing
+import java.math.BigDecimal
+import java.math.MathContext
+import java.math.RoundingMode
 import kotlin.math.abs
 
 /**
@@ -147,6 +151,7 @@ private fun LazyListScope.beats(state: PlayState, onIntent: (PlayIntent) -> Unit
                     )
                 }
                 if (index == last && state.retryOffered) RetryRow(state.versions, onIntent)
+                if (index == last && state.writing == null) state.cost?.let { CostLine(it) }
             }
         }
     }
@@ -316,6 +321,31 @@ private fun RetryRow(versions: Versions?, onIntent: (PlayIntent) -> Unit) {
             VersionPicker(versions, onIntent)
         }
     }
+}
+
+/** What writing cost: the last beat, every version of it, when a model wrote it, and the story in all. */
+@Composable
+private fun CostLine(cost: Cost) {
+    val story = stringResource(R.string.play_cost_story, cost.story.asDollars())
+    Text(
+        cost.lastBeat?.let { stringResource(R.string.play_cost_beat, it.asDollars(), story) } ?: story,
+        style = Paper.type.caption,
+        color = Paper.colors.faint,
+        modifier = Modifier.padding(top = 4.dp),
+    )
+}
+
+/**
+ * An amount in dollars, as precise as it needs to be read: cents from a dollar up, two significant digits below,
+ * where a beat's cost usually is.
+ */
+private fun BigDecimal.asDollars(): String {
+    val shown = if (this >= BigDecimal.ONE) {
+        setScale(2, RoundingMode.HALF_UP)
+    } else {
+        round(MathContext(2, RoundingMode.HALF_UP)).stripTrailingZeros()
+    }
+    return "$" + shown.toPlainString()
 }
 
 /** Which version of the last beat shows, with the way to the one before and the one after. */

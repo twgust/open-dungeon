@@ -1,5 +1,6 @@
 package dev.opendungeon.domain.story
 
+import dev.opendungeon.core.model.ModelId
 import dev.opendungeon.core.model.Outcome
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
@@ -35,6 +36,8 @@ class BeginStoryTest {
             Outcome.Success(Unit)
 
         override suspend fun rename(id: StoryId, title: String): Outcome<Unit, StorageError> = Outcome.Success(Unit)
+
+        override suspend fun setModel(id: StoryId, model: ModelId?): Outcome<Unit, StorageError> = Outcome.Success(Unit)
 
         override suspend fun nameIfUntitled(id: StoryId, title: String): Outcome<Unit, StorageError> =
             Outcome.Success(Unit)

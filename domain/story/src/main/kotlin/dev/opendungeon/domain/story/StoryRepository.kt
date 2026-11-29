@@ -1,16 +1,19 @@
 package dev.opendungeon.domain.story
 
+import dev.opendungeon.core.model.ModelId
 import dev.opendungeon.core.model.Outcome
 import kotlinx.coroutines.flow.Flow
 
 /**
  * Where stories live once they begin.
  *
- * A story's title is written apart from its play: [save] never writes it, and only [rename] and
- * [nameIfUntitled] do, so a screen holding an older copy of a story can never undo a name given meanwhile.
+ * A story's title and model are written apart from its play: [save] never writes them, and only [rename],
+ * [nameIfUntitled] and [setModel] do, so a screen holding an older copy of a story can never undo a name or a
+ * model chosen meanwhile.
  *
  * Storage failures are expected, if rare, and come back as [StorageError]; nothing here throws them.
  */
+@Suppress("TooManyFunctions") // Each verb writes one part apart, so no save can undo another.
 public interface StoryRepository {
     /** The story with [id], or `null` when there is none or it is in the trash. */
     public suspend fun story(id: StoryId): Outcome<Story?, StorageError>
@@ -55,6 +58,9 @@ public interface StoryRepository {
 
     /** Calls the story [title] only if it has no title yet, so a name the player gave is never replaced. */
     public suspend fun nameIfUntitled(id: StoryId, title: String): Outcome<Unit, StorageError>
+
+    /** Writes the story with [model] from now on, or, for `null`, with the model chosen for every story. */
+    public suspend fun setModel(id: StoryId, model: ModelId?): Outcome<Unit, StorageError>
 
     /**
      * Puts the story in the trash: it is no longer listed or read, and stays stored until [emptyTrash], so

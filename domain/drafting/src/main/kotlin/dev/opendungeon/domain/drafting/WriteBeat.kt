@@ -90,7 +90,7 @@ public class DefaultWriteBeat(
                                 DraftingError.Unusable,
                             )
                         } else {
-                            WritingProgress.Written(beat)
+                            WritingProgress.Written(beat, event.usage?.cost)
                         },
                     )
                 }

@@ -5,6 +5,7 @@ import dev.opendungeon.core.model.DataError
 import dev.opendungeon.core.model.ModelId
 import dev.opendungeon.core.model.ModelSort
 import dev.opendungeon.feature.models.domain.ModelPicker
+import dev.opendungeon.feature.models.domain.ModelPurpose
 import dev.opendungeon.feature.models.domain.ModelTuner
 import dev.opendungeon.feature.models.domain.PickerEvent
 import dev.opendungeon.feature.models.domain.PickerState
@@ -79,6 +80,14 @@ class ViewModelsTest {
         override fun choose(id: ModelId) {
             calls += "choose(${id.value})"
         }
+
+        override fun pickFor(purpose: ModelPurpose) {
+            calls += "pickFor($purpose)"
+        }
+
+        override fun useFallback() {
+            calls += "useFallback"
+        }
     }
 
     private inner class RecordingTuner : ModelTuner {
@@ -137,6 +146,7 @@ class ViewModelsTest {
         val viewModel = ModelPickerViewModel { picker }
 
         listOf(
+            PickerIntent.Open(ModelPurpose.Reading),
             PickerIntent.Search("hermes"),
             PickerIntent.SortBy(ModelSort.Newest),
             PickerIntent.ToggleInput("image"),
@@ -145,11 +155,13 @@ class ViewModelsTest {
             PickerIntent.ToggleContext(128_000),
             PickerIntent.Refresh,
             PickerIntent.Choose(ModelId("a/b")),
+            PickerIntent.UseFallback,
         ).forEach(viewModel::onIntent)
         picker.state.value = PickerState(total = 3)
 
         assertEquals(
             listOf(
+                "pickFor(Reading)",
                 "search(hermes)",
                 "sortBy(Newest)",
                 "toggleInput(image)",
@@ -158,13 +170,20 @@ class ViewModelsTest {
                 "toggleContext(128000)",
                 "refresh",
                 "choose(a/b)",
+                "useFallback",
             ),
             calls,
         )
         assertEquals(PickerState(total = 3), viewModel.state.value)
         viewModel.effects.test {
-            picker.eventChannel.send(PickerEvent.Chosen(ModelId("a/b")))
+            picker.eventChannel.send(PickerEvent.Chosen(ModelId("a/b"), tunable = true))
             assertEquals(PickerEffect.OpenChosen, awaitItem())
+            picker.eventChannel.send(PickerEvent.Chosen(ModelId("a/b"), tunable = false))
+            assertEquals(PickerEffect.Leave, awaitItem(), "only the writing choice is tuned")
+            picker.eventChannel.send(PickerEvent.FellBack)
+            assertEquals(PickerEffect.Leave, awaitItem())
+            viewModel.onIntent(PickerIntent.ChooseReader)
+            assertEquals(PickerEffect.OpenReader, awaitItem())
             picker.eventChannel.send(PickerEvent.Failed(DataError.Storage))
             assertEquals(PickerEffect.ShowFailure(DataError.Storage), awaitItem())
         }

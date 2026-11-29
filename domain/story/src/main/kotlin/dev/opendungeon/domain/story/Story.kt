@@ -1,5 +1,8 @@
 package dev.opendungeon.domain.story
 
+import dev.opendungeon.core.model.ModelId
+import java.math.BigDecimal
+
 /**
  * A story being played: what the player chose for it, the beats so far, and what the player is writing
  * and has not used yet. Persisted after every change, so play survives the app being killed.
@@ -19,10 +22,24 @@ public data class Story(
     val title: String? = null,
     /** How the player wants its beats written, for every beat until they change it. */
     val style: StoryStyle = StoryStyle(),
+    /**
+     * The model this story is written with, when the player chose one for it; `null` writes it with the model
+     * chosen for every story. Set apart from play like the title, see [StoryRepository].
+     */
+    val model: ModelId? = null,
+    /**
+     * What writing beats in play has cost so far, in USD, as OpenRouter charged it. Beats taken back or written
+     * again still count: the money was spent. Writes OpenRouter put no price on add nothing.
+     */
+    val spent: BigDecimal = BigDecimal.ZERO,
 ) {
     init {
         require(beats.isNotEmpty()) { "A story begins with its opening, so it always has a beat" }
+        require(spent.signum() >= 0) { "Nothing is earned by writing" }
     }
+
+    /** This story having spent [cost] more, when OpenRouter said what it cost. */
+    public fun spending(cost: BigDecimal?): Story = if (cost == null) this else copy(spent = spent + cost)
 
     public companion object {
         /** Longest beat, typed or written: a long scene with room to spare, not a chapter. */
@@ -93,11 +110,17 @@ public data class Beat(
      * story. Empty for a beat written once, which is its own only version.
      */
     val takes: List<String> = emptyList(),
+    /**
+     * What writing every version of this beat cost, in USD, as OpenRouter charged it; `null` for a beat the player
+     * wrote, or when OpenRouter never said.
+     */
+    val cost: BigDecimal? = null,
 ) {
     init {
         require(takes.isEmpty() || (text in takes && takes.toSet().size == takes.size)) {
             "A beat shows one of its versions, and keeps each version once"
         }
+        require(cost == null || cost.signum() >= 0) { "Nothing is earned by writing" }
     }
 
     /** Which version is shown, from 0, of [versions]. */
@@ -106,10 +129,17 @@ public data class Beat(
     /** How many versions there are to choose from: 1 for a beat written once. */
     val versions: Int get() = takes.size.coerceAtLeast(1)
 
-    /** This beat written again as [again]: the new version is shown, every earlier one kept to go back to. */
-    public fun rewritten(again: String): Beat {
+    /**
+     * This beat written again as [again], for [cost]: the new version is shown, every earlier one kept to go back to,
+     * and what it cost added to what the others did.
+     */
+    public fun rewritten(again: String, cost: BigDecimal? = null): Beat {
         val kept = takes.ifEmpty { listOf(text) }
-        return copy(text = again, takes = if (again in kept) kept else kept + again)
+        return copy(
+            text = again,
+            takes = if (again in kept) kept else kept + again,
+            cost = if (cost == null) this.cost else (this.cost ?: BigDecimal.ZERO) + cost,
+        )
     }
 
     /** This beat with the version shown worded as [edited], in its place among the others. */

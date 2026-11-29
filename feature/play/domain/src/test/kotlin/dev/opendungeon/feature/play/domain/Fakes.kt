@@ -1,12 +1,14 @@
 package dev.opendungeon.feature.play.domain
 
+import dev.opendungeon.core.model.ModelId
 import dev.opendungeon.core.model.Outcome
 import dev.opendungeon.core.model.Tuning
 import dev.opendungeon.domain.continuity.KeepLedger
 import dev.opendungeon.domain.drafting.BeatAsk
 import dev.opendungeon.domain.drafting.DraftingError
 import dev.opendungeon.domain.drafting.DraftingModel
-import dev.opendungeon.domain.drafting.ResolveDraftingModel
+import dev.opendungeon.domain.drafting.ResolveStoryModels
+import dev.opendungeon.domain.drafting.StoryModel
 import dev.opendungeon.domain.drafting.WriteBeat
 import dev.opendungeon.domain.drafting.WritingProgress
 import dev.opendungeon.domain.openrouter.testing.aiModel
@@ -30,6 +32,7 @@ import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onCompletion
+import java.math.BigDecimal
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.time.Instant
 
@@ -90,7 +93,12 @@ internal class InMemoryStories(vararg stories: Story) : StoryRepository {
             return Outcome.Failure(StorageError.Full)
         }
         saved += story
-        byId.value += story.id to story
+        byId.value += story.id to story.copy(model = byId.value[story.id]?.model)
+        return Outcome.Success(Unit)
+    }
+
+    override suspend fun setModel(id: StoryId, model: ModelId?): Outcome<Unit, StorageError> {
+        byId.value[id]?.let { byId.value += id to it.copy(model = model) }
         return Outcome.Success(Unit)
     }
 
@@ -116,11 +124,19 @@ internal class KeptLedgers : KeepLedger {
     }
 }
 
-/** The drafting model a test sets. */
-internal class FakeDrafter(model: DraftingModel? = storyteller) : ResolveDraftingModel {
-    val model = MutableStateFlow(model)
+/** The model that writes every story, as a test sets it; [own] when it is the story's own choice. */
+internal class FakeDrafter(model: DraftingModel? = storyteller, own: Boolean = false) : ResolveStoryModels {
+    val model = MutableStateFlow(model?.let { StoryModel(it, own) })
 
-    override fun invoke(): Flow<DraftingModel?> = model
+    /** The stories whose writer was asked for. */
+    val following = mutableListOf<StoryId>()
+
+    override fun writer(story: StoryId): Flow<StoryModel?> {
+        following += story
+        return model
+    }
+
+    override fun reader(story: StoryId): Flow<DraftingModel?> = error("Play never reads")
 }
 
 /** Beats the test writes by hand: every run waits for what the test sends it. */
@@ -135,7 +151,7 @@ internal class ScriptedBeats : WriteBeat {
 
         fun writing(text: String) = progress.trySend(WritingProgress.Writing(text))
 
-        fun written(text: String) = finish(WritingProgress.Written(text))
+        fun written(text: String, cost: BigDecimal? = null) = finish(WritingProgress.Written(text, cost))
 
         fun failed(error: DraftingError) = finish(WritingProgress.Failed(error))
 

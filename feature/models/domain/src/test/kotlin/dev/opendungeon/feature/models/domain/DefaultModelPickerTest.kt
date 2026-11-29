@@ -11,8 +11,15 @@ import dev.opendungeon.domain.openrouter.testing.FETCHED_AT
 import dev.opendungeon.domain.openrouter.testing.FakeModelCatalog
 import dev.opendungeon.domain.openrouter.testing.FakeModelSetup
 import dev.opendungeon.domain.openrouter.testing.aiModel
+import dev.opendungeon.domain.story.Beat
+import dev.opendungeon.domain.story.BeatId
+import dev.opendungeon.domain.story.Story
+import dev.opendungeon.domain.story.StoryId
+import dev.opendungeon.domain.story.StorySetup
+import dev.opendungeon.domain.story.testing.InMemoryStories
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
@@ -57,7 +64,10 @@ class DefaultModelPickerTest {
         catalog: FakeModelCatalog = FakeModelCatalog(Catalog(models, FETCHED_AT)),
         setup: FakeModelSetup = FakeModelSetup(),
         now: Instant = FETCHED_AT + 1.hours,
-    ) = DefaultModelPicker(backgroundScope, catalog, setup, FixedClock(now))
+        stories: InMemoryStories = InMemoryStories(salt),
+    ) = DefaultModelPicker(backgroundScope, catalog, setup, stories, FixedClock(now))
+
+    private val salt = Story(StoryId("salt"), StorySetup(), listOf(Beat(BeatId("b1"), Beat.Kind.Opening, "Rain.")))
 
     private fun PickerState.ids() = models.map { it.id.value }
 
@@ -239,7 +249,7 @@ class DefaultModelPickerTest {
             assertEquals(gemma.id, picker.state.value.chosen)
 
             setup.heldChoice?.complete(Unit)
-            assertEquals(PickerEvent.Chosen(gemma.id), awaitItem())
+            assertEquals(PickerEvent.Chosen(gemma.id, tunable = true), awaitItem())
         }
         assertEquals(gemma.id, picker.state.value.chosen)
     }
@@ -255,5 +265,73 @@ class DefaultModelPickerTest {
             assertEquals(PickerEvent.Failed(DataError.Storage), awaitItem())
         }
         assertEquals(hermes.id, picker.state.value.chosen)
+    }
+
+    @Test
+    fun `choosing for writing shows the reader apart, and offers nothing to fall back on`() =
+        runTest(UnconfinedTestDispatcher()) {
+            val picker = picker(setup = FakeModelSetup(chosen = hermes.id, reader = gemma.id))
+
+            val state = picker.state.value
+            assertEquals(ModelPurpose.Writing, state.purpose)
+            assertEquals(hermes.id, state.chosen)
+            assertEquals(null, state.fallback)
+            assertEquals("Gemma 3 27B (free)", state.reader)
+            picker.useFallback()
+            assertEquals(hermes.id, picker.state.value.chosen, "writing has no fallback to go back to")
+        }
+
+    @Test
+    fun `the reader is chosen apart, and falls back on each story's writer`() = runTest(UnconfinedTestDispatcher()) {
+        val setup = FakeModelSetup(chosen = hermes.id)
+        val picker = picker(setup = setup)
+        picker.pickFor(ModelPurpose.Reading)
+
+        assertEquals(ModelPurpose.Reading, picker.state.value.purpose)
+        assertEquals(null, picker.state.value.chosen)
+        assertEquals(Fallback.Writer, picker.state.value.fallback)
+        picker.events.test {
+            picker.choose(gemma.id)
+            assertEquals(PickerEvent.Chosen(gemma.id, tunable = false), awaitItem())
+            assertEquals(gemma.id, picker.state.value.chosen)
+            picker.useFallback()
+            assertEquals(PickerEvent.FellBack, awaitItem())
+        }
+        assertEquals(null, picker.state.value.chosen)
+        assertEquals(hermes.id, setup.chosenModel.first(), "the writing choice is left alone")
+    }
+
+    @Test
+    fun `a story's own model is kept with the story, and falls back on the model for every story`() =
+        runTest(UnconfinedTestDispatcher()) {
+            val stories = InMemoryStories(salt)
+            val picker = picker(setup = FakeModelSetup(chosen = hermes.id), stories = stories)
+            picker.pickFor(ModelPurpose.Story(salt.id))
+
+            assertEquals(Fallback.EveryStory("Hermes 4 405B"), picker.state.value.fallback)
+            assertEquals(null, picker.state.value.chosen)
+            picker.events.test {
+                picker.choose(gemini.id)
+                assertEquals(PickerEvent.Chosen(gemini.id, tunable = false), awaitItem())
+            }
+            assertEquals(gemini.id, stories.stored(salt.id)?.model)
+            assertEquals(gemini.id, picker.state.value.chosen)
+
+            picker.useFallback()
+            assertEquals(null, stories.stored(salt.id)?.model)
+            assertEquals(null, picker.state.value.chosen)
+        }
+
+    @Test
+    fun `a story's model that cannot be stored is taken back`() = runTest(UnconfinedTestDispatcher()) {
+        val stories = InMemoryStories(salt).apply { fail = 1 }
+        val picker = picker(stories = stories)
+        picker.pickFor(ModelPurpose.Story(salt.id))
+
+        picker.events.test {
+            picker.choose(gemini.id)
+            assertEquals(PickerEvent.Failed(DataError.Storage), awaitItem())
+        }
+        assertEquals(null, picker.state.value.chosen)
     }
 }

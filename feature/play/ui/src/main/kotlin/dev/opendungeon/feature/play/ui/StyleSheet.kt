@@ -28,22 +28,32 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import dev.opendungeon.core.designsystem.Paper
 import dev.opendungeon.core.designsystem.component.ChoicePill
+import dev.opendungeon.core.designsystem.component.GhostTextButton
 import dev.opendungeon.core.designsystem.component.PaperField
 import dev.opendungeon.core.designsystem.component.SheetButton
 import dev.opendungeon.domain.story.StoryStyle
+import dev.opendungeon.feature.play.domain.ModelLine
 
 /**
- * How the story's beats are written, on a sheet from the bottom: their length, how much is talk, the pace, and the
- * player's standing note. Nothing changes until it is kept.
+ * How the story's beats are written, on a sheet from the bottom: the model that writes them, their length, how much is
+ * talk, the pace, and the player's standing note. Nothing changes until it is kept; [onModel] leaves to choose the
+ * model, the sheet's other changes put away.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun StyleSheet(style: StoryStyle, onKeep: (StoryStyle) -> Unit, onDismiss: () -> Unit) {
+internal fun StyleSheet(
+    style: StoryStyle,
+    model: ModelLine?,
+    onKeep: (StoryStyle) -> Unit,
+    onModel: () -> Unit,
+    onDismiss: () -> Unit,
+) {
     val colors = Paper.colors
     var length by rememberSaveable { mutableStateOf(style.length) }
     var dialogue by rememberSaveable { mutableStateOf(style.dialogue) }
@@ -69,6 +79,7 @@ internal fun StyleSheet(style: StoryStyle, onKeep: (StoryStyle) -> Unit, onDismi
                 modifier = Modifier.semantics { heading() },
             )
             Text(stringResource(R.string.play_style_help), style = Paper.type.caption, color = colors.muted)
+            ModelChoice(model, onModel)
             Choices(R.string.play_style_length, StoryStyle.Length.entries, length, { it.label() }) { length = it }
             Choices(R.string.play_style_dialogue, StoryStyle.Dialogue.entries, dialogue, { it.label() }) {
                 dialogue = it
@@ -96,6 +107,36 @@ internal fun StyleSheet(style: StoryStyle, onKeep: (StoryStyle) -> Unit, onDismi
                     ink = true,
                 )
             }
+        }
+    }
+}
+
+/** The model that writes the story, and whose choice it is, with the way to choose another for this story. */
+@Composable
+private fun ModelChoice(model: ModelLine?, onModel: () -> Unit) {
+    val colors = Paper.colors
+    Column(Modifier.padding(top = 8.dp)) {
+        Text(stringResource(R.string.play_style_model), style = Paper.type.label, color = colors.muted)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(
+                    model?.name ?: stringResource(R.string.play_style_model_none),
+                    style = Paper.type.cardText,
+                    color = colors.ink,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (model != null) {
+                    Text(
+                        stringResource(
+                            if (model.own) R.string.play_style_model_own else R.string.play_style_model_every,
+                        ),
+                        style = Paper.type.caption,
+                        color = colors.muted,
+                    )
+                }
+            }
+            GhostTextButton(stringResource(R.string.play_style_model_change), onClick = onModel)
         }
     }
 }

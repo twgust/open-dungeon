@@ -7,6 +7,7 @@ import dev.opendungeon.domain.story.StorageError
 import dev.opendungeon.domain.story.StoryId
 import dev.opendungeon.domain.story.StoryStyle
 import dev.opendungeon.domain.story.TurnMode
+import java.math.BigDecimal
 
 /** Where opening the story stands. */
 public sealed interface Play {
@@ -46,6 +47,10 @@ public data class PlayState(
     val primary: Primary,
     /** How the story's beats are written, to show and change. Changing it is offered while nothing writes. */
     val style: StoryStyle = StoryStyle(),
+    /** The model that writes the story, while one can; `null` while none is chosen or offered. */
+    val model: ModelLine? = null,
+    /** What writing has cost, once anything did. */
+    val cost: Cost? = null,
     /** Back was pressed while a model writes: leaving stops it, so the player is asked first. */
     val confirmingLeave: Boolean = false,
 )
@@ -71,6 +76,15 @@ public data class PlayBeat(
         Rewritten,
     }
 }
+
+/** The model that writes the story by [name]; [own] when the player chose it for this story alone. */
+public data class ModelLine(val name: String, val own: Boolean)
+
+/**
+ * What writing cost, in USD: [lastBeat] for every version of the last beat, `null` when the player wrote it or
+ * OpenRouter never said, and [story] for every beat in play so far, taken back or not.
+ */
+public data class Cost(val lastBeat: BigDecimal?, val story: BigDecimal)
 
 /** Which of a beat's versions shows: [shown] of [count], counted from 1. */
 public data class Versions(val shown: Int, val count: Int)

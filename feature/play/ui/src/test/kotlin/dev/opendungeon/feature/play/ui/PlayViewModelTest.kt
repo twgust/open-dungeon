@@ -189,6 +189,8 @@ class PlayViewModelTest {
         viewModel.effects.test {
             viewModel.onIntent(PlayIntent.ChooseModel)
             assertEquals(PlayEffect.OpenModels, awaitItem())
+            viewModel.onIntent(PlayIntent.ChooseStoryModel)
+            assertEquals(PlayEffect.OpenStoryModel, awaitItem())
         }
         assertEquals(emptyList(), session.calls)
     }

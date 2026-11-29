@@ -64,6 +64,9 @@ sealed interface PlayIntent {
     /** The failure says another model would help. */
     data object ChooseModel : PlayIntent
 
+    /** Choose the model this story alone is written with, or let it use the one for every story again. */
+    data object ChooseStoryModel : PlayIntent
+
     /** Open the story's people, to see and change who they are and what they know. */
     data object OpenPeople : PlayIntent
 
@@ -78,6 +81,9 @@ sealed interface PlayEffect {
 
     /** Open the models, to choose the one that writes. The story stays open beneath. */
     data object OpenModels : PlayEffect
+
+    /** Open the choice of the model this story is written with. The story stays open beneath. */
+    data object OpenStoryModel : PlayEffect
 
     /** Open the story's people. The story stays open beneath. */
     data object OpenPeople : PlayEffect

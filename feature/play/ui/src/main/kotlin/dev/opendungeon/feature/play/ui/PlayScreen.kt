@@ -61,6 +61,7 @@ fun PlayRoute(
     story: StoryId,
     onLeave: () -> Unit,
     onModels: () -> Unit,
+    onStoryModel: () -> Unit,
     onPeople: () -> Unit,
     viewModel: PlayViewModel = metroViewModel(),
 ) {
@@ -79,6 +80,7 @@ fun PlayRoute(
         when (effect) {
             PlayEffect.Leave -> onLeave()
             PlayEffect.OpenModels -> onModels()
+            PlayEffect.OpenStoryModel -> onStoryModel()
             PlayEffect.OpenPeople -> onPeople()
             // A new hint restarts the wait, even when it says the same thing again.
             is PlayEffect.ShowRefusal -> hint = Hint(effect.reason, serial = (hint?.serial ?: 0) + 1)
@@ -144,9 +146,14 @@ internal fun PlayScreen(
     if (styling && playing != null) {
         StyleSheet(
             style = playing.style,
+            model = playing.model,
             onKeep = { style ->
                 styling = false
                 onIntent(PlayIntent.SetStyle(style))
+            },
+            onModel = {
+                styling = false
+                onIntent(PlayIntent.ChooseStoryModel)
             },
             onDismiss = { styling = false },
         )

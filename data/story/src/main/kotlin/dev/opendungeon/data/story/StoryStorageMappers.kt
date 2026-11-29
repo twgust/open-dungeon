@@ -6,6 +6,7 @@ import dev.opendungeon.core.database.play.StoryCharacterEntity
 import dev.opendungeon.core.database.play.StoryEntity
 import dev.opendungeon.core.database.play.StoryListing
 import dev.opendungeon.core.database.play.StoryProgress
+import dev.opendungeon.core.model.ModelId
 import dev.opendungeon.domain.story.Beat
 import dev.opendungeon.domain.story.BeatId
 import dev.opendungeon.domain.story.Character
@@ -21,6 +22,7 @@ import dev.opendungeon.domain.story.StorySummary
 import dev.opendungeon.domain.story.TurnMode
 import dev.opendungeon.domain.story.Unsent
 import dev.opendungeon.domain.story.Voice
+import java.math.BigDecimal
 import kotlin.time.Instant
 
 /*
@@ -49,12 +51,14 @@ internal fun Story.toEntity(updatedAt: Long): StoryEntity {
         limitViolence = setup.limits.violence.storageName,
         limitNote = setup.limits.note,
         guide = progress.guide,
+        modelId = model?.value,
         unsentTurn = progress.unsentTurn,
         unsentMode = progress.unsentMode,
         styleLength = progress.styleLength,
         styleDialogue = progress.styleDialogue,
         stylePace = progress.stylePace,
         authorNote = progress.authorNote,
+        spent = progress.spent,
         composerKind = progress.composerKind,
         composerText = progress.composerText,
         composerBeatId = progress.composerBeatId,
@@ -74,6 +78,7 @@ internal fun Story.toProgress(updatedAt: Long): StoryProgress {
         styleDialogue = DIALOGUES.getValue(style.dialogue),
         stylePace = PACES.getValue(style.pace),
         authorNote = style.note,
+        spent = spent.takeIf { it.signum() > 0 }?.toPlainString(),
         composerKind = composer?.storageName,
         composerText = composer?.text,
         composerBeatId = (composer as? Composer.Edit)?.beat?.value,
@@ -98,6 +103,7 @@ internal fun Story.beatEntities(): List<BeatEntity> = beats.mapIndexed { index, 
         text = beat.text,
         mode = beat.mode.takeIf { beat.kind == Beat.Kind.Turn }?.storageName,
         takes = beat.takes.ifEmpty { null },
+        cost = beat.cost?.toPlainString(),
     )
 }
 
@@ -135,6 +141,8 @@ internal fun StoredStory.toDomain(): Story? {
             pace = PACES.read(story.stylePace, StoryStyle.Pace.Steady),
             note = story.authorNote?.takeIf(String::isNotBlank),
         ),
+        model = story.modelId?.let(::ModelId),
+        spent = amountOf(story.spent) ?: BigDecimal.ZERO,
     )
 }
 
@@ -181,8 +189,12 @@ private fun BeatEntity.toBeat(): Beat {
     val kind = Beat.Kind.entries.firstOrNull { it.storageName == kind } ?: Beat.Kind.Turn
     // Versions that do not hold the text shown, or hold one twice, are read as best they can be rather than crash.
     val versions = takes.orEmpty().distinct().takeIf { text in it && it.size > 1 }.orEmpty()
-    return Beat(BeatId(id), kind, text, if (kind == Beat.Kind.Turn) modeOf(mode) else TurnMode.Do, versions)
+    val mode = if (kind == Beat.Kind.Turn) modeOf(mode) else TurnMode.Do
+    return Beat(BeatId(id), kind, text, mode, versions, cost = amountOf(cost))
 }
+
+/** A stored amount, or `null` for none; one that is not a price is read as none rather than crash. */
+private fun amountOf(stored: String?): BigDecimal? = stored?.toBigDecimalOrNull()?.takeIf { it.signum() >= 0 }
 
 private val TurnMode.storageName: String
     get() = when (this) {

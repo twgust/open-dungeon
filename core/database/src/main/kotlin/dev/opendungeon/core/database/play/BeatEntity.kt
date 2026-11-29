@@ -29,4 +29,6 @@ public data class BeatEntity(
     @ColumnInfo(defaultValue = "NULL") val mode: String? = null,
     /** Every version of a beat written more than once, in the order written; `null` for a beat written once. */
     @ColumnInfo(defaultValue = "NULL") val takes: List<String>? = null,
+    /** What writing every version cost in USD, as a plain decimal; `null` when nothing was charged or said. */
+    @ColumnInfo(defaultValue = "NULL") val cost: String? = null,
 )

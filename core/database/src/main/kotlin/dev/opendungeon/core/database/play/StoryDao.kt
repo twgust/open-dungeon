@@ -77,6 +77,9 @@ public interface StoryDao {
     @Query("UPDATE story SET title = :title WHERE id = :id AND title IS NULL")
     public suspend fun nameIfUntitled(id: String, title: String)
 
+    @Query("UPDATE story SET model_id = :model WHERE id = :id")
+    public suspend fun setModel(id: String, model: String?)
+
     @Query("UPDATE story SET deleted_at = :at WHERE id = :id")
     public suspend fun trash(id: String, at: Long)
 

@@ -4,6 +4,7 @@ import dev.opendungeon.core.model.DataError
 import dev.opendungeon.domain.context.DefaultAssembleNarration
 import dev.opendungeon.domain.generation.GenerationError
 import dev.opendungeon.domain.generation.TextEvent
+import dev.opendungeon.domain.generation.Usage
 import dev.opendungeon.domain.ledger.Audience
 import dev.opendungeon.domain.ledger.CreationFacts
 import dev.opendungeon.domain.ledger.Fact
@@ -34,6 +35,7 @@ import dev.opendungeon.domain.story.TurnMode
 import dev.opendungeon.domain.story.Voice
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.runTest
+import java.math.BigDecimal
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -305,5 +307,16 @@ class WriteBeatTest {
         assertFalse("Maren gave Alex the key" in transcript)
         assertFalse("a girl" in transcript)
         assertTrue("- Body: a boy" in transcript)
+    }
+
+    @Test
+    fun `a written beat carries what OpenRouter charged for it`() = runTest {
+        val usage = Usage(promptTokens = 900, completionTokens = 120, cost = BigDecimal("0.0042"))
+        val (_, write) = writer(TextEvent.Delta("The key is cold."), TextEvent.Completed(usage, cutOff = false))
+
+        assertEquals(
+            WritingProgress.Written("The key is cold.", BigDecimal("0.0042")),
+            write(story, BeatAsk.Next(), drafter).toList().last(),
+        )
     }
 }

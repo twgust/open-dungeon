@@ -5,7 +5,8 @@ import dev.opendungeon.domain.continuity.KeepLedger
 import dev.opendungeon.domain.drafting.BeatAsk
 import dev.opendungeon.domain.drafting.DraftingError
 import dev.opendungeon.domain.drafting.DraftingModel
-import dev.opendungeon.domain.drafting.ResolveDraftingModel
+import dev.opendungeon.domain.drafting.ResolveStoryModels
+import dev.opendungeon.domain.drafting.StoryModel
 import dev.opendungeon.domain.drafting.WriteBeat
 import dev.opendungeon.domain.drafting.WritingProgress
 import dev.opendungeon.domain.generation.GenerationError
@@ -36,6 +37,7 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.math.BigDecimal
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
@@ -63,7 +65,7 @@ internal class DefaultPlaySession(
     private val repository: StoryRepository,
     private val writeBeat: WriteBeat,
     private val ids: IdGenerator,
-    drafter: ResolveDraftingModel,
+    private val models: ResolveStoryModels,
     private val keepLedger: KeepLedger,
     private val typingSettles: Duration = TYPING_SETTLES,
 ) : PlaySession {
@@ -87,8 +89,8 @@ internal class DefaultPlaySession(
     /** Saves typed text once typing pauses. */
     private var settling: Job? = null
 
-    /** The model that writes, once known; `null` when none is chosen. */
-    private var drafting: DraftingModel? = null
+    /** The model that writes the story, once known; `null` when none can. */
+    private var drafting: StoryModel? = null
 
     /** The model writing a beat, if one is. */
     private var writing: Run? = null
@@ -112,18 +114,6 @@ internal class DefaultPlaySession(
                 withContext(NonCancellable) { saveOnTheWayOut() }
             }
         }
-        scope.launch {
-            drafter()
-                .catch { cause ->
-                    // A failing source is a bug below; play goes on without a model rather than die.
-                    if (cause is CancellationException || cause !is Exception) throw cause
-                    enqueue {
-                        drafting = null
-                        report(PlayFailure.Unexpected(cause))
-                    }
-                }
-                .collect { model -> enqueue { drafting = model } }
-        }
     }
 
     override fun start(story: StoryId) = enqueue {
@@ -138,9 +128,32 @@ internal class DefaultPlaySession(
                 } else {
                     stored = opened
                     show(opened)
+                    follow(opened.id)
                     keep(opened.id)
                 }
             }
+        }
+    }
+
+    /** Follows the model that writes [story] for as long as the session lives: the player may change it any time. */
+    private fun follow(story: StoryId) {
+        scope.launch {
+            models.writer(story)
+                .catch { cause ->
+                    // A failing source is a bug below; play goes on without a model rather than die.
+                    if (cause is CancellationException || cause !is Exception) throw cause
+                    enqueue {
+                        drafting = null
+                        render()
+                        report(PlayFailure.Unexpected(cause))
+                    }
+                }
+                .collect { model ->
+                    enqueue {
+                        drafting = model
+                        render()
+                    }
+                }
         }
     }
 
@@ -248,7 +261,8 @@ internal class DefaultPlaySession(
         if (kept == null) {
             render()
         } else {
-            val after = run.shown.withBeat(run.ask, kept)
+            // A stopped request reports no usage, so what it cost is not known here.
+            val after = run.shown.withBeat(run.ask, kept, cost = null)
             keptBy(run, after, Status.Change.Stopped)
         }
     }
@@ -446,7 +460,7 @@ internal class DefaultPlaySession(
      * piece that arrives after the run was stopped, or replaced, is dropped.
      */
     private suspend fun startWriting(ask: BeatAsk, from: Story, shown: Story) {
-        val model = drafting
+        val model = drafting?.drafting
         if (model == null) {
             aftermath = Aftermath.Failed(ask, DraftingError.NoModel)
             render()
@@ -486,7 +500,7 @@ internal class DefaultPlaySession(
             }
             is WritingProgress.Written -> {
                 endWriting()
-                val after = run.shown.withBeat(run.ask, progress.text)
+                val after = run.shown.withBeat(run.ask, progress.text, progress.cost).spending(progress.cost)
                 val change = if (run.ask is BeatAsk.Again) Status.Change.Rewritten else Status.Change.Added
                 keptBy(run, after, change)
             }
@@ -610,8 +624,17 @@ internal class DefaultPlaySession(
             },
             primary = primaryOf(story, run),
             style = story.style,
+            model = drafting?.let { ModelLine(name = it.drafting.model.name, own = it.own) },
+            cost = costOf(story),
             confirmingLeave = confirmingLeave,
         )
+    }
+
+    /** What writing cost, once anything did: the last beat's versions, when it is one a model wrote, and in all. */
+    private fun costOf(story: Story): Cost? {
+        if (story.spent.signum() == 0) return null
+        val last = story.beats.last().takeIf { it.kind == Beat.Kind.Narration }
+        return Cost(lastBeat = last?.cost, story = story.spent)
     }
 
     /** The last beat's versions, while it can be looked through: nothing writes or covers it. */
@@ -706,9 +729,9 @@ internal class DefaultPlaySession(
     private fun Story.canSave(edit: Composer.Edit): Boolean = edit.text.isNotBlank() || beats.size > 1
 
     /** The story with what a model wrote for [ask]: a new beat after the last, or the last beat written again. */
-    private fun Story.withBeat(ask: BeatAsk, text: String): Story = when (ask) {
-        is BeatAsk.Next -> copy(beats = beats + Beat(BeatId(ids.next()), Beat.Kind.Narration, text))
-        is BeatAsk.Again -> copy(beats = beats.dropLast(1) + beats.last().rewritten(text))
+    private fun Story.withBeat(ask: BeatAsk, text: String, cost: BigDecimal?): Story = when (ask) {
+        is BeatAsk.Next -> copy(beats = beats + Beat(BeatId(ids.next()), Beat.Kind.Narration, text, cost = cost))
+        is BeatAsk.Again -> copy(beats = beats.dropLast(1) + beats.last().rewritten(text, cost))
     }
 
     /** One run of a model writing [ask], which started on [from] and shows [shown] while it writes. */
@@ -745,9 +768,9 @@ public class DefaultPlaySessionFactory(
     private val repository: StoryRepository,
     private val writeBeat: WriteBeat,
     private val ids: IdGenerator,
-    private val drafter: ResolveDraftingModel,
+    private val models: ResolveStoryModels,
     private val keepLedger: KeepLedger,
 ) : PlaySession.Factory {
     override fun create(scope: CoroutineScope): PlaySession =
-        DefaultPlaySession(scope, repository, writeBeat, ids, drafter, keepLedger)
+        DefaultPlaySession(scope, repository, writeBeat, ids, models, keepLedger)
 }

@@ -2,7 +2,7 @@ package dev.opendungeon.domain.continuity
 
 import dev.opendungeon.core.model.Outcome
 import dev.opendungeon.domain.drafting.DraftingModel
-import dev.opendungeon.domain.drafting.ResolveDraftingModel
+import dev.opendungeon.domain.drafting.ResolveStoryModels
 import dev.opendungeon.domain.ledger.DefaultStoryLedgers
 import dev.opendungeon.domain.ledger.LedgerOp
 import dev.opendungeon.domain.ledger.LedgerRepository
@@ -26,7 +26,7 @@ public interface KeepLedger {
     /**
      * Follows [story] until cancelled. Each beat a model wrote is read once it is stored, oldest first; a beat
      * written again or edited, or the turn before it, is read again; what was read of a beat taken back is
-     * dropped. Reading waits while no model is chosen. A read that fails leaves its beat and those after it
+     * dropped. Reading waits while no model can read; see [ResolveStoryModels.reader]. A read that fails leaves its beat and those after it
      * unread until the story's beats next change, so the ledger never skips a beat. Never throws a storage
      * or generation failure; a failure only leaves beats unread.
      */
@@ -39,13 +39,14 @@ public class DefaultKeepLedger(
     private val stories: StoryRepository,
     private val ledgers: LedgerRepository,
     private val readBeat: ReadBeat,
-    private val drafter: ResolveDraftingModel,
+    private val models: ResolveStoryModels,
 ) : KeepLedger {
 
     override suspend fun invoke(story: StoryId) {
-        combine(stories.observe(story).filterNotNull().distinctUntilChangedBy { it.beats }, drafter()) { read, model ->
-            read to model
-        }.collectLatest { (read, model) -> catchUp(read, model) }
+        val beats = stories.observe(story).filterNotNull().distinctUntilChangedBy { it.beats }
+        combine(beats, models.reader(story)) { read, model -> read to model }.collectLatest { (read, model) ->
+            catchUp(read, model)
+        }
     }
 
     /** Brings the log in step with [story]'s beats as they are now. A newer change cancels it part way. */

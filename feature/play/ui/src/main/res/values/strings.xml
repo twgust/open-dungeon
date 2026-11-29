@@ -23,6 +23,8 @@
     <string name="play_version_before">Version before</string>
     <string name="play_version_after">Version after</string>
     <string name="play_version_new">Write another version</string>
+    <string name="play_cost_story">story %1$s</string>
+    <string name="play_cost_beat">This beat %1$s · %2$s</string>
 
     <string name="play_guide_label">GUIDE FOR THE NEXT BEAT</string>
     <string name="play_guide_help">Not shown in the story. Used once, for the next beat the AI writes, then cleared.</string>
@@ -44,6 +46,11 @@
     <string name="play_style">Style</string>
     <string name="play_style_title">How it is written</string>
     <string name="play_style_help">For every beat from now on, until you change it. Not shown in the story.</string>
+    <string name="play_style_model">Model</string>
+    <string name="play_style_model_none">None chosen yet</string>
+    <string name="play_style_model_own">Chosen for this story</string>
+    <string name="play_style_model_every">The model for every story</string>
+    <string name="play_style_model_change">Change</string>
     <string name="play_style_length">LENGTH</string>
     <string name="play_style_short">Short</string>
     <string name="play_style_medium">Medium</string>

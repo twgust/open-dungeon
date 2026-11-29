@@ -5,6 +5,7 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import app.cash.turbine.test
 import dev.opendungeon.core.database.OpenDungeonDatabase
+import dev.opendungeon.core.model.ModelId
 import dev.opendungeon.core.model.Outcome
 import dev.opendungeon.domain.story.Beat
 import dev.opendungeon.domain.story.BeatId
@@ -34,6 +35,7 @@ import org.junit.After
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import java.math.BigDecimal
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNull
@@ -76,8 +78,11 @@ class DefaultStoryRepositoryTest {
         repository.begin(salt, from = DraftId("none"))
         val played = salt.copy(
             beats = salt.beats + Beat(BeatId("b4"), Beat.Kind.Turn, "Where is it?", TurnMode.Say) +
-                Beat(BeatId("b5"), Beat.Kind.Narration, "The key is cold.").rewritten("The key is warm.").showing(0),
+                Beat(BeatId("b5"), Beat.Kind.Narration, "The key is cold.", cost = BigDecimal("0.0021"))
+                    .rewritten("The key is warm.", BigDecimal("0.000123456789"))
+                    .showing(0),
             guide = "Maren lies.",
+            spent = BigDecimal("0.004223456789"),
             style = StoryStyle(StoryStyle.Length.Long, StoryStyle.Dialogue.Rich, StoryStyle.Pace.Slow, "Keep it wet."),
             unsent = Unsent(
                 turn = "She is lying",
@@ -160,6 +165,20 @@ class DefaultStoryRepositoryTest {
         assertEquals("Brine", stored?.title)
         assertEquals("Maren lies.", stored?.guide)
     }
+
+    @Test
+    fun `a story's own model is kept apart from play, and taking it back writes it with the model for every story`() =
+        runTest {
+            repository.begin(salt, from = DraftId("none"))
+
+            repository.setModel(salt.id, ModelId("acme/poet"))
+            // A copy of the story from before its model was chosen, as play holds it.
+            repository.save(salt.copy(guide = "Maren lies."))
+            assertEquals(ModelId("acme/poet"), repository.story(salt.id).value()?.model)
+
+            repository.setModel(salt.id, null)
+            assertNull(repository.story(salt.id).value()?.model)
+        }
 
     @Test
     fun `a trashed story is hidden until restored, and comes back exactly as it was`() = runTest {

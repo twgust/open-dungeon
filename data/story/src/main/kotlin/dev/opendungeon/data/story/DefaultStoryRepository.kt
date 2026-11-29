@@ -4,6 +4,7 @@ import android.database.sqlite.SQLiteException
 import android.database.sqlite.SQLiteFullException
 import dev.opendungeon.core.database.play.BeatEntity
 import dev.opendungeon.core.database.play.StoryDao
+import dev.opendungeon.core.model.ModelId
 import dev.opendungeon.core.model.Outcome
 import dev.opendungeon.core.model.map
 import dev.opendungeon.domain.story.Character
@@ -35,6 +36,7 @@ import kotlin.time.Clock
 @Inject
 @SingleIn(AppScope::class)
 @ContributesBinding(AppScope::class)
+@Suppress("TooManyFunctions") // The verbs of StoryRepository, each one query or transaction.
 public class DefaultStoryRepository(private val dao: StoryDao, private val clock: Clock) : StoryRepository {
 
     private val lock = Mutex()
@@ -100,6 +102,9 @@ public class DefaultStoryRepository(private val dao: StoryDao, private val clock
 
     override suspend fun nameIfUntitled(id: StoryId, title: String): Outcome<Unit, StorageError> =
         storage { dao.nameIfUntitled(id.value, title) }
+
+    override suspend fun setModel(id: StoryId, model: ModelId?): Outcome<Unit, StorageError> =
+        storage { dao.setModel(id.value, model?.value) }
 
     override suspend fun trash(id: StoryId): Outcome<Unit, StorageError> = lock.withLock {
         storage { dao.trash(id.value, at = now()) }

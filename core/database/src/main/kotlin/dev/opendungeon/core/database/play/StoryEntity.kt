@@ -32,8 +32,12 @@ public data class StoryEntity(
     @ColumnInfo(name = "style_length", defaultValue = "NULL") val styleLength: String? = null,
     @ColumnInfo(name = "style_dialogue", defaultValue = "NULL") val styleDialogue: String? = null,
     @ColumnInfo(name = "style_pace", defaultValue = "NULL") val stylePace: String? = null,
+    /** The model the story is written with; `null` for the model chosen for every story. Written only apart. */
+    @ColumnInfo(name = "model_id", defaultValue = "NULL") val modelId: String? = null,
     /** The player's standing note to the narrator; `null` when there is none. */
     @ColumnInfo(name = "author_note", defaultValue = "NULL") val authorNote: String? = null,
+    /** What writing in play has cost in USD, as a plain decimal; `null` before anything did. */
+    @ColumnInfo(defaultValue = "NULL") val spent: String? = null,
     /** The open composer's kind, or `null` when none is open; its text and beat go with it. */
     @ColumnInfo(name = "composer_kind") val composerKind: String?,
     @ColumnInfo(name = "composer_text") val composerText: String?,
@@ -57,6 +61,7 @@ public data class StoryProgress(
     @ColumnInfo(name = "style_dialogue") val styleDialogue: String?,
     @ColumnInfo(name = "style_pace") val stylePace: String?,
     @ColumnInfo(name = "author_note") val authorNote: String?,
+    val spent: String?,
     @ColumnInfo(name = "composer_kind") val composerKind: String?,
     @ColumnInfo(name = "composer_text") val composerText: String?,
     @ColumnInfo(name = "composer_beat_id") val composerBeatId: String?,

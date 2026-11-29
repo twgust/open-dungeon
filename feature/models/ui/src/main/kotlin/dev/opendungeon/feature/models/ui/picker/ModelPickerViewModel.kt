@@ -28,7 +28,8 @@ class ModelPickerViewModel(pickerFactory: ModelPicker.Factory) :
         picker.events.onEach { event ->
             sendEffect(
                 when (event) {
-                    is PickerEvent.Chosen -> PickerEffect.OpenChosen
+                    is PickerEvent.Chosen -> if (event.tunable) PickerEffect.OpenChosen else PickerEffect.Leave
+                    PickerEvent.FellBack -> PickerEffect.Leave
                     is PickerEvent.Failed -> PickerEffect.ShowFailure(event.error)
                 },
             )
@@ -36,6 +37,7 @@ class ModelPickerViewModel(pickerFactory: ModelPicker.Factory) :
     }
 
     override fun onIntent(intent: PickerIntent) = when (intent) {
+        is PickerIntent.Open -> picker.pickFor(intent.purpose)
         is PickerIntent.Search -> picker.search(intent.query)
         is PickerIntent.SortBy -> picker.sortBy(intent.sort)
         is PickerIntent.ToggleInput -> picker.toggleInput(intent.modality)
@@ -44,5 +46,7 @@ class ModelPickerViewModel(pickerFactory: ModelPicker.Factory) :
         is PickerIntent.ToggleContext -> picker.toggleContext(intent.tokens)
         PickerIntent.Refresh -> picker.refresh()
         is PickerIntent.Choose -> picker.choose(intent.id)
+        PickerIntent.UseFallback -> picker.useFallback()
+        PickerIntent.ChooseReader -> sendEffect(PickerEffect.OpenReader)
     }
 }

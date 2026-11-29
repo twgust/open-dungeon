@@ -1,5 +1,6 @@
 package dev.opendungeon.domain.story.testing
 
+import dev.opendungeon.core.model.ModelId
 import dev.opendungeon.core.model.Outcome
 import dev.opendungeon.domain.story.Character
 import dev.opendungeon.domain.story.DraftId
@@ -79,8 +80,14 @@ public class InMemoryStories(vararg stories: Story) : StoryRepository {
 
     override suspend fun save(story: Story): Outcome<Unit, StorageError> = write("save ${story.id.value}") {
         val before = stored.value[story.id] ?: return@write
-        stored.value += story.id to Entry(story.copy(title = before.story.title), ++clock)
+        stored.value += story.id to
+            Entry(story.copy(title = before.story.title, model = before.story.model), ++clock)
     }
+
+    override suspend fun setModel(id: StoryId, model: ModelId?): Outcome<Unit, StorageError> =
+        write("model ${id.value}: ${model?.value}") {
+            stored.value[id]?.let { stored.value += id to it.copy(story = it.story.copy(model = model)) }
+        }
 
     override suspend fun rename(id: StoryId, title: String): Outcome<Unit, StorageError> =
         write("rename ${id.value}: $title") {

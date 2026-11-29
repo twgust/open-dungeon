@@ -1,5 +1,6 @@
 package dev.opendungeon.domain.story
 
+import java.math.BigDecimal
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -47,5 +48,14 @@ class BeatTest {
     fun `a beat cannot show a version it does not have`() {
         assertFailsWith<IllegalArgumentException> { once.copy(takes = listOf("a", "b")) }
         assertFailsWith<IllegalArgumentException> { once.copy(takes = listOf(once.text, once.text)) }
+    }
+
+    @Test
+    fun `what writing a beat again cost is added to what its earlier versions did`() {
+        val priced = once.copy(cost = BigDecimal("0.002"))
+        assertEquals(BigDecimal("0.005"), priced.rewritten("The key is warm.", BigDecimal("0.003")).cost)
+        assertEquals(BigDecimal("0.002"), priced.rewritten("The key is warm.").cost, "no price said adds nothing")
+        assertEquals(BigDecimal("0.003"), once.rewritten("The key is warm.", BigDecimal("0.003")).cost)
+        assertFailsWith<IllegalArgumentException> { once.copy(cost = BigDecimal("-1")) }
     }
 }
