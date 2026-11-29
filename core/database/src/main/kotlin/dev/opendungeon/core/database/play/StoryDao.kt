@@ -152,15 +152,26 @@ public interface StoryDao {
     }
 
     /**
-     * Writes [card] in place of the lore card with its id, or adds it after the others, in one transaction so two
+     * Writes [card] in place of the lore card with its id, or adds it in the place of the card [before], which moves
+     * down with those after it, or after the others when [before] is `null` or not stored. One transaction, so two
      * adds never take the same place. [card] is given its position. Nothing is written for a story no longer stored.
      */
     @Transaction
-    public suspend fun putLore(storyId: String, id: String, card: (position: Int) -> StoryLoreEntity) {
+    public suspend fun putLore(
+        storyId: String,
+        id: String,
+        before: String?,
+        card: (position: Int) -> StoryLoreEntity,
+    ) {
         if (!exists(storyId)) return
-        val position = lore(storyId, id)?.position ?: nextLorePosition(storyId)
+        val position = lore(storyId, id)?.position
+            ?: before?.let { lore(storyId, it)?.position }?.also { shiftLore(storyId, from = it) }
+            ?: nextLorePosition(storyId)
         upsertLore(listOf(card(position)))
     }
+
+    @Query("UPDATE story_lore SET position = position + 1 WHERE story_id = :storyId AND position >= :from")
+    public suspend fun shiftLore(storyId: String, from: Int)
 
     @Query("SELECT EXISTS(SELECT 1 FROM story WHERE id = :id)")
     public suspend fun exists(id: String): Boolean

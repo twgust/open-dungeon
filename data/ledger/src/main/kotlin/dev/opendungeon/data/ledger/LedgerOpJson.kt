@@ -107,6 +107,10 @@ private sealed interface OpBody {
     @Serializable
     @SerialName("dismiss")
     data class Dismiss(override val source: SourceBody, val op: String) : OpBody
+
+    @Serializable
+    @SerialName("withdraw")
+    data class Withdraw(override val source: SourceBody, val op: String) : OpBody
 }
 
 /** Who wrote an op: [kind] is one of the names below, and [beat] is the beat a scraper read. */
@@ -163,6 +167,7 @@ private fun LedgerOp.toBody(): OpBody {
         is LedgerOp.Unperceive -> OpBody.Unperceive(source, perception.value)
         is LedgerOp.Confirm -> OpBody.Confirm(source, perception.value)
         is LedgerOp.Dismiss -> OpBody.Dismiss(source, op.value)
+        is LedgerOp.Withdraw -> OpBody.Withdraw(source, op.value)
     }
 }
 
@@ -186,6 +191,7 @@ private fun OpBody.toOp(id: OpId): LedgerOp? {
         is OpBody.Unperceive -> LedgerOp.Unperceive(id, source, PerceptionId(perception))
         is OpBody.Confirm -> LedgerOp.Confirm(id, source, PerceptionId(perception))
         is OpBody.Dismiss -> LedgerOp.Dismiss(id, source, OpId(op))
+        is OpBody.Withdraw -> LedgerOp.Withdraw(id, source, OpId(op))
     }
 }
 

@@ -6,7 +6,8 @@ import dev.opendungeon.domain.story.CharacterId
 /**
  * Folds a story's log into its [Ledger].
  *
- * Things that happen (scenes, facts, perceptions) are placed by the beats they name; a scraper's op whose beat
+ * Withdrawn corrections are left out first, as if never written. Things that happen (scenes, facts, perceptions)
+ * are placed by the beats they name; a scraper's op whose beat
  * is gone is dropped, since that beat will be read again, while anyone else's becomes a [Check.Detached] rather
  * than vanish. Corrections then apply in log order, so the latest word on a target wins. Last, the ledger works
  * out who saw what was visible, from who shared a scene with whom.
@@ -18,10 +19,19 @@ public object LedgerFold {
      * @param you the protagonist, present in every scene.
      */
     public fun fold(ops: List<LedgerOp>, beats: List<BeatId>, you: CharacterId): Ledger =
-        Folding(ops, beats, you).ledger()
+        Folding(withdrawn(ops), beats, you).ledger()
 
     /** The id of the perception the ledger derives when [who] sees visible [fact]; an Unperceive may name it. */
     public fun sawId(fact: FactId, who: CharacterId): PerceptionId = PerceptionId("saw:${fact.value}:${who.value}")
+
+    /** [ops] without the withdrawals, and without the corrections they withdraw. */
+    private fun withdrawn(ops: List<LedgerOp>): List<LedgerOp> {
+        val withdrawals = ops.filterIsInstance<LedgerOp.Withdraw>()
+        if (withdrawals.isEmpty()) return ops
+        val corrections = ops.filter { it.isCorrection && it !is LedgerOp.Withdraw }.mapTo(HashSet(), LedgerOp::id)
+        val gone = withdrawals.mapNotNullTo(HashSet()) { it.op.takeIf(corrections::contains) }
+        return ops.filterNot { it is LedgerOp.Withdraw || it.id in gone }
+    }
 }
 
 private class Folding(private val ops: List<LedgerOp>, beats: List<BeatId>, private val you: CharacterId) {
@@ -112,7 +122,9 @@ private class Folding(private val ops: List<LedgerOp>, beats: List<BeatId>, priv
             is LedgerOp.Unperceive -> unperceived += op.perception
             is LedgerOp.Confirm -> if (op.perception in explicit) confirmed += op.perception else detach(op)
             // A dismissal is read up front, and one naming an op that never lost its place does nothing.
+            // Withdrawals were folded away before anything else was read.
             is LedgerOp.Scene, is LedgerOp.Establish, is LedgerOp.Perceive, is LedgerOp.Meet, is LedgerOp.Dismiss,
+            is LedgerOp.Withdraw,
             -> Unit
         }
     }

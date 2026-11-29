@@ -7,10 +7,14 @@ import dev.opendungeon.domain.story.LoreId
 import dev.opendungeon.domain.story.LoreKind
 import dev.opendungeon.domain.story.StoryId
 import dev.opendungeon.feature.cast.domain.PeopleSheet
+import dev.opendungeon.feature.cast.domain.Removed
 import dev.opendungeon.feature.cast.domain.Verb
 
-/** What the people list renders: `null` while it opens; [missing] once the story is known to be gone. */
-data class PeopleUiState(val sheet: PeopleSheet? = null, val missing: Boolean = false)
+/**
+ * What the people list renders: `null` while it opens; [missing] once the story is known to be gone. [removed] is
+ * what was just removed, while it is offered back.
+ */
+data class PeopleUiState(val sheet: PeopleSheet? = null, val missing: Boolean = false, val removed: Removed? = null)
 
 sealed interface PeopleIntent {
     /** The screen is showing [story]'s people. */
@@ -25,13 +29,17 @@ sealed interface PeopleIntent {
     data class PutLore(val lore: LoreId?, val kind: LoreKind, val name: String, val description: String) :
         PeopleIntent
 
-    data class RemoveLore(val lore: LoreId) : PeopleIntent
+    /** Take the card [lore] off the story. */
+    data class TakeOff(val lore: LoreId) : PeopleIntent
 
     /** Record [text] as true of the card [lore], meant as [verb]. */
     data class NoteLore(val lore: LoreId, val text: String, val verb: Verb) : PeopleIntent
 
     /** Take [fact] out of the record: it was never so. */
-    data class Retract(val fact: FactId) : PeopleIntent
+    data class NeverSo(val fact: FactId) : PeopleIntent
+
+    /** Bring back what was just removed. */
+    data object Undo : PeopleIntent
 
     data object Back : PeopleIntent
 }
@@ -43,4 +51,7 @@ sealed interface PeopleEffect {
 
     /** A change could not be written, for [error]. */
     data class ShowFailure(val error: StorageError) : PeopleEffect
+
+    /** What was removed could not be brought back, for [error]; it stays removed. */
+    data class ShowUndoFailure(val error: StorageError) : PeopleEffect
 }

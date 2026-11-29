@@ -159,7 +159,8 @@ public data class Surprise(val label: String, val now: String, val theyThink: St
 /** Something about this person that waits for the player's eye. */
 public sealed interface CheckLine {
     /** The story left it unclear whether they perceived [text]; confirming or rejecting settles it. */
-    public data class Unsure(val perception: PerceptionId, val text: String?, val since: TimeMark) : CheckLine
+    public data class Unsure(val perception: PerceptionId, val fact: FactId, val text: String?, val since: TimeMark) :
+        CheckLine
 
     /**
      * An edit whose fact or beat is gone, usually because a beat was written again; [what] it said, when it

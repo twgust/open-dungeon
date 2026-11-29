@@ -73,9 +73,16 @@ public class InMemoryStories(vararg stories: Story) : StoryRepository {
             }
         }
 
-    override suspend fun putLore(story: StoryId, card: LoreCard): Outcome<Unit, StorageError> =
+    override suspend fun putLore(story: StoryId, card: LoreCard, before: LoreId?): Outcome<Unit, StorageError> =
         write("lore ${story.value}: ${card.id.value}") {
-            setup(story) { it.withLore(card) }
+            setup(story) { setup ->
+                val at = setup.lore.indexOfFirst { it.id == before }
+                if (at < 0 || setup.lore.any { it.id == card.id }) {
+                    setup.withLore(card)
+                } else {
+                    setup.copy(lore = setup.lore.toMutableList().apply { add(at, card) })
+                }
+            }
         }
 
     override suspend fun removeLore(story: StoryId, lore: LoreId): Outcome<Unit, StorageError> =

@@ -90,7 +90,7 @@ private fun Check(check: CheckLine, onIntent: (PersonIntent) -> Unit) {
                     )
                     GhostTextButton(
                         stringResource(R.string.cast_reject),
-                        onClick = { onIntent(PersonIntent.NeverKnew(check.perception)) },
+                        onClick = { onIntent(PersonIntent.NeverKnew(check.fact, check.perception)) },
                     )
                 }
             }
@@ -127,24 +127,34 @@ private fun Known(line: KnownLine, onIntent: (PersonIntent) -> Unit) {
         stringResource(R.string.cast_outdated).takeIf { line.outdated },
         stringResource(R.string.cast_stale).takeIf { line.stale },
     )
-    Entry {
+    val forget = line.perception?.let { perception ->
+        RemoveWay(
+            stringResource(R.string.cast_never_knew),
+            stringResource(R.string.cast_forget_note),
+            onRemove = { onIntent(PersonIntent.NeverKnew(line.fact, perception)) },
+        )
+    }
+    val neverSo = RemoveWay(
+        stringResource(R.string.cast_never_so),
+        stringResource(R.string.cast_never_so_note),
+        onRemove = { onIntent(PersonIntent.NeverSo(line.fact)) },
+    )
+    // A spoiler's words are not the player's to see, so neither is a way to take it out.
+    val remove: (@Composable () -> Unit)? = line.text?.let { text ->
+        { RemoveChoice(text, listOfNotNull(forget, neverSo)) }
+    }
+    Entry(trailing = remove) {
         Words(line.text, gone = line.outdated)
         Text(details.joinToString("  ·  "), style = Paper.type.caption, color = colors.muted)
-        val perception = line.perception
-        if (perception != null) {
-            Actions {
-                GhostTextButton(
-                    stringResource(R.string.cast_never_knew),
-                    onClick = { onIntent(PersonIntent.NeverKnew(perception)) },
-                )
-            }
-        }
     }
 }
 
 @Composable
 private fun Unaware(line: UnawareLine, onIntent: (PersonIntent) -> Unit) {
-    Entry {
+    val remove: (@Composable () -> Unit)? = line.text?.let { text ->
+        { RemoveButton(text, onRemove = { onIntent(PersonIntent.NeverSo(line.fact)) }) }
+    }
+    Entry(trailing = remove) {
         Words(line.text)
         Text(sinceLabel(line.since), style = Paper.type.caption, color = Paper.colors.muted)
         Actions {
@@ -178,10 +188,17 @@ private fun Words(text: String?, gone: Boolean = false) {
     }
 }
 
+/** One line of the tab, with [trailing] at its end when it has one: the way to remove it. */
 @Composable
-private fun Entry(content: @Composable () -> Unit) {
+private fun Entry(trailing: (@Composable () -> Unit)? = null, content: @Composable () -> Unit) {
     Column(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) { content() }
+        Row(verticalAlignment = Alignment.Top) {
+            Column(
+                Modifier.weight(1f).padding(vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(3.dp),
+            ) { content() }
+            trailing?.invoke()
+        }
         HorizontalDivider(color = Paper.colors.divider)
     }
 }

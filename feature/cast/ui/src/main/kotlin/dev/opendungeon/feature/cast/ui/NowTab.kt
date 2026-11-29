@@ -64,7 +64,13 @@ internal fun NowTab(sheet: PersonSheet, onIntent: (PersonIntent) -> Unit) {
             )
         }
         sheet.now.forEach { line ->
-            PropertyEntry(line, onClick = { editing = line.fact.value }.takeIf { line.value != null })
+            // A spoiler is neither the player's to change nor to take out.
+            val shown = line.value != null
+            PropertyEntry(
+                line,
+                onClick = { editing = line.fact.value }.takeIf { shown },
+                onRemove = { onIntent(PersonIntent.NeverSo(line.fact)) }.takeIf { shown },
+            )
             HorizontalDivider(color = colors.divider)
         }
         OwnPill(
@@ -86,7 +92,7 @@ internal fun NowTab(sheet: PersonSheet, onIntent: (PersonIntent) -> Unit) {
                 },
                 onRetract = line?.let { held ->
                     {
-                        onIntent(PersonIntent.Retract(held.fact))
+                        onIntent(PersonIntent.NeverSo(held.fact))
                         editing = null
                     }
                 },
@@ -97,7 +103,7 @@ internal fun NowTab(sheet: PersonSheet, onIntent: (PersonIntent) -> Unit) {
 }
 
 @Composable
-private fun PropertyEntry(line: PropertyLine, onClick: (() -> Unit)?) {
+private fun PropertyEntry(line: PropertyLine, onClick: (() -> Unit)?, onRemove: (() -> Unit)?) {
     val colors = Paper.colors
     val details = listOfNotNull(
         sinceLabel(line.since),
@@ -116,13 +122,17 @@ private fun PropertyEntry(line: PropertyLine, onClick: (() -> Unit)?) {
     Row(
         Modifier
             .fillMaxWidth()
-            .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
-            .padding(vertical = 12.dp),
+            .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier),
         verticalAlignment = Alignment.Top,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text(line.label.uppercase(), style = Paper.type.label, color = colors.muted, modifier = Modifier.width(88.dp))
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Text(
+            line.label.uppercase(),
+            style = Paper.type.label,
+            color = colors.muted,
+            modifier = Modifier.width(88.dp).padding(vertical = 12.dp),
+        )
+        Column(Modifier.weight(1f).padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             val value = line.value
             if (value != null) {
                 Text(value, style = Paper.type.cardText, color = colors.ink)
@@ -131,6 +141,7 @@ private fun PropertyEntry(line: PropertyLine, onClick: (() -> Unit)?) {
             }
             Text(details.joinToString("  ·  "), style = Paper.type.caption, color = colors.muted)
         }
+        onRemove?.let { RemoveButton(line.label, onRemove = it, modifier = Modifier.align(Alignment.CenterVertically)) }
     }
 }
 
