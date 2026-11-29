@@ -27,6 +27,8 @@ public data class StoryEntity(
     @ColumnInfo(name = "unsent_turn") val unsentTurn: String,
     /** How the next turn is meant; `null` reads as done, as every turn was before modes. */
     @ColumnInfo(name = "unsent_mode", defaultValue = "NULL") val unsentMode: String? = null,
+    /** Whom the unsent said turn is said to alone: character ids, one per line; `null` for aloud. */
+    @ColumnInfo(name = "unsent_to", defaultValue = "NULL") val unsentTo: String? = null,
     /** How beats are written: their length, how much is dialogue, the pace; `null` for the default of each. */
     @ColumnInfo(name = "style_length", defaultValue = "NULL") val styleLength: String? = null,
     @ColumnInfo(name = "style_dialogue", defaultValue = "NULL") val styleDialogue: String? = null,
@@ -69,6 +71,7 @@ public data class StoryProgress(
     val guide: String?,
     @ColumnInfo(name = "unsent_turn") val unsentTurn: String,
     @ColumnInfo(name = "unsent_mode") val unsentMode: String?,
+    @ColumnInfo(name = "unsent_to") val unsentTo: String?,
     @ColumnInfo(name = "style_length") val styleLength: String?,
     @ColumnInfo(name = "style_dialogue") val styleDialogue: String?,
     @ColumnInfo(name = "style_pace") val stylePace: String?,

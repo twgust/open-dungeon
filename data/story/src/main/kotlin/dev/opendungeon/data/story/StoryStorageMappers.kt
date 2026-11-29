@@ -7,6 +7,8 @@ import dev.opendungeon.core.database.play.StoryEntity
 import dev.opendungeon.core.database.play.StoryListing
 import dev.opendungeon.core.database.play.StoryLoreEntity
 import dev.opendungeon.core.database.play.StoryProgress
+import dev.opendungeon.core.database.play.TellingColumns
+import dev.opendungeon.core.database.play.ToldColumns
 import dev.opendungeon.core.model.ModelId
 import dev.opendungeon.domain.story.Beat
 import dev.opendungeon.domain.story.BeatId
@@ -14,16 +16,20 @@ import dev.opendungeon.domain.story.Character
 import dev.opendungeon.domain.story.CharacterId
 import dev.opendungeon.domain.story.Composer
 import dev.opendungeon.domain.story.ContentLimits
+import dev.opendungeon.domain.story.Hearers
 import dev.opendungeon.domain.story.LoreCard
 import dev.opendungeon.domain.story.LoreId
 import dev.opendungeon.domain.story.LoreKind
 import dev.opendungeon.domain.story.Phrase
 import dev.opendungeon.domain.story.Secret
+import dev.opendungeon.domain.story.Speaker
 import dev.opendungeon.domain.story.Story
 import dev.opendungeon.domain.story.StoryId
 import dev.opendungeon.domain.story.StorySetup
 import dev.opendungeon.domain.story.StoryStyle
 import dev.opendungeon.domain.story.StorySummary
+import dev.opendungeon.domain.story.Telling
+import dev.opendungeon.domain.story.Told
 import dev.opendungeon.domain.story.TurnMode
 import dev.opendungeon.domain.story.Unsent
 import dev.opendungeon.domain.story.Voice
@@ -87,6 +93,7 @@ internal fun Story.toEntity(updatedAt: Long): StoryEntity {
         modelId = model?.value,
         unsentTurn = progress.unsentTurn,
         unsentMode = progress.unsentMode,
+        unsentTo = progress.unsentTo,
         styleLength = progress.styleLength,
         styleDialogue = progress.styleDialogue,
         stylePace = progress.stylePace,
@@ -118,6 +125,7 @@ internal fun Story.toProgress(updatedAt: Long): StoryProgress {
         guide = guide,
         unsentTurn = unsent.turn,
         unsentMode = unsent.mode.storageName,
+        unsentTo = unsent.to.takeIf { it.isNotEmpty() }?.joinToString("\n") { it.value },
         styleLength = LENGTHS.getValue(style.length),
         styleDialogue = DIALOGUES.getValue(style.dialogue),
         stylePace = PACES.getValue(style.pace),
@@ -148,7 +156,38 @@ internal fun Story.beatEntities(): List<BeatEntity> = beats.mapIndexed { index, 
         mode = beat.mode.takeIf { beat.kind == Beat.Kind.Turn }?.storageName,
         takes = beat.takes.ifEmpty { null },
         cost = beat.cost?.toPlainString(),
+        tellings = beat.tellings.map { it.columns() }.ifEmpty { null },
     )
+}
+
+private fun Telling.columns() = TellingColumns(
+    parts.map { part ->
+        ToldColumns(
+            text = part.text,
+            heardBy = (part.heardBy as? Hearers.Only)?.people?.map { it.value }?.sorted(),
+            speaker = (part.speaker as? Speaker.Person)?.id?.value,
+            unnamed = (part.speaker as? Speaker.Unnamed)?.name,
+            paragraph = part.opensParagraph,
+        )
+    },
+)
+
+/**
+ * The telling these columns hold, or `null` when they cannot be read as one: a part without words is dropped, and
+ * a telling left with none, or of a version the beat does not have, is read as untold rather than crash.
+ */
+private fun TellingColumns.toTelling(): Telling? {
+    val told = parts.mapNotNull { part ->
+        val text = part.text.trim().takeIf(String::isNotEmpty) ?: return@mapNotNull null
+        Told(
+            text = text,
+            heardBy = part.heardBy?.let { ids -> Hearers.Only(ids.mapTo(HashSet(), ::CharacterId)) } ?: Hearers.Present,
+            speaker = part.speaker?.let { Speaker.Person(CharacterId(it)) }
+                ?: part.unnamed?.takeIf(String::isNotBlank)?.let(Speaker::Unnamed),
+            opensParagraph = part.paragraph,
+        )
+    }
+    return told.takeIf { it.isNotEmpty() }?.let(::Telling)
 }
 
 /**
@@ -179,7 +218,12 @@ internal fun StoredStory.toDomain(): Story? {
         ),
         beats = beats,
         guide = story.guide,
-        unsent = Unsent(turn = story.unsentTurn, mode = modeOf(story.unsentMode), composer = composerOf(beats)),
+        unsent = Unsent(
+            turn = story.unsentTurn,
+            mode = modeOf(story.unsentMode),
+            to = story.unsentTo?.lines()?.filter(String::isNotBlank)?.mapTo(LinkedHashSet(), ::CharacterId).orEmpty(),
+            composer = composerOf(beats),
+        ),
         style = StoryStyle(
             length = LENGTHS.read(story.styleLength, StoryStyle.Length.Medium),
             dialogue = DIALOGUES.read(story.styleDialogue, StoryStyle.Dialogue.Balanced),
@@ -237,7 +281,9 @@ private fun BeatEntity.toBeat(): Beat {
     // Versions that do not hold the text shown, or hold one twice, are read as best they can be rather than crash.
     val versions = takes.orEmpty().distinct().takeIf { text in it && it.size > 1 }.orEmpty()
     val mode = if (kind == Beat.Kind.Turn) modeOf(mode) else TurnMode.Do
-    return Beat(BeatId(id), kind, text, mode, versions, cost = amountOf(cost))
+    val told = versions.ifEmpty { listOf(text) }
+    val tellings = tellings.orEmpty().mapNotNull { it.toTelling() }.filter { it.text in told }.distinctBy { it.text }
+    return Beat(BeatId(id), kind, text, mode, versions, cost = amountOf(cost), tellings = tellings)
 }
 
 /** A stored amount, or `null` for none; one that is not a price is read as none rather than crash. */

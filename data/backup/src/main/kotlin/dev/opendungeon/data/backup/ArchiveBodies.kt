@@ -117,10 +117,34 @@ internal data class BeatBody(
     val mode: String? = null,
     val takes: List<String> = emptyList(),
     val cost: String? = null,
+    val tellings: List<TellingBody> = emptyList(),
+)
+
+/** How one version of a beat was told, part by part. */
+@Serializable
+internal data class TellingBody(val parts: List<ToldBody>)
+
+/**
+ * One part of a telling: [heardBy] `null` for everyone in the scene, else who alone perceived it, empty for the
+ * player's character alone; [speaker] a person's id, [unnamed] the name of someone without one.
+ */
+@Serializable
+internal data class ToldBody(
+    val text: String,
+    val heardBy: List<String>? = null,
+    val speaker: String? = null,
+    val unnamed: String? = null,
+    val paragraph: Boolean = false,
 )
 
 @Serializable
-internal data class UnsentBody(val turn: String = "", val mode: String? = null, val composer: ComposerBody? = null)
+internal data class UnsentBody(
+    val turn: String = "",
+    val mode: String? = null,
+    /** Whom a said turn is said to alone, by character id; empty for aloud. */
+    val to: List<String> = emptyList(),
+    val composer: ComposerBody? = null,
+)
 
 @Serializable
 internal data class ComposerBody(val kind: String, val text: String, val beat: String? = null)

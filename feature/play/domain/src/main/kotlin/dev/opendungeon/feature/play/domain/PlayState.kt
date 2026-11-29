@@ -4,6 +4,7 @@ import dev.opendungeon.domain.context.Recap
 import dev.opendungeon.domain.drafting.DraftingError
 import dev.opendungeon.domain.story.Beat
 import dev.opendungeon.domain.story.BeatId
+import dev.opendungeon.domain.story.CharacterId
 import dev.opendungeon.domain.story.ContentLimits
 import dev.opendungeon.domain.story.SetupRevision
 import dev.opendungeon.domain.story.StorageError
@@ -69,6 +70,8 @@ public data class PlayBeat(
     val text: String,
     val look: Look,
     val mode: TurnMode = TurnMode.Do,
+    /** For a turn said to some alone, their names; empty for one said aloud, and for everything else. */
+    val to: List<String> = emptyList(),
 ) {
     public enum class Look {
         Plain,
@@ -111,7 +114,12 @@ public data class TurnField(
     val enabled: Boolean,
     val maxLength: Int,
     val mode: TurnMode = TurnMode.Do,
+    /** Whom a said turn can be said to alone, with whether it is: the cast, offered only while the turn is said. */
+    val listeners: List<Listener> = emptyList(),
 )
+
+/** Someone in the story a said turn can be said to alone. */
+public data class Listener(val id: CharacterId, val name: String, val picked: Boolean)
 
 public data class ComposerState(val kind: Kind, val text: String, val maxLength: Int) {
     public enum class Kind {

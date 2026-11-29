@@ -45,7 +45,7 @@ private const val SOMEONE = "Someone"
  * their own labels, how they look and sound, then what drives them. [withName] puts their role and name first,
  * which a [sheet] gives in its [tag] instead. Their secret is never among them.
  */
-private fun Character.lines(withName: Boolean): List<Pair<String, String>> = buildList {
+internal fun Character.lines(withName: Boolean): List<Pair<String, String>> = buildList {
     fun line(label: String, text: String?) {
         text?.takeIf(String::isNotBlank)?.let { add(label to it) }
     }

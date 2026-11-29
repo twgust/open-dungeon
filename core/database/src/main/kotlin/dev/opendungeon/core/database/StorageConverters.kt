@@ -2,6 +2,7 @@ package dev.opendungeon.core.database
 
 import androidx.room.TypeConverter
 import dev.opendungeon.core.database.model.TuningColumns
+import dev.opendungeon.core.database.play.TellingColumns
 import dev.opendungeon.core.database.story.CardColumns
 import dev.opendungeon.core.database.story.PhraseColumns
 import kotlinx.serialization.json.Json
@@ -26,6 +27,13 @@ internal class StorageConverters {
 
     @TypeConverter
     fun jsonToCard(text: String?): CardColumns? = text?.let { json.decodeFromString<CardColumns>(it) }
+
+    @TypeConverter
+    fun tellingsToJson(tellings: List<TellingColumns>?): String? = tellings?.let(json::encodeToString)
+
+    @TypeConverter
+    fun jsonToTellings(text: String?): List<TellingColumns>? =
+        text?.let { json.decodeFromString<List<TellingColumns>>(it) }
 
     @TypeConverter
     fun tuningToJson(tuning: TuningColumns): String = json.encodeToString(tuning)

@@ -2,6 +2,7 @@ package dev.opendungeon.feature.play.domain
 
 import dev.opendungeon.domain.assistant.StoryEdits
 import dev.opendungeon.domain.story.BeatId
+import dev.opendungeon.domain.story.CharacterId
 import dev.opendungeon.domain.story.SetupRevision
 import dev.opendungeon.domain.story.StoryId
 import dev.opendungeon.domain.story.StoryStyle
@@ -33,6 +34,12 @@ public interface PlaySession : StoryEdits {
 
     /** How the next turn is meant: done, said, thought, or the story itself. Ignored while a model writes. */
     public fun chooseMode(mode: TurnMode)
+
+    /**
+     * Whom the next said turn is said to alone: only they, of everyone in the scene, hear it. Empty says it aloud.
+     * People not in the story's cast are left out. Ignored while a model writes.
+     */
+    public fun sayTo(people: Set<CharacterId>)
 
     /** Continue: the model writes the next beat, after the player's turn when they wrote one. */
     public fun advance()

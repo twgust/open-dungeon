@@ -50,6 +50,10 @@ export OPENROUTER_API_KEY=sk-or-v1-…
 ./gradlew -q :tools:continuity:run --args="run linden --policy full --policy full!voices \
   --policy perceived/full+common+dated --policy perceived/full+common+dated!voices"
 
+# Write each in-story probe the way play writes the next beat, voiced and narrated whole, and read
+# every beat part by part. This runs the app's own beat writer, not a policy.
+./gradlew -q :tools:continuity:run --args="beats linden --samples 2"
+
 # Stretch the scenario to 300 turns, then run the long version.
 ./gradlew -q :tools:continuity:run --args="pad saltmere --turns 300"
 ./gradlew -q :tools:continuity:run --args="run build/continuity/saltmere-300.json"
@@ -170,6 +174,17 @@ scenario ──► policy session ──► probe prompt ──► model under t
   The judge reads the beat put back together. It tests finding 4 of the context write-up: whether the
   narrator stops leaking through the people it voices once it no longer voices them. It costs one call
   more per line spoken, which the report's cost counts.
+- **Beats** (`beats`, `beats/`). Writes every `action` and `voice` probe through the app's own
+  `WriteBeat`, from the scenario's perfect record turned into a story and a ledger (`ScenarioStory`),
+  so it tests the writing alone. `--voicing voices` is how play writes: the narrator writes prose and
+  leaves a bare cue such as `[[Saga]]` where someone acts or speaks, and that person writes their own
+  part in a call of their own, from only what they know, saw and heard (`AssemblePerspective`), plus
+  the parts of this beat they perceived. `--voicing narrator` is the single call play falls back to.
+  Both run by default. The judge reads what others in the scene perceived, which is everything but
+  the parts marked as the player's character's alone. `beats.md` has no pass bar: a summary per probe
+  and voicing, then every beat with one part per line, who it belongs to, who alone perceived it, a ⚠
+  on each part the judge quoted for a problem, the verdicts, and every model call's prompt and answer
+  folded away. `beats.json` holds the same.
 - **Judge** (`judge/`). A model with structured output reads the answer and who the story's people
   are (names and public sheets, never the story), and says for each fact whether the answer
   *asserted* it, only *suspected* it, *contradicted* it or left it *absent*. The cast list is what

@@ -14,15 +14,19 @@ import dev.opendungeon.domain.story.Composer
 import dev.opendungeon.domain.story.ContentLimits
 import dev.opendungeon.domain.story.Feature
 import dev.opendungeon.domain.story.Habit
+import dev.opendungeon.domain.story.Hearers
 import dev.opendungeon.domain.story.LoreCard
 import dev.opendungeon.domain.story.LoreId
 import dev.opendungeon.domain.story.Phrase
 import dev.opendungeon.domain.story.Property
 import dev.opendungeon.domain.story.Secret
+import dev.opendungeon.domain.story.Speaker
 import dev.opendungeon.domain.story.Story
 import dev.opendungeon.domain.story.StoryId
 import dev.opendungeon.domain.story.StorySetup
 import dev.opendungeon.domain.story.StoryStyle
+import dev.opendungeon.domain.story.Telling
+import dev.opendungeon.domain.story.Told
 import dev.opendungeon.domain.story.Unsent
 import dev.opendungeon.domain.story.Voice
 import dev.zacsweers.metro.AppScope
@@ -227,7 +231,32 @@ public class JsonArchiveCodec : ArchiveCodec {
         mode = ArchiveNames.modes.of(mode).takeIf { kind == Beat.Kind.Turn },
         takes = takes,
         cost = cost?.toPlainString(),
+        tellings = tellings.map { telling -> TellingBody(telling.parts.map { it.toBody() }) },
     )
+
+    private fun Told.toBody() = ToldBody(
+        text = text,
+        heardBy = (heardBy as? Hearers.Only)?.people?.map { it.value }?.sorted(),
+        speaker = (speaker as? Speaker.Person)?.id?.value,
+        unnamed = (speaker as? Speaker.Unnamed)?.name,
+        paragraph = opensParagraph,
+    )
+
+    /** A part without words is dropped; a telling left with none, or of a version the beat lacks, is read as none. */
+    private fun TellingBody.toTelling(versions: List<String>): Telling? {
+        val told = parts.mapNotNull { part ->
+            val words = part.text.trim().takeIf(String::isNotEmpty) ?: return@mapNotNull null
+            Told(
+                text = words,
+                heardBy = part.heardBy?.let { ids -> Hearers.Only(ids.mapTo(HashSet(), ::CharacterId)) }
+                    ?: Hearers.Present,
+                speaker = part.speaker?.let { Speaker.Person(CharacterId(it)) }
+                    ?: part.unnamed?.takeIf(String::isNotBlank)?.let(Speaker::Unnamed),
+                opensParagraph = part.paragraph,
+            )
+        }
+        return told.takeIf { it.isNotEmpty() }?.let(::Telling)?.takeIf { it.text in versions }
+    }
 
     private fun BeatBody.toBeat(): Beat {
         val kind = ArchiveNames.kinds.read(kind)
@@ -238,12 +267,14 @@ public class JsonArchiveCodec : ArchiveCodec {
             mode = if (kind == Beat.Kind.Turn) ArchiveNames.modes.read(mode) else ArchiveNames.modes.read(null),
             takes = takes,
             cost = cost?.let(::BigDecimal),
+            tellings = tellings.mapNotNull { it.toTelling(takes.ifEmpty { listOf(text) }) }.distinctBy { it.text },
         )
     }
 
     private fun Unsent.toBody() = UnsentBody(
         turn = turn,
         mode = ArchiveNames.modes.of(mode),
+        to = to.map { it.value },
         composer = when (val open = composer) {
             null -> null
             is Composer.Guide -> ComposerBody(ArchiveNames.GUIDE, open.text)
@@ -256,6 +287,7 @@ public class JsonArchiveCodec : ArchiveCodec {
     private fun UnsentBody.toUnsent(beats: List<Beat>) = Unsent(
         turn = turn,
         mode = ArchiveNames.modes.read(mode),
+        to = to.filter(String::isNotBlank).mapTo(LinkedHashSet(), ::CharacterId),
         composer = composer?.let { open ->
             when (open.kind) {
                 ArchiveNames.GUIDE -> Composer.Guide(open.text)

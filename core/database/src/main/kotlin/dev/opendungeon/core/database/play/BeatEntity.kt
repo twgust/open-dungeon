@@ -31,4 +31,6 @@ public data class BeatEntity(
     @ColumnInfo(defaultValue = "NULL") val takes: List<String>? = null,
     /** What writing every version cost in USD, as a plain decimal; `null` when nothing was charged or said. */
     @ColumnInfo(defaultValue = "NULL") val cost: String? = null,
+    /** How each version was told, part by part, for those whose telling was recorded; `null` for none. */
+    @ColumnInfo(defaultValue = "NULL") val tellings: List<TellingColumns>? = null,
 )

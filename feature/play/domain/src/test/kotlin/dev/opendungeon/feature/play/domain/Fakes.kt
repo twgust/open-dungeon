@@ -27,6 +27,7 @@ import dev.opendungeon.domain.story.StoryId
 import dev.opendungeon.domain.story.StoryRepository
 import dev.opendungeon.domain.story.StorySetup
 import dev.opendungeon.domain.story.StorySummary
+import dev.opendungeon.domain.story.Telling
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
@@ -175,9 +176,10 @@ internal class ScriptedBeats : WriteBeat {
         var cancelled = false
             internal set
 
-        fun writing(text: String) = progress.trySend(WritingProgress.Writing(text))
+        fun writing(text: String, telling: Telling? = null) = progress.trySend(WritingProgress.Writing(text, telling))
 
-        fun written(text: String, cost: BigDecimal? = null) = finish(WritingProgress.Written(text, cost))
+        fun written(text: String, cost: BigDecimal? = null, telling: Telling? = null) =
+            finish(WritingProgress.Written(text, cost, telling))
 
         fun failed(error: DraftingError) = finish(WritingProgress.Failed(error))
 

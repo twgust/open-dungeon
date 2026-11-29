@@ -38,7 +38,8 @@ internal class ReadingOps(private val frame: ReadingFrame, private val ids: IdGe
     fun of(reading: BeatReading): List<LedgerOp> = buildList {
         reading.newcomers.forEach { newcomer -> meet(newcomer)?.let(::add) }
         val time = reading.time.clean()?.let(::StoryTime) ?: frame.lastScene?.time
-        val present = reading.present.people() - frame.you
+        // Whoever the narration gave a part of their own to was there, whatever the reader made of the scene.
+        val present = reading.present.people() + frame.speakers - frame.you
         add(LedgerOp.Scene(op(), source, frame.beat, time, present, read))
 
         val recorded = HashMap<String, FactId>()

@@ -4,7 +4,10 @@ import dev.opendungeon.domain.generation.ChatMessage
 import dev.opendungeon.domain.ledger.Audience
 import dev.opendungeon.domain.ledger.Entry
 import dev.opendungeon.domain.story.Character
+import dev.opendungeon.domain.story.Hearers
 import dev.opendungeon.domain.story.LoreKind
+import dev.opendungeon.domain.story.Speaker
+import dev.opendungeon.domain.story.Told
 import dev.opendungeon.domain.story.TurnMode
 
 /**
@@ -50,9 +53,50 @@ internal object ReadPrompt {
             append(names(frame.ledger.present(last).mapNotNull(frame::handle), frame)).append(".")
         }
 
+        beat(frame)
+    }
+
+    /** The beat being read: the player's turn with its mark, then the story, part by part when it was told so. */
+    private fun StringBuilder.beat(frame: ReadingFrame) {
         append("\n\nBeat ").append(frame.number).append(", the beat to read:")
-        frame.turn?.let { append('\n').append(turnMark(it.mode)).append('\n').append(it.text) }
-        append("\n[Story]\n").append(frame.narration)
+        frame.turn?.let { turn ->
+            val whispered = turn.telling?.parts?.singleOrNull()?.heardBy as? Hearers.Only
+            val mark = if (whispered != null &&
+                turn.mode != TurnMode.Think
+            ) {
+                whisperMark(whispered, frame)
+            } else {
+                turnMark(turn.mode)
+            }
+            append('\n').append(mark).append('\n').append(turn.text)
+        }
+        val telling = frame.telling
+        if (telling == null) {
+            append("\n[Story]\n").append(frame.narration)
+        } else {
+            append("\n[Story, told part by part]")
+            telling.parts.forEach { append('\n').append(partMark(it, frame)).append(it.text) }
+        }
+    }
+
+    /** What a part of a beat told part by part is: who alone perceived it, or whose words and actions it is. */
+    private fun partMark(part: Told, frame: ReadingFrame): String {
+        val by = when (val speaker = part.speaker) {
+            is Speaker.Person -> frame.handle(speaker.id)?.let { "${names(listOf(it), frame)} speaks and acts" }
+            is Speaker.Unnamed -> "${speaker.name}, not in the cast, speaks and acts"
+            null -> null
+        }
+        val only = (part.heardBy as? Hearers.Only)?.let { hearers ->
+            val others = hearers.people.mapNotNull(frame::handle).filter { it != ReadingFrame.YOU }
+            if (others.isEmpty()) "only you perceive this" else "only you and ${names(others, frame)} perceive this"
+        }
+        val marks = listOfNotNull(by, only)
+        return if (marks.isEmpty()) "" else marks.joinToString("; ", prefix = "[", postfix = "] ")
+    }
+
+    private fun whisperMark(hearers: Hearers.Only, frame: ReadingFrame): String {
+        val to = hearers.people.mapNotNull(frame::handle).filter { it != ReadingFrame.YOU }
+        return "[The player's turn: what you say, heard only by ${names(to, frame)}]"
     }
 
     /** The story's lore cards by handle, as the player wrote them; left out while it keeps none. */
@@ -116,6 +160,7 @@ internal object ReadPrompt {
         After each beat you read that beat alone, with the ledger as it stands, and say what it changed. Report only what the beat says or makes unmistakable, never guesses. People are named by their handles: you, c1, c2 and so on.
         Nobody has to be human: a person may be a starship's mind, a galactic emperor or a talking cat.
         The beat comes after the player's turn it answers. What you say aloud is heard by those present; what you think is perceived by you alone, and never makes a fact anyone else knows. Words the player wrote for the story itself are part of the beat: read them as you read the story.
+        A beat told part by part marks its parts that only some perceived, and whose words and actions a part is. Those marks are certain: a part only you perceive is known by no one else, a part only some perceive is known by them alone, and whoever speaks or acts in a part was there and knows what they said and did.
 
         - time: when this beat happens, in the story's own words ("Thursday evening"). Keep the last scene's time when the story moves on without saying.
         - newcomers: anyone who comes into the story this beat and is not in the cast, if they matter beyond a passing mention: someone who speaks, acts, is named, or will plausibly be met again. Give each a handle, new1 onward, and use it wherever this answer names them. Someone the cast already has is named by their handle, never added again. A crowd, a passer-by or a voice in the dark is not a newcomer.

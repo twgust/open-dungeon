@@ -6,6 +6,12 @@
     <string name="play_you">YOU</string>
     <string name="play_you_hint">What you do (optional)</string>
     <string name="play_say_hint">What you say aloud</string>
+    <!-- Said to everyone in earshot, as opposed to some alone. -->
+    <string name="play_say_aloud">Aloud</string>
+    <!-- Said to this one person alone, out of others' hearing. %1$s is their name. -->
+    <string name="play_say_only_to">To %1$s</string>
+    <!-- A line said to some alone, on the page. %1$s: their names; %2$s: the line, in quotes. -->
+    <string name="play_said_to">To %1$s, quietly: %2$s</string>
     <string name="play_think_hint">What you think. Nobody hears it</string>
     <string name="play_story_hint">Write what happens next, in the story\'s own words</string>
     <string name="play_mode_do">Do</string>

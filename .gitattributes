@@ -1,0 +1,2 @@
+# Prompt goldens are compared byte for byte, so they keep LF line endings on every checkout, Windows too.
+**/src/test/resources/golden/*.txt text eol=lf

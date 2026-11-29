@@ -16,6 +16,7 @@ import dev.opendungeon.domain.generation.GenerationError
 import dev.opendungeon.domain.story.Beat
 import dev.opendungeon.domain.story.BeatId
 import dev.opendungeon.domain.story.Character
+import dev.opendungeon.domain.story.CharacterId
 import dev.opendungeon.domain.story.Composer
 import dev.opendungeon.domain.story.IdGenerator
 import dev.opendungeon.domain.story.LoreCard
@@ -25,6 +26,7 @@ import dev.opendungeon.domain.story.Story
 import dev.opendungeon.domain.story.StoryId
 import dev.opendungeon.domain.story.StoryRepository
 import dev.opendungeon.domain.story.StoryStyle
+import dev.opendungeon.domain.story.Telling
 import dev.opendungeon.domain.story.TurnMode
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
@@ -227,6 +229,11 @@ internal class DefaultPlaySession(
         current.copy(unsent = current.unsent.copy(mode = mode))
     }
 
+    override fun sayTo(people: Set<CharacterId>) = type { current ->
+        val cast = current.setup.cast.mapTo(HashSet(), Character::id)
+        current.copy(unsent = current.unsent.copy(to = people.filterTo(LinkedHashSet()) { it in cast }))
+    }
+
     override fun advance() = enqueue {
         val current = idle()?.takeIf { it.unsent.composer == null } ?: return@enqueue
         next(current)
@@ -307,7 +314,7 @@ internal class DefaultPlaySession(
             render()
         } else {
             // A stopped request reports no usage, so what it cost is not known here.
-            val after = run.shown.withBeat(run.ask, kept, cost = null)
+            val after = run.shown.withBeat(run.ask, kept, cost = null, telling = run.told, ids)
             keptBy(run, after, Status.Change.Stopped)
         }
     }
@@ -420,12 +427,8 @@ internal class DefaultPlaySession(
     /** The beat after the last one, after the player's turn when they typed one, with their direction. */
     private suspend fun next(current: Story) {
         val turn = current.unsent.turn.trim()
-        val beats = if (turn.isEmpty()) {
-            current.beats
-        } else {
-            current.beats + Beat(BeatId(ids.next()), Beat.Kind.Turn, turn, current.unsent.mode)
-        }
-        val shown = current.copy(beats = beats, guide = null, unsent = current.unsent.copy(turn = ""))
+        val beats = if (turn.isEmpty()) current.beats else current.beats + current.unsent.asBeat(BeatId(ids.next()))
+        val shown = current.copy(beats = beats, guide = null, unsent = current.unsent.copy(turn = "", to = emptySet()))
         startWriting(BeatAsk.Next(guide = current.guide), from = current, shown = shown)
     }
 
@@ -578,11 +581,13 @@ internal class DefaultPlaySession(
         when (progress) {
             is WritingProgress.Writing -> {
                 run.preview = progress.text
+                run.told = progress.telling
                 render()
             }
             is WritingProgress.Written -> {
                 endWriting()
-                val after = run.shown.withBeat(run.ask, progress.text, progress.cost).spending(progress.cost)
+                val after = run.shown.withBeat(run.ask, progress.text, progress.cost, progress.telling, ids)
+                    .spending(progress.cost)
                 val change = if (run.ask is BeatAsk.Again) Status.Change.Rewritten else Status.Change.Added
                 keptBy(run, after, change)
             }
@@ -695,6 +700,7 @@ internal class DefaultPlaySession(
                 enabled = run == null,
                 maxLength = Story.MAX_TURN_LENGTH,
                 mode = shown.unsent.mode,
+                listeners = shown.listeners(),
             ),
             guide = shown.guide?.takeIf { open == null },
             composer = open?.let(::composerOf),
@@ -762,18 +768,15 @@ internal class DefaultPlaySession(
         }
     }
 
-    /** The story with what a model wrote for [ask]: a new beat after the last, or the last beat written again. */
-    private fun Story.withBeat(ask: BeatAsk, text: String, cost: BigDecimal?): Story = when (ask) {
-        is BeatAsk.Next -> copy(beats = beats + Beat(BeatId(ids.next()), Beat.Kind.Narration, text, cost = cost))
-        is BeatAsk.Again -> copy(beats = beats.dropLast(1) + beats.last().rewritten(text, cost))
-    }
-
     /** One run of a model writing [ask], which started on [from] and shows [shown] while it writes. */
     private class Run(val ask: BeatAsk, val from: Story, val shown: Story) {
         lateinit var job: Job
 
         /** What it has written so far. */
         var preview: String? = null
+
+        /** How what it has written so far was told, when the writer records that. */
+        var told: Telling? = null
     }
 
     /** The parts of a story's setup that play reads and never writes. */
@@ -796,6 +799,21 @@ internal class DefaultPlaySession(
 
         /** How many changes can be taken back, one by one: a long evening's worth. */
         const val HISTORY: Int = 100
+    }
+}
+
+/**
+ * The story with what a model wrote for [ask]: a new beat after the last, or the last beat written again, with how
+ * it was told when the writer recorded that.
+ */
+private fun Story.withBeat(ask: BeatAsk, text: String, cost: BigDecimal?, telling: Telling?, ids: IdGenerator): Story {
+    val told = telling?.takeIf { it.text == text }
+    return when (ask) {
+        is BeatAsk.Next -> {
+            val beat = Beat(BeatId(ids.next()), Beat.Kind.Narration, text, cost = cost, tellings = listOfNotNull(told))
+            copy(beats = beats + beat)
+        }
+        is BeatAsk.Again -> copy(beats = beats.dropLast(1) + beats.last().rewritten(text, cost, told))
     }
 }
 
