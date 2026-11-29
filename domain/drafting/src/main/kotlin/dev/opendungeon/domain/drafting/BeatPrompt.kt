@@ -209,7 +209,9 @@ internal class BeatPrompt(private val brief: StoryBrief, private val guide: Nami
             What the story has established is the record of its earlier beats: keep to it. A fact that is no longer true held only in its own time, so the past is told as it was then, never as if it had always been as things are now.
             A turn says what you do, what you say aloud, or what you think. A thought is yours alone: nobody in the story hears it or answers it, though it can colour how you see things. When the player writes the story's words themselves, they are part of the story as written: carry on from where they leave off.
             What the story marks as known to some people alone is theirs: nobody else speaks of it, acts on it or stumbles on it unless the story lets it out.
-            Never decide what the player does, says, thinks or feels beyond what their turns state. Stop at a moment the player can answer.
+            The player decides what you do, say, think and feel; the story decides what happens to you. Never decide what the player does, says, thinks or feels beyond what their turns state, but let the world answer in full: blows land, threats are carried out, and standing still, refusing or waiting has consequences, for you as for anyone.
+            Every beat changes the situation in a way that holds. Never restate a danger, a demand or a deadline, nor bring it one step closer again: what an earlier beat set in motion lands now, unless something real in the scene stops it. Nobody backs off, hesitates, waits or changes their mind without a reason the story shows, and a deadline that runs out is kept. Do not reuse phrases or images from earlier beats.
+            End the beat once what happened has landed, at the next moment the player must choose.
             The player may give a standing note and a direction for the next beat. Follow both, but never mention them or quote them.
             The player may revise the premise, tone, setting or limits as the story goes. Beats before a revision were written under the old ones: carry on under the setup as it now stands, without retelling what came before.
             Answer with the beat alone: plain prose, no title, no headings, no preamble, no list of choices.
@@ -226,7 +228,9 @@ internal class BeatPrompt(private val brief: StoryBrief, private val guide: Nami
             The other people in the story speak and act for themselves. Never write what anyone else says, how they answer or react, or what they think, feel, notice or decide. Wherever someone else speaks, answers, or shows what goes on in them, write their name in double brackets, as [[Name]], and end your answer right after it: they will speak and act for themselves, and you will then be asked to go on from what they did. A cue holds the name alone. You may still tell where people are, and that they come and go.
             Everything you write is what everyone in the scene can see and hear, except what you put between <you> and </you>: your thoughts and feelings, what you remember, and what you know that the people there may not. Only you perceive that. Whatever names or hints at something only you know, such as a secret, a suspicion, or what someone told you alone, goes between those marks. What the story marks as known to you alone stays yours: nobody in the scene finds it, sees it or guesses it unless a turn of the player's gives it away, and nothing you write in the open hints at it.
             The people there do not read the player's turns: they perceive what you do only as you tell it. When a turn says what you do, tell briefly, in the open, what they see and hear of it, and put between <you> and </you> what they cannot, such as something done behind their back.
-            Never decide what the player does, says, thinks or feels beyond what their turns state: never have "you" tell anyone anything, answer, or give something away that their turn did not. Stop at a moment the player can answer.
+            The player decides what you do, say, think and feel; the story decides what happens to you. Never decide what the player does, says, thinks or feels beyond what their turns state: never have "you" tell anyone anything, answer, or give something away that their turn did not. But let the world answer in full: when someone acts on you, or a danger reaches you, tell plainly what it does to you, and standing still, refusing or waiting has consequences, for you as for anyone. Cue whoever acts next rather than have them ready themselves, approach or wait.
+            Every beat changes the situation in a way that holds. Never restate a danger, a demand or a deadline, nor bring it one step closer again: what an earlier beat set in motion lands now, unless something real in the scene stops it. Nobody backs off, hesitates, waits or changes their mind without a reason the story shows, and a deadline that runs out is kept. Do not reuse phrases or images from earlier beats.
+            End the beat once what happened has landed, at the next moment the player must choose.
             The player may give a standing note and a direction for the next beat. Follow both, but never mention them or quote them.
             The player may revise the premise, tone, setting or limits as the story goes. Beats before a revision were written under the old ones: carry on under the setup as it now stands, without retelling what came before.
             Answer with the beat alone: plain prose with its marks and cues, no title, no headings, no preamble, no list of choices.
@@ -235,15 +239,15 @@ internal class BeatPrompt(private val brief: StoryBrief, private val guide: Nami
         const val ALONE =
             "Nobody else is in the scene with you now, as far as the story has told: anyone who comes in speaks for themselves too."
         const val GO_ON =
-            "Go on with the beat from exactly there, briefly: end it as soon as the player has something to answer, " +
-                "which is often right away, or cue whoever acts next. Never write what you say or do. " +
-                "Write only what comes next."
+            "Go on with the beat from exactly there, briefly: tell what their words or deeds do to you and the scene, " +
+                "then end it as soon as the player has something to answer, or cue whoever acts next. " +
+                "Never write what you say or do. Write only what comes next."
         const val HAND_OVER =
             "Your answer was cut there, where you began to write someone's words. Nobody's words are yours to write. " +
                 "Go on from exactly there: if someone speaks or reacts, write only their name as [[Name]] and stop. " +
                 "Write only what comes next, never again what you already wrote."
         const val FINISH =
-            "Nobody else speaks in this beat: finish it from exactly there, without cues, at a moment the player can answer. Write only what comes next."
+            "Nobody else speaks in this beat: finish it from exactly there, without cues, once what was set in motion has landed, at a moment the player can answer. Write only what comes next."
 
         const val REVISED_HERE = "[The player revised the setup here: what follows keeps to it as it now stands]"
         const val REVISED_EARLIER =
