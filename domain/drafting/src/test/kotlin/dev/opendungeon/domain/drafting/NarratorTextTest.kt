@@ -50,6 +50,16 @@ class NarratorTextTest {
     }
 
     @Test
+    fun `a private mark written loosely still marks the passage`() {
+        val text = NarratorText.read("The door opens. <You>You hope.</ you > It is.", finished = true)
+
+        assertEquals(
+            listOf(Told("The door opens."), Told("You hope.", Hearers.You), Told("It is.")),
+            text.parts,
+        )
+    }
+
+    @Test
     fun `paragraphs are kept, and a stray mark never reaches the page`() {
         val text = NarratorText.read("Rain.\n\nThunder.</you> Again.", finished = true, opensParagraph = true)
 
