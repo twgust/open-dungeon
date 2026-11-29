@@ -88,6 +88,7 @@ internal fun Story.beatEntities(): List<BeatEntity> = beats.mapIndexed { index, 
         kind = beat.kind.storageName,
         text = beat.text,
         mode = beat.mode.takeIf { beat.kind == Beat.Kind.Turn }?.storageName,
+        takes = beat.takes.ifEmpty { null },
     )
 }
 
@@ -163,7 +164,9 @@ private val Beat.Kind.storageName: String
 /** An unknown kind is read as the player's own words, so a model can never be asked to write it again. */
 private fun BeatEntity.toBeat(): Beat {
     val kind = Beat.Kind.entries.firstOrNull { it.storageName == kind } ?: Beat.Kind.Turn
-    return Beat(BeatId(id), kind, text, if (kind == Beat.Kind.Turn) modeOf(mode) else TurnMode.Do)
+    // Versions that do not hold the text shown, or hold one twice, are read as best they can be rather than crash.
+    val versions = takes.orEmpty().distinct().takeIf { text in it && it.size > 1 }.orEmpty()
+    return Beat(BeatId(id), kind, text, if (kind == Beat.Kind.Turn) modeOf(mode) else TurnMode.Do, versions)
 }
 
 private val TurnMode.storageName: String

@@ -45,6 +45,14 @@ sealed interface PlayIntent {
 
     data object Undo : PlayIntent
 
+    data object Redo : PlayIntent
+
+    /** The version of the last beat written before the one showing, by its arrow or a swipe. */
+    data object PreviousVersion : PlayIntent
+
+    /** The version written after the one showing, or a new one at the newest, by its arrow or a swipe. */
+    data object NextVersion : PlayIntent
+
     data object TryAgain : PlayIntent
 
     data object DismissFailure : PlayIntent

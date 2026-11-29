@@ -19,6 +19,10 @@
     <string name="play_stop_and_keep">Stop and keep this text</string>
     <string name="play_retry">Retry</string>
     <string name="play_retry_with_reason">Retry with a reason</string>
+    <string name="play_version">%1$d / %2$d</string>
+    <string name="play_version_before">Version before</string>
+    <string name="play_version_after">Version after</string>
+    <string name="play_version_new">Write another version</string>
 
     <string name="play_guide_label">GUIDE FOR THE NEXT BEAT</string>
     <string name="play_guide_help">Not shown in the story. Used once, for the next beat the AI writes, then cleared.</string>
@@ -38,6 +42,10 @@
     <string name="play_edit_saved">Edit saved.</string>
     <string name="play_beat_deleted">Beat deleted.</string>
     <string name="play_undo">Undo</string>
+    <string name="play_redo">Redo</string>
+    <string name="play_version_shown">Version changed.</string>
+    <string name="play_undone">Undone.</string>
+    <string name="play_redone">Redone.</string>
     <string name="play_failed_next">Couldn’t write the next beat.</string>
     <string name="play_failed_again">Couldn’t write the beat again.</string>
     <string name="play_unchanged">Nothing in the story changed.</string>

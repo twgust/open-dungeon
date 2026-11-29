@@ -65,6 +65,12 @@ class PlayViewModelTest {
 
         override fun undo() = record("undo")
 
+        override fun redo() = record("redo")
+
+        override fun previousVersion() = record("previousVersion")
+
+        override fun nextVersion() = record("nextVersion")
+
         override fun tryAgain() = record("tryAgain")
 
         override fun dismissFailure() = record("dismissFailure")
@@ -107,6 +113,9 @@ class PlayViewModelTest {
             PlayIntent.RemoveGuide,
             PlayIntent.Stop,
             PlayIntent.Undo,
+            PlayIntent.Redo,
+            PlayIntent.PreviousVersion,
+            PlayIntent.NextVersion,
             PlayIntent.TryAgain,
             PlayIntent.DismissFailure,
             PlayIntent.Back,
@@ -130,6 +139,9 @@ class PlayViewModelTest {
                 "removeGuide",
                 "stop",
                 "undo",
+                "redo",
+                "previousVersion",
+                "nextVersion",
                 "tryAgain",
                 "dismissFailure",
                 "back",

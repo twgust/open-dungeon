@@ -61,8 +61,21 @@ public interface PlaySession {
     /** Stops the model writing. What it wrote so far is kept, and can be taken back. */
     public fun stop()
 
-    /** Takes back the last change a model or an edit made, as long as nothing changed since. */
+    /**
+     * Takes back the latest change to the beats, one at a time, back through the session: what a model wrote,
+     * an edit, a deletion, another version shown. The turn being typed and the direction stay as the player left
+     * them, unless they are as the change left them.
+     */
     public fun undo()
+
+    /** Makes the latest change taken back again, until a new change is made. */
+    public fun redo()
+
+    /** Shows the version of the last beat written before the one showing. */
+    public fun previousVersion()
+
+    /** Shows the version of the last beat written after the one showing; at the newest, writes another. */
+    public fun nextVersion()
 
     /** Asks again for what last failed. */
     public fun tryAgain()

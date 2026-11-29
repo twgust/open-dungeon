@@ -46,6 +46,9 @@ class PlayViewModel(sessionFactory: PlaySession.Factory) :
         PlayIntent.RemoveGuide -> session.removeGuide()
         PlayIntent.Stop -> session.stop()
         PlayIntent.Undo -> session.undo()
+        PlayIntent.Redo -> session.redo()
+        PlayIntent.PreviousVersion -> session.previousVersion()
+        PlayIntent.NextVersion -> session.nextVersion()
         PlayIntent.TryAgain -> session.tryAgain()
         PlayIntent.DismissFailure -> session.dismissFailure()
         // Choosing a model is the models screen's work; going there is navigation, not a rule.

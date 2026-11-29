@@ -75,7 +75,7 @@ class DefaultStoryRepositoryTest {
         repository.begin(salt, from = DraftId("none"))
         val played = salt.copy(
             beats = salt.beats + Beat(BeatId("b4"), Beat.Kind.Turn, "Where is it?", TurnMode.Say) +
-                Beat(BeatId("b5"), Beat.Kind.Narration, "The key is cold."),
+                Beat(BeatId("b5"), Beat.Kind.Narration, "The key is cold.").rewritten("The key is warm.").showing(0),
             guide = "Maren lies.",
             unsent = Unsent(
                 turn = "She is lying",

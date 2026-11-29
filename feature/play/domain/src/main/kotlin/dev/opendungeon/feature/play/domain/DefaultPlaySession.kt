@@ -92,8 +92,14 @@ internal class DefaultPlaySession(
     /** The model writing a beat, if one is. */
     private var writing: Run? = null
 
-    /** What the last change left for the line above the bar: the way back from it, or its failure. */
+    /** What the last change left for the line above the bar: what it changed, or its failure. */
     private var aftermath: Aftermath? = null
+
+    /** Changes that can be taken back, the latest last. Kept for as long as the session lives. */
+    private val undoable = ArrayDeque<Step>()
+
+    /** Changes taken back that can be made again, the latest taken back last. Any new change clears them. */
+    private val redoable = ArrayDeque<Step>()
 
     private var confirmingLeave = false
 
@@ -235,14 +241,42 @@ internal class DefaultPlaySession(
             render()
         } else {
             val after = run.shown.withBeat(run.ask, kept)
-            commit(before = run.from, after = after, aftermath = keptBy(run, after, Status.Change.Stopped))
+            keptBy(run, after, Status.Change.Stopped)
         }
     }
 
     override fun undo() = enqueue {
-        val kept = aftermath as? Aftermath.Kept ?: return@enqueue
-        val current = idle()?.takeIf { it == kept.after } ?: return@enqueue
-        commit(before = current, after = kept.undo)
+        val current = idle()?.takeIf { it.unsent.composer == null } ?: return@enqueue
+        val step = undoable.lastOrNull()?.takeIf { it.after.beats == current.beats } ?: return@enqueue
+        val after = current.returning(from = step.after, to = step.before)
+        if (commit(before = current, after = after, aftermath = Aftermath.Changed(Status.Change.Undone, after))) {
+            undoable.removeLast()
+            redoable.addLast(step)
+            render()
+        }
+    }
+
+    override fun redo() = enqueue {
+        val current = idle()?.takeIf { it.unsent.composer == null } ?: return@enqueue
+        val step = redoable.lastOrNull()?.takeIf { it.before.beats == current.beats } ?: return@enqueue
+        val after = current.returning(from = step.before, to = step.after)
+        if (commit(before = current, after = after, aftermath = Aftermath.Changed(Status.Change.Redone, after))) {
+            redoable.removeLast()
+            undoable.addLast(step)
+            render()
+        }
+    }
+
+    override fun previousVersion() = enqueue {
+        val current = versioned() ?: return@enqueue
+        val last = current.beats.last()
+        if (last.take > 0) showVersion(current, last.take - 1)
+    }
+
+    override fun nextVersion() = enqueue {
+        val current = versioned() ?: return@enqueue
+        val last = current.beats.last()
+        if (last.take + 1 < last.versions) showVersion(current, last.take + 1) else again(current, reason = null)
     }
 
     override fun tryAgain() = enqueue {
@@ -316,15 +350,41 @@ internal class DefaultPlaySession(
         val after = if (text.isEmpty()) {
             closed.copy(beats = current.beats.filterNot { it.id == edit.beat })
         } else {
-            closed.copy(beats = current.beats.map { if (it.id == edit.beat) it.copy(text = text) else it })
+            closed.copy(beats = current.beats.map { if (it.id == edit.beat) it.edited(text) else it })
         }
         val change = if (text.isEmpty()) Status.Change.BeatDeleted else Status.Change.EditSaved
-        commit(
-            before = current,
-            after = after,
-            aftermath = Aftermath.Kept(undo = closed, after = after, change = change),
-        )
+        keep(before = current, after = after, change = change, undoTo = closed)
     }
+
+    /** The story, when its last beat is one a model wrote and the player may look through its versions. */
+    private fun versioned(): Story? = idle()?.takeIf { it.unsent.composer == null && it.endsOnNarration() }
+
+    private suspend fun showVersion(current: Story, take: Int) {
+        val after = current.copy(beats = current.beats.dropLast(1) + current.beats.last().showing(take))
+        keep(before = current, after = after, change = Status.Change.VersionShown)
+    }
+
+    /**
+     * Commits [after] as a change that can be taken back, to [undoTo]: the story as it was before, with its
+     * composer closed. Making a new change forgets what was taken back.
+     */
+    private suspend fun keep(before: Story, after: Story, change: Status.Change, undoTo: Story = before) {
+        if (!commit(before = before, after = after, aftermath = Aftermath.Changed(change, after))) return
+        undoable.addLast(Step(before = undoTo, after = after))
+        while (undoable.size > HISTORY) undoable.removeFirst()
+        redoable.clear()
+        render()
+    }
+
+    /**
+     * This story with [to]'s beats in place of [from]'s. The direction and the turn go back too, unless the player
+     * changed them since, so taking a beat back never loses what they are typing now.
+     */
+    private fun Story.returning(from: Story, to: Story): Story = copy(
+        beats = to.beats,
+        guide = if (guide == from.guide) to.guide else guide,
+        unsent = unsent.copy(turn = if (unsent.turn == from.unsent.turn) to.unsent.turn else unsent.turn),
+    )
 
     private fun enqueue(action: suspend () -> Unit) {
         actions.trySend(action)
@@ -360,7 +420,7 @@ internal class DefaultPlaySession(
      * change left, and the failure is reported. Any change replaces what the last change left with
      * [aftermath], which is nothing unless the change can be taken back.
      */
-    private suspend fun commit(before: Story, after: Story, aftermath: Aftermath? = null) {
+    private suspend fun commit(before: Story, after: Story, aftermath: Aftermath? = null): Boolean {
         val aftermathBefore = this.aftermath
         this.aftermath = aftermath
         show(after)
@@ -370,6 +430,7 @@ internal class DefaultPlaySession(
             show(before)
             report(PlayFailure.Storage(saved.error))
         }
+        return saved is Outcome.Success
     }
 
     /**
@@ -419,7 +480,7 @@ internal class DefaultPlaySession(
                 endWriting()
                 val after = run.shown.withBeat(run.ask, progress.text)
                 val change = if (run.ask is BeatAsk.Again) Status.Change.Rewritten else Status.Change.Added
-                commit(before = run.from, after = after, aftermath = keptBy(run, after, change))
+                keptBy(run, after, change)
             }
             is WritingProgress.Failed -> {
                 endWriting()
@@ -430,8 +491,8 @@ internal class DefaultPlaySession(
     }
 
     /** Taking back what a run kept returns the story to how it was before the request, its composer closed. */
-    private fun keptBy(run: Run, after: Story, change: Status.Change) =
-        Aftermath.Kept(undo = run.from.withComposer(null), after = after, change = change)
+    private suspend fun keptBy(run: Run, after: Story, change: Status.Change) =
+        keep(before = run.from, after = after, change = change, undoTo = run.from.withComposer(null))
 
     private suspend fun endUnexpectedly(run: Run, cause: Exception) {
         if (writing !== run) return
@@ -531,6 +592,8 @@ internal class DefaultPlaySession(
             guide = shown.guide?.takeIf { open == null },
             composer = open?.let(::composerOf),
             retryOffered = run == null && open == null && story.endsOnNarration(),
+            versions = versionsOf(story, run),
+            history = historyOf(story, run),
             status = statusOf(story, run),
             secondary = if (open != null && run == null) {
                 Secondary.Cancel
@@ -539,6 +602,22 @@ internal class DefaultPlaySession(
             },
             primary = primaryOf(story, run),
             confirmingLeave = confirmingLeave,
+        )
+    }
+
+    /** The last beat's versions, while it can be looked through: nothing writes or covers it. */
+    private fun versionsOf(story: Story, run: Run?): Versions? {
+        val last = story.beats.last()
+        val open = run == null && story.unsent.composer == null && story.endsOnNarration()
+        return if (open && last.versions > 1) Versions(shown = last.take + 1, count = last.versions) else null
+    }
+
+    /** Undo and redo, each while the beats are as the change it would reverse left them, and nothing is open. */
+    private fun historyOf(story: Story, run: Run?): History {
+        val idle = run == null && story.unsent.composer == null
+        return History(
+            undo = idle && undoable.lastOrNull()?.after?.beats == story.beats,
+            redo = idle && redoable.lastOrNull()?.before?.beats == story.beats,
         )
     }
 
@@ -571,8 +650,8 @@ internal class DefaultPlaySession(
                 error = left.error,
                 fix = fixFor(left.error),
             )
-            // The way back shows while the story is as the change left it and no composer covers the line.
-            is Aftermath.Kept -> Status.Changed(left.change).takeIf {
+            // What changed shows while the story is as the change left it and no composer covers the line.
+            is Aftermath.Changed -> Status.Changed(left.change).takeIf {
                 story == left.after &&
                     story.unsent.composer == null
             }
@@ -620,7 +699,7 @@ internal class DefaultPlaySession(
     /** The story with what a model wrote for [ask]: a new beat after the last, or the last beat written again. */
     private fun Story.withBeat(ask: BeatAsk, text: String): Story = when (ask) {
         is BeatAsk.Next -> copy(beats = beats + Beat(BeatId(ids.next()), Beat.Kind.Narration, text))
-        is BeatAsk.Again -> copy(beats = beats.dropLast(1) + beats.last().copy(text = text))
+        is BeatAsk.Again -> copy(beats = beats.dropLast(1) + beats.last().rewritten(text))
     }
 
     /** One run of a model writing [ask], which started on [from] and shows [shown] while it writes. */
@@ -631,10 +710,13 @@ internal class DefaultPlaySession(
         var preview: String? = null
     }
 
+    /** A change that can be taken back: the story [before] it, its composer closed, and as it left it. */
+    private class Step(val before: Story, val after: Story)
+
     /** What the last change left for the line above the bar, until the story changes. */
     private sealed interface Aftermath {
-        /** [after] was kept by a change that can be taken back to [undo]. */
-        data class Kept(val undo: Story, val after: Story, val change: Status.Change) : Aftermath
+        /** [after] was kept by [change]. */
+        data class Changed(val change: Status.Change, val after: Story) : Aftermath
 
         data class Failed(val ask: BeatAsk, val error: DraftingError) : Aftermath
     }
@@ -642,6 +724,9 @@ internal class DefaultPlaySession(
     companion object {
         /** Long enough to span a burst of keystrokes, short enough that little is lost if the app dies. */
         val TYPING_SETTLES: Duration = 400.milliseconds
+
+        /** How many changes can be taken back, one by one: a long evening's worth. */
+        const val HISTORY: Int = 100
     }
 }
 

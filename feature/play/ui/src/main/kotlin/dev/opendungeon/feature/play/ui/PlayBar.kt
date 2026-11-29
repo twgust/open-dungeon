@@ -52,6 +52,7 @@ import dev.opendungeon.core.designsystem.component.InkButton
 import dev.opendungeon.core.designsystem.component.PaperField
 import dev.opendungeon.core.ui.rememberEditedText
 import dev.opendungeon.feature.play.domain.ComposerState
+import dev.opendungeon.feature.play.domain.History
 import dev.opendungeon.feature.play.domain.PlayState
 import dev.opendungeon.feature.play.domain.Primary
 import dev.opendungeon.feature.play.domain.Refusal
@@ -166,7 +167,8 @@ private sealed interface Line {
 
     data class Failed(val failed: Status.Failed) : Line
 
-    data class Changed(val change: Status.Change) : Line
+    /** What just changed, if anything, with the ways back and forth that [history] allows. */
+    data class Changed(val change: Status.Change?, val history: History) : Line
 
     data object Empty : Line
 }
@@ -177,10 +179,11 @@ private fun lineOf(state: PlayState, hint: Refusal?): Line {
     if (status is Status.Writing) return Line.Writing(status.again)
     // An open note or edit has the player's attention; what came before it waits.
     if (state.composer != null) return Line.Empty
+    val history = state.history
     return when (status) {
-        null, is Status.Writing -> Line.Empty
+        null, is Status.Writing -> if (history.undo || history.redo) Line.Changed(null, history) else Line.Empty
         is Status.Failed -> Line.Failed(status)
-        is Status.Changed -> Line.Changed(status.change)
+        is Status.Changed -> Line.Changed(status.change, history)
     }
 }
 
@@ -212,10 +215,17 @@ internal fun StatusLine(state: PlayState, hint: Refusal?, failures: FailureMessa
             is Line.Writing -> WritingNote(line.again)
             is Line.Failed -> FailureNotice(line.failed, failures, onIntent)
             is Line.Changed -> Row(verticalAlignment = Alignment.CenterVertically) {
-                Note(stringResource(line.change.label()), modifier = Modifier.padding(end = 2.dp))
-                GhostTextButton(stringResource(R.string.play_undo), onClick = {
-                    onIntent(PlayIntent.Undo)
-                }, emphasised = true)
+                line.change?.let { Note(stringResource(it.label()), modifier = Modifier.padding(end = 2.dp)) }
+                if (line.history.undo) {
+                    GhostTextButton(stringResource(R.string.play_undo), onClick = {
+                        onIntent(PlayIntent.Undo)
+                    }, emphasised = true)
+                }
+                if (line.history.redo) {
+                    GhostTextButton(stringResource(R.string.play_redo), onClick = {
+                        onIntent(PlayIntent.Redo)
+                    }, emphasised = true)
+                }
             }
             Line.Empty -> Unit
         }
@@ -228,6 +238,9 @@ private fun Status.Change.label(): Int = when (this) {
     Status.Change.Stopped -> R.string.play_stopped
     Status.Change.EditSaved -> R.string.play_edit_saved
     Status.Change.BeatDeleted -> R.string.play_beat_deleted
+    Status.Change.VersionShown -> R.string.play_version_shown
+    Status.Change.Undone -> R.string.play_undone
+    Status.Change.Redone -> R.string.play_redone
 }
 
 @Composable

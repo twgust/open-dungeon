@@ -35,6 +35,10 @@ public data class PlayState(
     val composer: ComposerState?,
     /** Retry and Retry with a reason are offered under the last beat. */
     val retryOffered: Boolean,
+    /** The last beat's versions, to look through, when it was written more than once and can be looked through now. */
+    val versions: Versions? = null,
+    /** Whether the latest change can be taken back, and the latest taken back made again. */
+    val history: History = History(undo = false, redo = false),
     /** The line above the bar. */
     val status: Status?,
     val secondary: Secondary,
@@ -64,6 +68,12 @@ public data class PlayBeat(
         Rewritten,
     }
 }
+
+/** Which of a beat's versions shows: [shown] of [count], counted from 1. */
+public data class Versions(val shown: Int, val count: Int)
+
+/** What undo and redo would do now: [undo] takes back the latest change, [redo] makes the latest taken back again. */
+public data class History(val undo: Boolean, val redo: Boolean)
 
 /** What a model is writing. [text] is `null` until its first words arrive. */
 public data class Writing(val again: Boolean, val text: String?)
@@ -96,13 +106,28 @@ public data class ComposerState(val kind: Kind, val text: String, val maxLength:
 public sealed interface Status {
     public data class Writing(val again: Boolean) : Status
 
-    /** [change] can be taken back with undo. */
+    /** What just changed; [PlayState.history] says whether it can be taken back. */
     public data class Changed(val change: Change) : Status
 
     /** Writing failed and nothing in the story changed. [fix] is what the notice offers. */
     public data class Failed(val again: Boolean, val error: DraftingError, val fix: Fix) : Status
 
-    public enum class Change { Added, Rewritten, Stopped, EditSaved, BeatDeleted }
+    public enum class Change {
+        Added,
+        Rewritten,
+        Stopped,
+        EditSaved,
+        BeatDeleted,
+
+        /** Another version of the last beat shows. */
+        VersionShown,
+
+        /** A change was taken back. */
+        Undone,
+
+        /** A change taken back was made again. */
+        Redone,
+    }
 
     public enum class Fix {
         TryAgain,

@@ -102,7 +102,7 @@ class StoryMigrationTest {
     }
 
     @Test
-    fun `every turn from before modes, and every unsent one, arrives as done`() {
+    fun `every turn from before modes, and every unsent one, arrives as done, and every beat as written once`() {
         helper.createDatabase(NAME, 7).use { db ->
             db.execSQL(
                 "INSERT INTO story (id, genres, limit_desire, limit_violence, unsent_turn, updated_at) " +
@@ -119,10 +119,11 @@ class StoryMigrationTest {
                 assertEquals("I wait.", rows.getString(0))
                 assertTrue(rows.isNull(1))
             }
-            db.query("SELECT text, mode FROM story_beat").use { rows ->
+            db.query("SELECT text, mode, takes FROM story_beat").use { rows ->
                 rows.moveToFirst()
                 assertEquals("I knock.", rows.getString(0))
                 assertTrue(rows.isNull(1))
+                assertTrue(rows.isNull(2))
             }
         }
     }

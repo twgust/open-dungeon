@@ -78,10 +78,48 @@ public data class StorySetup(
 }
 
 /**
- * One passage of the story, set apart from the next on the page.
- * [mode] says how a turn is meant; other beats keep [TurnMode.Do].
+ * One passage of the story, set apart from the next on the page. [mode] says how a turn is meant; other beats keep
+ * [TurnMode.Do].
  */
-public data class Beat(val id: BeatId, val kind: Kind, val text: String, val mode: TurnMode = TurnMode.Do) {
+public data class Beat(
+    val id: BeatId,
+    val kind: Kind,
+    val text: String,
+    val mode: TurnMode = TurnMode.Do,
+    /**
+     * Every version of a beat written more than once, in the order written, each once; [text] is the one in the
+     * story. Empty for a beat written once, which is its own only version.
+     */
+    val takes: List<String> = emptyList(),
+) {
+    init {
+        require(takes.isEmpty() || (text in takes && takes.toSet().size == takes.size)) {
+            "A beat shows one of its versions, and keeps each version once"
+        }
+    }
+
+    /** Which version is shown, from 0, of [versions]. */
+    val take: Int get() = takes.indexOf(text).coerceAtLeast(0)
+
+    /** How many versions there are to choose from: 1 for a beat written once. */
+    val versions: Int get() = takes.size.coerceAtLeast(1)
+
+    /** This beat written again as [again]: the new version is shown, every earlier one kept to go back to. */
+    public fun rewritten(again: String): Beat {
+        val kept = takes.ifEmpty { listOf(text) }
+        return copy(text = again, takes = if (again in kept) kept else kept + again)
+    }
+
+    /** This beat with the version shown worded as [edited], in its place among the others. */
+    public fun edited(edited: String): Beat {
+        if (takes.isEmpty()) return copy(text = edited)
+        val reworded = takes.mapIndexed { index, version -> if (index == take) edited else version }
+        return copy(text = edited, takes = reworded.distinct().takeIf { it.size > 1 }.orEmpty())
+    }
+
+    /** This beat showing version [take] instead; unchanged when there is no such version. */
+    public fun showing(take: Int): Beat = takes.getOrNull(take)?.let { copy(text = it) } ?: this
+
     public enum class Kind {
         /** How the story begins, from story creation. */
         Opening,
