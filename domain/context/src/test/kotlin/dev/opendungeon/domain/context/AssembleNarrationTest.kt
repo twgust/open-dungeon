@@ -122,7 +122,7 @@ class AssembleNarrationTest {
 
         val context = assemble(long)
 
-        assertEquals(Window.BUDGET / 1_000, context.recent.size)
+        assertEquals(ContextBudget.Default.window / 1_000, context.recent.size)
         assertEquals(long.beats.last(), context.recent.last())
     }
 
@@ -192,10 +192,20 @@ class AssembleNarrationTest {
     }
 
     @Test
+    fun `someone met in play is in the setup the narrator is given, until a beat before they came`() = runTest {
+        read(through = 3)
+        val lina = CharacterId("lina")
+        ledgers.append(id, listOf(LedgerOp.Meet(OpId("m"), Source.Scraper(beat(3)), beat(3), lina, "Lina", "a niece")))
+
+        assertEquals(Character(lina, role = "a niece", name = "Lina"), assemble(story(3)).setup.cast.last())
+        assertFalse(assemble(story(3), upTo = 2).setup.cast.any { it.id == lina })
+    }
+
+    @Test
     fun `over budget, facts about the people in the scene are kept first, then the newest`() = runTest {
         val long = story(21)
         read(through = 21)
-        val words = "x".repeat(Recall.BUDGET / 4)
+        val words = "x".repeat(ContextBudget.Default.memory / 4)
         establish(Fact(FactId("old-pip"), "Pip $words", setOf(pip.id), since = Moment.At(beat(3))))
         establish(Fact(FactId("old"), "Old $words", since = Moment.At(beat(5))))
         establish(Fact(FactId("new"), "New $words", since = Moment.At(beat(7))))
@@ -206,5 +216,20 @@ class AssembleNarrationTest {
 
         assertEquals(listOf("Pip", "New", "Newest"), context.memory.map { it.text.substringBefore(' ') })
         assertEquals(1, context.memoryLeftOut)
+    }
+
+    @Test
+    fun `a small model's budget holds fewer beats and facts, and the newest beat always goes in`() = runTest {
+        val long = story(40, length = 1_000)
+        val small = ContextBudget(window = 4_000, memory = 0)
+        read(through = 39)
+        establish(Fact(FactId("pip"), "Pip keeps bees", setOf(pip.id), since = Moment.At(beat(3))))
+
+        val context = assemble(long, budget = small)
+
+        assertEquals(4, context.recent.size)
+        assertTrue(context.memory.isEmpty())
+        assertEquals(1, context.memoryLeftOut)
+        assertEquals(1, assemble(long, budget = ContextBudget(window = 10, memory = 0)).recent.size)
     }
 }

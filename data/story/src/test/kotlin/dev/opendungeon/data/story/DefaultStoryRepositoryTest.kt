@@ -5,6 +5,7 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import app.cash.turbine.test
 import dev.opendungeon.core.database.OpenDungeonDatabase
+import dev.opendungeon.core.model.ModelId
 import dev.opendungeon.core.model.Outcome
 import dev.opendungeon.domain.story.Beat
 import dev.opendungeon.domain.story.BeatId
@@ -15,15 +16,21 @@ import dev.opendungeon.domain.story.ContentLimits
 import dev.opendungeon.domain.story.DraftId
 import dev.opendungeon.domain.story.Feature
 import dev.opendungeon.domain.story.Habit
+import dev.opendungeon.domain.story.LoreCard
+import dev.opendungeon.domain.story.LoreId
+import dev.opendungeon.domain.story.LoreKind
 import dev.opendungeon.domain.story.Phrase
 import dev.opendungeon.domain.story.Property
 import dev.opendungeon.domain.story.Secret
+import dev.opendungeon.domain.story.SetupRevision
 import dev.opendungeon.domain.story.StorageError
 import dev.opendungeon.domain.story.Story
 import dev.opendungeon.domain.story.StoryDraft
 import dev.opendungeon.domain.story.StoryId
 import dev.opendungeon.domain.story.StorySetup
+import dev.opendungeon.domain.story.StoryStyle
 import dev.opendungeon.domain.story.StorySummary
+import dev.opendungeon.domain.story.TurnMode
 import dev.opendungeon.domain.story.Unsent
 import dev.opendungeon.domain.story.Voice
 import kotlinx.coroutines.flow.first
@@ -32,6 +39,7 @@ import org.junit.After
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import java.math.BigDecimal
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNull
@@ -73,10 +81,18 @@ class DefaultStoryRepositoryTest {
     fun `saves keep beats, guide and what is unsent, in order`() = runTest {
         repository.begin(salt, from = DraftId("none"))
         val played = salt.copy(
-            beats = salt.beats + Beat(BeatId("b4"), Beat.Kind.Turn, "I wait.") +
-                Beat(BeatId("b5"), Beat.Kind.Narration, "The key is cold."),
+            beats = salt.beats + Beat(BeatId("b4"), Beat.Kind.Turn, "Where is it?", TurnMode.Say) +
+                Beat(BeatId("b5"), Beat.Kind.Narration, "The key is cold.", cost = BigDecimal("0.0021"))
+                    .rewritten("The key is warm.", BigDecimal("0.000123456789"))
+                    .showing(0),
             guide = "Maren lies.",
-            unsent = Unsent(turn = "I pocket it", composer = Composer.Edit(BeatId("b2"), "You take the key.")),
+            spent = BigDecimal("0.004223456789"),
+            style = StoryStyle(StoryStyle.Length.Long, StoryStyle.Dialogue.Rich, StoryStyle.Pace.Slow, "Keep it wet."),
+            unsent = Unsent(
+                turn = "She is lying",
+                mode = TurnMode.Think,
+                composer = Composer.Edit(BeatId("b2"), "You take the key."),
+            ),
         )
 
         repository.save(played)
@@ -155,6 +171,59 @@ class DefaultStoryRepositoryTest {
     }
 
     @Test
+    fun `a revised setup is saved with play, and its mark is dropped once its beat is gone`() = runTest {
+        repository.begin(salt, from = DraftId("none"))
+        val revision = SetupRevision(
+            premise = "The key was never Maren's.",
+            tone = "told in a hush",
+            setting = "",
+            limits = ContentLimits(ContentLimits.Desire.Unspoken, ContentLimits.Violence.Offstage, "no gore"),
+        )
+        val revised = salt.revised(revision)
+
+        repository.save(revised)
+        assertEquals(revised, repository.story(salt.id).value())
+
+        val shorter = revised.copy(beats = revised.beats.dropLast(1))
+        repository.save(shorter)
+        assertNull(repository.story(salt.id).value()?.revisedAfter)
+    }
+
+    @Test
+    fun `lore cards are written in place or after the others, kept apart from play, and taken off`() = runTest {
+        val mill = LoreCard(LoreId("mill"), LoreKind.Place, "The Old Mill", "Where the river bends")
+        val key = LoreCard(LoreId("key"), LoreKind.Thing, "Maren's key")
+        repository.begin(salt.copy(setup = salt.setup.copy(lore = listOf(mill))), from = DraftId("none"))
+
+        repository.putLore(salt.id, key)
+        repository.putLore(salt.id, mill.copy(name = "The Burned Mill", description = null))
+        // A copy of the story from before the cards changed, as play holds it.
+        repository.save(salt.copy(guide = "Maren lies."))
+        assertEquals(
+            listOf(mill.copy(name = "The Burned Mill", description = null), key),
+            repository.story(salt.id).value()?.setup?.lore,
+        )
+
+        repository.removeLore(salt.id, mill.id)
+        assertEquals(listOf(key), repository.story(salt.id).value()?.setup?.lore)
+        assertIs<Outcome.Success<Unit>>(repository.putLore(StoryId("gone"), key), "a story gone writes nothing")
+    }
+
+    @Test
+    fun `a story's own model is kept apart from play, and taking it back writes it with the model for every story`() =
+        runTest {
+            repository.begin(salt, from = DraftId("none"))
+
+            repository.setModel(salt.id, ModelId("acme/poet"))
+            // A copy of the story from before its model was chosen, as play holds it.
+            repository.save(salt.copy(guide = "Maren lies."))
+            assertEquals(ModelId("acme/poet"), repository.story(salt.id).value()?.model)
+
+            repository.setModel(salt.id, null)
+            assertNull(repository.story(salt.id).value()?.model)
+        }
+
+    @Test
     fun `a trashed story is hidden until restored, and comes back exactly as it was`() = runTest {
         repository.begin(salt, from = DraftId("none"))
         repository.rename(salt.id, "The Salt Key")
@@ -168,6 +237,42 @@ class DefaultStoryRepositoryTest {
         assertEquals(Outcome.Success(Unit), restarted.restore(salt.id))
         assertEquals(salt.copy(title = "The Salt Key"), restarted.story(salt.id).value())
         assertEquals(listOf(salt.id), restarted.stories.first().map(StorySummary::id))
+    }
+
+    @Test
+    fun `a story brought back from a backup is written whole as last played then, and never over one stored`() =
+        runTest {
+            val played = Instant.fromEpochMilliseconds(1_000_000)
+            val lore = salt.copy(
+                setup = salt.setup.copy(lore = listOf(LoreCard(LoreId("gull"), LoreKind.Thing, "The Gull"))),
+                title = "The Salt Key",
+            )
+
+            assertEquals(Outcome.Success(true), repository.bring(lore, played))
+            assertEquals(lore, repository.story(salt.id).value())
+            assertEquals(played, repository.stories.first().single().playedAt)
+
+            repository.trash(salt.id)
+            assertEquals(Outcome.Success(false), repository.bring(lore.copy(guide = "other"), played))
+            repository.restore(salt.id)
+            assertEquals(lore, repository.story(salt.id).value(), "a story in the trash is not overwritten")
+        }
+
+    @Test
+    fun `a story from the cloud is written whole over the one stored, even in the trash`() = runTest {
+        repository.begin(salt, from = DraftId("none"))
+        repository.trash(salt.id)
+        val played = Instant.fromEpochMilliseconds(2_000_000)
+        val newer = salt.copy(
+            setup = salt.setup.copy(lore = listOf(LoreCard(LoreId("gull"), LoreKind.Thing, "The Gull"))),
+            beats = listOf(Beat(BeatId("n1"), Beat.Kind.Opening, "Fog.")),
+            title = "The Fog",
+        )
+
+        assertEquals(Outcome.Success(Unit), repository.overwrite(newer, played))
+
+        assertEquals(newer, repository.story(salt.id).value())
+        assertEquals(played, repository.stories.first().single().playedAt)
     }
 
     @Test

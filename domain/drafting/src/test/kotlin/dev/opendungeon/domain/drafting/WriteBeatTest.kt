@@ -4,6 +4,7 @@ import dev.opendungeon.core.model.DataError
 import dev.opendungeon.domain.context.DefaultAssembleNarration
 import dev.opendungeon.domain.generation.GenerationError
 import dev.opendungeon.domain.generation.TextEvent
+import dev.opendungeon.domain.generation.Usage
 import dev.opendungeon.domain.ledger.Audience
 import dev.opendungeon.domain.ledger.CreationFacts
 import dev.opendungeon.domain.ledger.Fact
@@ -23,15 +24,21 @@ import dev.opendungeon.domain.story.Character
 import dev.opendungeon.domain.story.CharacterId
 import dev.opendungeon.domain.story.DefaultSentenceBuilder
 import dev.opendungeon.domain.story.Habit
+import dev.opendungeon.domain.story.LoreCard
+import dev.opendungeon.domain.story.LoreId
+import dev.opendungeon.domain.story.LoreKind
 import dev.opendungeon.domain.story.Phrase
 import dev.opendungeon.domain.story.Property
 import dev.opendungeon.domain.story.Secret
 import dev.opendungeon.domain.story.Story
 import dev.opendungeon.domain.story.StoryId
 import dev.opendungeon.domain.story.StorySetup
+import dev.opendungeon.domain.story.StoryStyle
+import dev.opendungeon.domain.story.TurnMode
 import dev.opendungeon.domain.story.Voice
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.runTest
+import java.math.BigDecimal
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -160,11 +167,47 @@ class WriteBeatTest {
     }
 
     @Test
+    fun `a model with a small context is given fewer beats, leaving room for its reply`() = runTest {
+        val long = story.copy(
+            beats = story.beats + (4..12).map { n ->
+                val kind = if (n % 2 == 0) Beat.Kind.Turn else Beat.Kind.Narration
+                Beat(BeatId("b$n"), kind, "Beat $n ".padEnd(1_500, '.'))
+            },
+        )
+        val small = drafter.copy(model = drafter.model.copy(contextLength = 8_192))
+        val (generator, write) = writer(done)
+
+        write(long, BeatAsk.Next(), drafter).toList()
+        write(long, BeatAsk.Next(), small).toList()
+
+        val (roomy, tight) = generator.requests.map { request ->
+            (4..12).count { "Beat $it " in request.messages.transcript() }
+        }
+        assertEquals(8, roomy, "Twelve thousand characters of the newest beats")
+        assertEquals(1, tight)
+    }
+
+    @Test
     fun `only a beat a model wrote is written again`() = runTest {
         val (_, write) = writer(done)
         val onTurn = story.copy(beats = story.beats.dropLast(1))
 
         assertFailsWith<IllegalArgumentException> { write(onTurn, BeatAsk.Again(), drafter).toList() }
+    }
+
+    @Test
+    fun `the lore cards are listed after the people, as the player wrote them`() = runTest {
+        val cards = listOf(
+            LoreCard(LoreId("mill"), LoreKind.Place, "The Old Mill", "Burned down the summer Mom left"),
+            LoreCard(LoreId("guild"), LoreKind.Group, "The Ferrymen"),
+        )
+        val ask = prompted(story.copy(setup = story.setup.copy(lore = cards)), BeatAsk.Next())
+
+        assertTrue(
+            "Places, things and lore in the story:\n- The Old Mill (a place): Burned down the summer Mom left\n" +
+                "- The Ferrymen (a group)" in ask,
+        )
+        assertFalse("Places, things and lore" in prompted(story, BeatAsk.Next()), "left out while there are none")
     }
 
     @Test
@@ -183,6 +226,33 @@ class WriteBeatTest {
     @Test
     fun `the prompt for the next beat`() = runTest {
         assertGolden("beat-next", prompted(story, BeatAsk.Next()))
+    }
+
+    @Test
+    fun `the prompt marks each turn as the player meant it`() = runTest {
+        val turns = story.copy(
+            beats = story.beats + listOf(
+                Beat(BeatId("b4"), Beat.Kind.Turn, "Saints don't haggle?", TurnMode.Say),
+                Beat(BeatId("b5"), Beat.Kind.Narration, "Maren laughs once."),
+                Beat(BeatId("b6"), Beat.Kind.Turn, "She is counting the coins again.", TurnMode.Think),
+                Beat(BeatId("b7"), Beat.Kind.Narration, "The rain eases."),
+                Beat(BeatId("b8"), Beat.Kind.Turn, "A bell rings out over the flats.", TurnMode.Story),
+            ),
+        )
+        assertGolden("beat-modes", prompted(turns, BeatAsk.Next()))
+    }
+
+    @Test
+    fun `the prompt carries the story's style and the player's standing note`() = runTest {
+        val styled = story.copy(
+            style = StoryStyle(
+                length = StoryStyle.Length.Long,
+                dialogue = StoryStyle.Dialogue.Rich,
+                pace = StoryStyle.Pace.Slow,
+                note = "Keep Maren's lines short.",
+            ),
+        )
+        assertGolden("beat-styled", prompted(styled, BeatAsk.Next(guide = "Maren lies about the coins.")))
     }
 
     @Test
@@ -276,5 +346,34 @@ class WriteBeatTest {
         assertFalse("Maren gave Alex the key" in transcript)
         assertFalse("a girl" in transcript)
         assertTrue("- Body: a boy" in transcript)
+    }
+
+    @Test
+    fun `a written beat carries what OpenRouter charged for it`() = runTest {
+        val usage = Usage(promptTokens = 900, completionTokens = 120, cost = BigDecimal("0.0042"))
+        val (_, write) = writer(TextEvent.Delta("The key is cold."), TextEvent.Completed(usage, cutOff = false))
+
+        assertEquals(
+            WritingProgress.Written("The key is cold.", BigDecimal("0.0042")),
+            write(story, BeatAsk.Next(), drafter).toList().last(),
+        )
+    }
+
+    @Test
+    fun `a revision of the setup is marked after the beat it followed`() = runTest {
+        val transcript = prompted(story.copy(revisedAfter = BeatId("b2")), BeatAsk.Next())
+
+        val mark = "You lay your hand over hers, on the key.\n\n[The player revised the setup here"
+        assertTrue(mark in transcript)
+        assertFalse("since the earliest beats" in transcript)
+    }
+
+    @Test
+    fun `a revision before the beats in view is said before them`() = runTest {
+        val long = story.copy(
+            beats = (1..40).map { Beat(BeatId("b$it"), Beat.Kind.Narration, "Beat $it. " + "x".repeat(500)) },
+            revisedAfter = BeatId("b1"),
+        )
+        assertTrue("The player revised the setup since the earliest beats" in prompted(long, BeatAsk.Next()))
     }
 }

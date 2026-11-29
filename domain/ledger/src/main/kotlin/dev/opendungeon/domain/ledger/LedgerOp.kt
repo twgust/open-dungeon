@@ -7,7 +7,7 @@ import dev.opendungeon.domain.story.CharacterId
  * One entry in a story's ledger log. The log is append-only: the ledger is folded from it, and nothing that
  * reads a character ever writes a fact directly.
  *
- * The first three ops are things that happen in the story. The rest are corrections: they change the record of
+ * The first four ops are things that happen in the story. The rest are corrections: they change the record of
  * what happened without happening in the story themselves, so they carry no moment of their own.
  */
 public sealed interface LedgerOp {
@@ -28,6 +28,23 @@ public sealed interface LedgerOp {
     ) : LedgerOp
 
     public data class Establish(override val id: OpId, override val source: Source, val fact: Fact) : LedgerOp
+
+    /**
+     * Someone the setup did not cast comes into the story at [beat]: [person] is who later ops name them by. They
+     * are among the story's people from then on, until the player writes their card, which keeps them for good.
+     */
+    public data class Meet(
+        override val id: OpId,
+        override val source: Source,
+        val beat: BeatId,
+        val person: CharacterId,
+        val name: String?,
+        val role: String?,
+    ) : LedgerOp {
+        init {
+            require(!name.isNullOrBlank() || !role.isNullOrBlank()) { "Someone met has a name or a role" }
+        }
+    }
 
     public data class Perceive(override val id: OpId, override val source: Source, val perception: Perception) :
         LedgerOp
@@ -73,6 +90,6 @@ public sealed interface Source {
 /** Whether [this] changes the record rather than adding to the story. */
 public val LedgerOp.isCorrection: Boolean
     get() = when (this) {
-        is LedgerOp.Scene, is LedgerOp.Establish, is LedgerOp.Perceive -> false
+        is LedgerOp.Scene, is LedgerOp.Establish, is LedgerOp.Perceive, is LedgerOp.Meet -> false
         is LedgerOp.Amend, is LedgerOp.Redate, is LedgerOp.Retract, is LedgerOp.Unperceive, is LedgerOp.Confirm -> true
     }

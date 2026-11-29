@@ -9,6 +9,7 @@ import dev.opendungeon.core.database.model.RankingDao
 import dev.opendungeon.core.database.model.SetupDao
 import dev.opendungeon.core.database.play.StoryDao
 import dev.opendungeon.core.database.story.StoryDraftDao
+import dev.opendungeon.core.database.sync.SyncMarkDao
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.BindingContainer
 import dev.zacsweers.metro.ContributesTo
@@ -44,4 +45,7 @@ public object DatabaseBindings {
 
     @Provides
     public fun provideLedgerDao(database: OpenDungeonDatabase): LedgerDao = database.ledgerDao()
+
+    @Provides
+    public fun provideSyncMarkDao(database: OpenDungeonDatabase): SyncMarkDao = database.syncMarkDao()
 }

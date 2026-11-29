@@ -21,6 +21,7 @@ import dev.opendungeon.domain.ledger.Source
 import dev.opendungeon.domain.ledger.StoryTime
 import dev.opendungeon.domain.story.BeatId
 import dev.opendungeon.domain.story.CharacterId
+import dev.opendungeon.domain.story.LoreId
 import dev.opendungeon.domain.story.StorageError
 import dev.opendungeon.domain.story.StoryId
 import kotlinx.coroutines.flow.first
@@ -84,7 +85,11 @@ class DefaultLedgerRepositoryTest {
             LedgerOp.Scene(OpId("1"), Source.Scraper(dawn), dawn, StoryTime("Sunday, dawn"), setOf(helga), "12:345"),
             LedgerOp.Scene(OpId("2"), Source.Scraper(noon), noon, null, emptySet()),
             LedgerOp.Establish(OpId("3"), Source.Scraper(dawn), girl),
-            LedgerOp.Establish(OpId("4"), Source.Creation, Fact(FactId("fair"), "The fair was Saturday")),
+            LedgerOp.Establish(
+                OpId("4"),
+                Source.Creation,
+                Fact(FactId("fair"), "The fair was Saturday", concerns = setOf(LoreId("square"), LoreId("fair"))),
+            ),
             LedgerOp.Perceive(OpId("5"), Source.Scraper(dawn), told),
             LedgerOp.Perceive(
                 OpId("6"),
@@ -103,6 +108,8 @@ class DefaultLedgerRepositoryTest {
             LedgerOp.Retract(OpId("12"), Source.Player, FactId("fair")),
             LedgerOp.Unperceive(OpId("13"), Source.Player, PerceptionId("p1")),
             LedgerOp.Confirm(OpId("14"), Source.Player, PerceptionId("p1")),
+            LedgerOp.Meet(OpId("15"), Source.Scraper(noon), noon, CharacterId("lina"), "Lina", "the neighbour's niece"),
+            LedgerOp.Meet(OpId("16"), Source.Scraper(noon), noon, CharacterId("guard"), null, "a guard"),
         )
 
         assertEquals(Outcome.Success(Unit), repository.append(story, ops.take(5)))
@@ -126,6 +133,15 @@ class DefaultLedgerRepositoryTest {
             repository.forget(story, setOf(dawn, noon))
             assertEquals(listOf("mine"), awaitItem().map { it.id.value }, "the player's ops are never forgotten")
         }
+    }
+
+    @Test
+    fun `a log replaced whole holds only what replaced it`() = runTest {
+        repository.append(story, listOf(scraped(dawn, "a"), scraped(noon, "b")))
+
+        assertEquals(Outcome.Success(Unit), repository.replace(story, listOf(scraped(noon, "b"), scraped(dawn, "c"))))
+
+        assertEquals(listOf("b", "c"), repository.log(story).first().map { it.id.value })
     }
 
     @Test

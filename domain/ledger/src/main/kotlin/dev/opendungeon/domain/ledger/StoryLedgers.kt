@@ -11,8 +11,16 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 
-/** A story with its ledger, as of the same moment. */
-public data class StoryLedger(val story: Story, val ledger: Ledger) {
+/**
+ * A story with its ledger, as of the same moment. The story's cast includes the people met in play, after those
+ * the setup cast, so everyone the story has brought in can be shown and edited alike.
+ */
+public data class StoryLedger(
+    val story: Story,
+    val ledger: Ledger,
+    /** Those of the cast that only the ledger brought in: met in play, with no card of their own yet. */
+    val met: Set<CharacterId> = emptySet(),
+) {
     /** The protagonist: the one the story calls "you". */
     val you: CharacterId get() = ledger.you
 }
@@ -30,7 +38,12 @@ public class DefaultStoryLedgers(private val stories: StoryRepository, private v
 
     override fun invoke(story: StoryId): Flow<StoryLedger?> =
         combine(stories.observe(story), ledgers.log(story)) { read, log ->
-            read?.let { StoryLedger(it, fold(it, log)) }
+            read?.let {
+                val ledger = fold(it, log)
+                val setup = it.setup.withNewcomers(ledger)
+                val met = setup.cast.drop(it.setup.cast.size).mapTo(LinkedHashSet()) { person -> person.id }
+                StoryLedger(it.copy(setup = setup), ledger, met)
+            }
         }.distinctUntilChanged { old, new -> old?.story == new?.story && old?.ledger === new?.ledger }
 
     public companion object {

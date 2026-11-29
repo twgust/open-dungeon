@@ -36,9 +36,40 @@ public interface StoryDao {
     public suspend fun begin(stored: StoredStory, draftId: String) {
         upsertStory(stored.story)
         insertCharacters(stored.characters)
+        upsertLore(stored.lore)
         upsertBeats(stored.beats)
         deleteDraft(draftId)
     }
+
+    /**
+     * Writes [stored] whole, people, lore and beats, unless a story with its id is stored, in the trash or not, in one
+     * transaction. Returns whether it was written.
+     */
+    @Transaction
+    public suspend fun bring(stored: StoredStory): Boolean {
+        if (exists(stored.story.id)) return false
+        upsertStory(stored.story)
+        insertCharacters(stored.characters)
+        upsertLore(stored.lore)
+        upsertBeats(stored.beats)
+        return true
+    }
+
+    /**
+     * Writes [stored] whole in place of the story with its id, in the trash or not, in one transaction. Everything the
+     * story held goes with its row, its ledger included, so the caller writes the log that belongs with it next.
+     */
+    @Transaction
+    public suspend fun overwrite(stored: StoredStory) {
+        deleteStory(stored.story.id)
+        upsertStory(stored.story)
+        insertCharacters(stored.characters)
+        upsertLore(stored.lore)
+        upsertBeats(stored.beats)
+    }
+
+    @Query("DELETE FROM story WHERE id = :id")
+    public suspend fun deleteStory(id: String)
 
     /**
      * Writes a story's row and only the beats that changed, in one transaction, leaving its people as they
@@ -77,6 +108,9 @@ public interface StoryDao {
     @Query("UPDATE story SET title = :title WHERE id = :id AND title IS NULL")
     public suspend fun nameIfUntitled(id: String, title: String)
 
+    @Query("UPDATE story SET model_id = :model WHERE id = :id")
+    public suspend fun setModel(id: String, model: String?)
+
     @Query("UPDATE story SET deleted_at = :at WHERE id = :id")
     public suspend fun trash(id: String, at: Long)
 
@@ -100,6 +134,51 @@ public interface StoryDao {
         val stored = character(storyId, id) ?: return false
         return updateCharacter(edit(stored)) > 0
     }
+
+    /**
+     * Adds one person at the end of [slot], in one transaction so two adds never take the same place. Returns whether
+     * they were added: someone already stored with [person]'s id is left as they are.
+     */
+    @Transaction
+    public suspend fun addCharacter(
+        storyId: String,
+        slot: String,
+        id: String,
+        person: (position: Int) -> StoryCharacterEntity,
+    ): Boolean {
+        if (character(storyId, id) != null) return false
+        insertCharacters(listOf(person(nextPosition(storyId, slot))))
+        return true
+    }
+
+    /**
+     * Writes [card] in place of the lore card with its id, or adds it after the others, in one transaction so two
+     * adds never take the same place. [card] is given its position. Nothing is written for a story no longer stored.
+     */
+    @Transaction
+    public suspend fun putLore(storyId: String, id: String, card: (position: Int) -> StoryLoreEntity) {
+        if (!exists(storyId)) return
+        val position = lore(storyId, id)?.position ?: nextLorePosition(storyId)
+        upsertLore(listOf(card(position)))
+    }
+
+    @Query("SELECT EXISTS(SELECT 1 FROM story WHERE id = :id)")
+    public suspend fun exists(id: String): Boolean
+
+    @Query("SELECT * FROM story_lore WHERE story_id = :storyId AND id = :id")
+    public suspend fun lore(storyId: String, id: String): StoryLoreEntity?
+
+    @Query("SELECT COALESCE(MAX(position) + 1, 0) FROM story_lore WHERE story_id = :storyId")
+    public suspend fun nextLorePosition(storyId: String): Int
+
+    @Upsert
+    public suspend fun upsertLore(cards: List<StoryLoreEntity>)
+
+    @Query("DELETE FROM story_lore WHERE story_id = :storyId AND id = :id")
+    public suspend fun removeLore(storyId: String, id: String)
+
+    @Query("SELECT COALESCE(MAX(position) + 1, 0) FROM story_character WHERE story_id = :storyId AND slot = :slot")
+    public suspend fun nextPosition(storyId: String, slot: String): Int
 
     @Query("SELECT * FROM story_character WHERE story_id = :storyId AND id = :id")
     public suspend fun character(storyId: String, id: String): StoryCharacterEntity?

@@ -1,6 +1,7 @@
 package dev.opendungeon.feature.cast.domain
 
 import dev.opendungeon.core.model.Outcome
+import dev.opendungeon.core.model.map
 import dev.opendungeon.domain.ledger.Audience
 import dev.opendungeon.domain.ledger.Fact
 import dev.opendungeon.domain.ledger.FactId
@@ -14,6 +15,7 @@ import dev.opendungeon.domain.ledger.PerceptionId
 import dev.opendungeon.domain.ledger.Source
 import dev.opendungeon.domain.ledger.StoryLedger
 import dev.opendungeon.domain.ledger.StoryLedgers
+import dev.opendungeon.domain.story.Character
 import dev.opendungeon.domain.story.CharacterId
 import dev.opendungeon.domain.story.IdGenerator
 import dev.opendungeon.domain.story.Property
@@ -38,8 +40,8 @@ public enum class Verb {
 }
 
 /**
- * The people of a story, to look at and to change. Sheets follow the story and its ledger as both change, play
- * included. Every change is the player's and goes into the ledger log or the card; nothing is overwritten that
+ * The people of a story, to look at and to change, and the places, things and lore it keeps cards for, to look at;
+ * [LoreBook] changes those. Sheets follow the story and its ledger as both change, play included. Every change is the player's and goes into the ledger log or the card; nothing is overwritten that
  * the story could still need. Changes do nothing when what they name is gone.
  */
 public interface CastBook {
@@ -51,8 +53,17 @@ public interface CastBook {
      */
     public fun person(story: StoryId, person: CharacterId, at: Int?, authorView: Boolean): Flow<PersonSheet?>
 
-    /** Writes [text] over [person]'s card. How they started, their properties and secret, is left to the ledger. */
+    /**
+     * Writes [text] over [person]'s card. How they started, their properties and secret, is left to the ledger. Someone
+     * met in play has no card yet: writing one keeps them, and from then on they are cast like anyone the setup named.
+     */
     public suspend fun editCard(story: StoryId, person: CharacterId, text: CardText): Outcome<Unit, StorageError>
+
+    /**
+     * Brings someone new into the story's cast, called [name] or known as [role], and gives their id; `null` when
+     * both are blank or the story is gone. What becomes true of them is the story's, or the player's on their sheet.
+     */
+    public suspend fun addPerson(story: StoryId, name: String, role: String): Outcome<CharacterId?, StorageError>
 
     /**
      * Sets [person]'s property [label] to [value]. Fixing the record rewords the value they hold now, or, when
@@ -103,7 +114,19 @@ public class DefaultCastBook(
     override suspend fun editCard(story: StoryId, person: CharacterId, text: CardText): Outcome<Unit, StorageError> {
         val read = current(story) ?: return done
         val card = read.story.setup.people.firstOrNull { it.id == person } ?: return done
-        return stories.updateCard(story, text.applyTo(card))
+        return if (person in
+            read.met
+        ) {
+            stories.addPerson(story, text.applyTo(card))
+        } else {
+            stories.updateCard(story, text.applyTo(card))
+        }
+    }
+
+    override suspend fun addPerson(story: StoryId, name: String, role: String): Outcome<CharacterId?, StorageError> {
+        if ((name.isBlank() && role.isBlank()) || current(story) == null) return Outcome.Success(null)
+        val card = CardText(name = name, role = role).applyTo(Character(CharacterId(ids.next())))
+        return stories.addPerson(story, card).map { card.id }
     }
 
     override suspend fun setProperty(

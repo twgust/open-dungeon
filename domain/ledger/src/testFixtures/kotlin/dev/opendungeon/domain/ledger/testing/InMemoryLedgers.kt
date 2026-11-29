@@ -38,6 +38,9 @@ public class InMemoryLedgers(initial: Map<StoryId, List<LedgerOp>> = emptyMap())
             log.filterNot { it.readFrom(setOf(beat)) } + ops
         }
 
+    override suspend fun replace(story: StoryId, ops: List<LedgerOp>): Outcome<Unit, StorageError> =
+        write(story, "replace ${story.value}: ${ops.size}") { ops }
+
     override suspend fun forget(story: StoryId, beats: Set<BeatId>): Outcome<Unit, StorageError> =
         write(story, "forget ${story.value}: ${beats.map { it.value }.sorted().joinToString()}") { log ->
             log.filterNot { it.readFrom(beats) }

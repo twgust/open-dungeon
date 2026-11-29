@@ -26,6 +26,16 @@ public interface LedgerDao {
         append(ops)
     }
 
+    @Query("DELETE FROM ledger_op WHERE story_id = :storyId")
+    public suspend fun clear(storyId: String)
+
+    /** [storyId]'s whole log goes and [ops] take its place, in one transaction. */
+    @Transaction
+    public suspend fun replace(storyId: String, ops: List<LedgerOpEntity>) {
+        clear(storyId)
+        append(ops)
+    }
+
     @Transaction
     public suspend fun forgetAll(storyId: String, beatIds: Set<String>) {
         beatIds.forEach { forget(storyId, it) }

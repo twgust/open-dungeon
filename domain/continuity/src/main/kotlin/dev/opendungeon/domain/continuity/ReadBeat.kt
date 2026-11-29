@@ -11,6 +11,7 @@ import dev.opendungeon.domain.story.Beat
 import dev.opendungeon.domain.story.BeatId
 import dev.opendungeon.domain.story.IdGenerator
 import dev.opendungeon.domain.story.Story
+import dev.opendungeon.domain.story.TurnMode
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.Inject
@@ -37,8 +38,10 @@ public interface ReadBeat {
          */
         public fun digest(story: Story, beat: BeatId): String? {
             val index = story.beats.indexOfFirst { it.id == beat }.takeIf { it >= 0 } ?: return null
-            val turn = story.beats.getOrNull(index - 1)?.takeIf { it.kind == Beat.Kind.Turn }?.text.orEmpty()
-            val words = turn + "\u0000" + story.beats[index].text
+            val turn = story.beats.getOrNull(index - 1)?.takeIf { it.kind == Beat.Kind.Turn }
+            // A turn meant as done marks nothing, so beats read before turns had modes keep their marks.
+            val mode = turn?.mode?.takeIf { it != TurnMode.Do }?.let { "${it.name}\u0000" }.orEmpty()
+            val words = mode + turn?.text.orEmpty() + "\u0000" + story.beats[index].text
             return "${words.length}:${Integer.toHexString(words.hashCode())}"
         }
     }

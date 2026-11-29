@@ -17,3 +17,15 @@ public fun StorySetup.asOf(ledger: Ledger, at: Point = ledger.now): StorySetup {
     )
     return copy(protagonist = protagonist?.now(), cast = cast.map { it.now() })
 }
+
+/**
+ * This setup with the people [ledger] met in play by [at] added at the end of the cast, each as the reader named
+ * them. Someone already among the setup's people, because the player wrote their card, is not added twice.
+ */
+public fun StorySetup.withNewcomers(ledger: Ledger, at: Point = ledger.now): StorySetup {
+    val known = people.mapTo(HashSet()) { it.id }
+    val met = ledger.newcomers
+        .filter { it.at <= at && it.id !in known }
+        .map { Character(id = it.id, role = it.role, name = it.name) }
+    return if (met.isEmpty()) this else copy(cast = cast + met)
+}

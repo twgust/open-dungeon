@@ -1,14 +1,19 @@
 package dev.opendungeon.feature.play.ui
 
+import dev.opendungeon.domain.assistant.AssistantState
+import dev.opendungeon.domain.assistant.ProposalId
 import dev.opendungeon.domain.story.BeatId
+import dev.opendungeon.domain.story.SetupRevision
 import dev.opendungeon.domain.story.StoryId
+import dev.opendungeon.domain.story.StoryStyle
+import dev.opendungeon.domain.story.TurnMode
 import dev.opendungeon.feature.play.domain.LeaveAnswer
 import dev.opendungeon.feature.play.domain.Play
 import dev.opendungeon.feature.play.domain.PlayFailure
 import dev.opendungeon.feature.play.domain.Refusal
 
-/** What the play screen renders: the session's own state, already decided. */
-data class PlayUiState(val play: Play)
+/** What the play screen renders: the session's own state and the assistant's beside it, both already decided. */
+data class PlayUiState(val play: Play, val assistant: AssistantState = AssistantState())
 
 /** Everything the player does on the play screen, said as it happened. */
 sealed interface PlayIntent {
@@ -16,6 +21,9 @@ sealed interface PlayIntent {
     data class Open(val story: StoryId) : PlayIntent
 
     data class TypeTurn(val text: String) : PlayIntent
+
+    /** The next turn is meant as [mode]: done, said, thought, or the story itself. */
+    data class ChooseMode(val mode: TurnMode) : PlayIntent
 
     /** Continue, or Send when a turn is typed. */
     data object Advance : PlayIntent
@@ -36,10 +44,26 @@ sealed interface PlayIntent {
 
     data object RemoveGuide : PlayIntent
 
+    /** Every beat from now on is written in [style]. */
+    data class SetStyle(val style: StoryStyle) : PlayIntent
+
+    /** Every beat from now on is written under the setup as [revision] has it. */
+    data class ReviseSetup(val revision: SetupRevision) : PlayIntent
+
+    data object DismissRecap : PlayIntent
+
     /** By the Stop button or by tapping the text being written. */
     data object Stop : PlayIntent
 
     data object Undo : PlayIntent
+
+    data object Redo : PlayIntent
+
+    /** The version of the last beat written before the one showing, by its arrow or a swipe. */
+    data object PreviousVersion : PlayIntent
+
+    /** The version written after the one showing, or a new one at the newest, by its arrow or a swipe. */
+    data object NextVersion : PlayIntent
 
     data object TryAgain : PlayIntent
 
@@ -48,12 +72,28 @@ sealed interface PlayIntent {
     /** The failure says another model would help. */
     data object ChooseModel : PlayIntent
 
+    /** Choose the model this story alone is written with, or let it use the one for every story again. */
+    data object ChooseStoryModel : PlayIntent
+
     /** Open the story's people, to see and change who they are and what they know. */
     data object OpenPeople : PlayIntent
 
     data object Back : PlayIntent
 
     data class AnswerLeave(val answer: LeaveAnswer) : PlayIntent
+
+    /** The player asks the assistant for a change, in their own words. */
+    data class Ask(val text: String) : PlayIntent
+
+    data class Approve(val proposal: ProposalId) : PlayIntent
+
+    data class Reject(val proposal: ProposalId) : PlayIntent
+
+    /** Stop the assistant's request under way. */
+    data object StopAssisting : PlayIntent
+
+    /** Put away what the assistant noted. */
+    data object DismissAssistantNotice : PlayIntent
 }
 
 sealed interface PlayEffect {
@@ -62,6 +102,9 @@ sealed interface PlayEffect {
 
     /** Open the models, to choose the one that writes. The story stays open beneath. */
     data object OpenModels : PlayEffect
+
+    /** Open the choice of the model this story is written with. The story stays open beneath. */
+    data object OpenStoryModel : PlayEffect
 
     /** Open the story's people. The story stays open beneath. */
     data object OpenPeople : PlayEffect

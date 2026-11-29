@@ -1,10 +1,16 @@
 package dev.opendungeon.feature.play.domain
 
+import dev.opendungeon.domain.context.Recap
 import dev.opendungeon.domain.drafting.DraftingError
 import dev.opendungeon.domain.story.Beat
 import dev.opendungeon.domain.story.BeatId
+import dev.opendungeon.domain.story.ContentLimits
+import dev.opendungeon.domain.story.SetupRevision
 import dev.opendungeon.domain.story.StorageError
 import dev.opendungeon.domain.story.StoryId
+import dev.opendungeon.domain.story.StoryStyle
+import dev.opendungeon.domain.story.TurnMode
+import java.math.BigDecimal
 
 /** Where opening the story stands. */
 public sealed interface Play {
@@ -34,16 +40,36 @@ public data class PlayState(
     val composer: ComposerState?,
     /** Retry and Retry with a reason are offered under the last beat. */
     val retryOffered: Boolean,
+    /** The last beat's versions, to look through, when it was written more than once and can be looked through now. */
+    val versions: Versions? = null,
+    /** Whether the latest change can be taken back, and the latest taken back made again. */
+    val history: History = History(undo = false, redo = false),
     /** The line above the bar. */
     val status: Status?,
     val secondary: Secondary,
     val primary: Primary,
+    /** How the story's beats are written, to show and change. Changing it is offered while nothing writes. */
+    val style: StoryStyle = StoryStyle(),
+    /** The model that writes the story, while one can; `null` while none is chosen or offered. */
+    val model: ModelLine? = null,
+    /** What writing has cost, once anything did. */
+    val cost: Cost? = null,
+    /** The story's revisable choices as they stand, to revise from. */
+    val setup: SetupRevision = SetupRevision("", "", "", ContentLimits()),
+    /** Where the story stood when the player left it, on return after a break, until put away or the story moves. */
+    val recap: Recap? = null,
     /** Back was pressed while a model writes: leaving stops it, so the player is asked first. */
     val confirmingLeave: Boolean = false,
 )
 
-/** A beat as shown. */
-public data class PlayBeat(val id: BeatId, val kind: Beat.Kind, val text: String, val look: Look) {
+/** A beat as shown. [mode] says how a turn was meant, so the page can set a line said apart from a thought. */
+public data class PlayBeat(
+    val id: BeatId,
+    val kind: Beat.Kind,
+    val text: String,
+    val look: Look,
+    val mode: TurnMode = TurnMode.Do,
+) {
     public enum class Look {
         Plain,
 
@@ -58,11 +84,34 @@ public data class PlayBeat(val id: BeatId, val kind: Beat.Kind, val text: String
     }
 }
 
+/** The model that writes the story by [name]; [own] when the player chose it for this story alone. */
+public data class ModelLine(val name: String, val own: Boolean)
+
+/**
+ * What writing cost, in USD: [lastBeat] for every version of the last beat, `null` when the player wrote it or
+ * OpenRouter never said, and [story] for every beat in play so far, taken back or not.
+ */
+public data class Cost(val lastBeat: BigDecimal?, val story: BigDecimal)
+
+/** Which of a beat's versions shows: [shown] of [count], counted from 1. */
+public data class Versions(val shown: Int, val count: Int)
+
+/** What undo and redo would do now: [undo] takes back the latest change, [redo] makes the latest taken back again. */
+public data class History(val undo: Boolean, val redo: Boolean)
+
 /** What a model is writing. [text] is `null` until its first words arrive. */
 public data class Writing(val again: Boolean, val text: String?)
 
-/** The player's next turn. [enabled] is false while a model writes, so a turn is never typed into a send. */
-public data class TurnField(val text: String, val enabled: Boolean, val maxLength: Int)
+/**
+ * The player's next turn, and how it is meant. [enabled] is false while a model writes, so a turn is never typed
+ * into a send, nor its mode changed under it.
+ */
+public data class TurnField(
+    val text: String,
+    val enabled: Boolean,
+    val maxLength: Int,
+    val mode: TurnMode = TurnMode.Do,
+)
 
 public data class ComposerState(val kind: Kind, val text: String, val maxLength: Int) {
     public enum class Kind {
@@ -81,13 +130,28 @@ public data class ComposerState(val kind: Kind, val text: String, val maxLength:
 public sealed interface Status {
     public data class Writing(val again: Boolean) : Status
 
-    /** [change] can be taken back with undo. */
+    /** What just changed; [PlayState.history] says whether it can be taken back. */
     public data class Changed(val change: Change) : Status
 
     /** Writing failed and nothing in the story changed. [fix] is what the notice offers. */
     public data class Failed(val again: Boolean, val error: DraftingError, val fix: Fix) : Status
 
-    public enum class Change { Added, Rewritten, Stopped, EditSaved, BeatDeleted }
+    public enum class Change {
+        Added,
+        Rewritten,
+        Stopped,
+        EditSaved,
+        BeatDeleted,
+
+        /** Another version of the last beat shows. */
+        VersionShown,
+
+        /** A change was taken back. */
+        Undone,
+
+        /** A change taken back was made again. */
+        Redone,
+    }
 
     public enum class Fix {
         TryAgain,

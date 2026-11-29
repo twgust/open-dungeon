@@ -22,6 +22,9 @@ public interface LedgerRepository {
     /** Puts [ops] in place of what the scraper read in [beat], in one go, so the ledger never shows both or neither. */
     public suspend fun reread(story: StoryId, beat: BeatId, ops: List<LedgerOp>): Outcome<Unit, StorageError>
 
+    /** Puts [ops] in place of [story]'s whole log, in one go: for a story brought whole from elsewhere. */
+    public suspend fun replace(story: StoryId, ops: List<LedgerOp>): Outcome<Unit, StorageError>
+
     /** Drops what the scraper read in [beats]: they were taken back or are being written again. */
     public suspend fun forget(story: StoryId, beats: Set<BeatId>): Outcome<Unit, StorageError>
 }

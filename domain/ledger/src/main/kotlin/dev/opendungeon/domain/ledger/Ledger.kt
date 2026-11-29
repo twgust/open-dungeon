@@ -42,6 +42,9 @@ public data class Known(val entry: Entry, val learned: Learned?, val endsForThem
 /** A property that changed since [observer] last saw its owner, with the value they still hold, if any. */
 public data class Change(val now: Entry, val theyKnow: Entry?)
 
+/** Someone the story brought in at [at] whom the setup did not cast, as the reader named them. */
+public data class Newcomer(val id: CharacterId, val name: String?, val role: String?, val at: Point, val source: Source)
+
 /** Something that needs the player's eye. */
 public sealed interface Check {
     /** The scraper was unsure whether [learned]'s person perceived [entry]. */
@@ -65,6 +68,8 @@ public class Ledger internal constructor(
     entries: List<Entry>,
     perceptions: List<Learned>,
     private val presence: Map<Int, Set<CharacterId>>,
+    /** Everyone the story brought in that the setup did not cast, in the order they came. */
+    public val newcomers: List<Newcomer>,
     public val checks: List<Check>,
 ) {
     private val byId: Map<FactId, Entry> = entries.associateBy { it.id }

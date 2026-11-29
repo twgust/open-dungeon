@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -27,6 +28,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -59,6 +61,7 @@ fun PlayRoute(
     story: StoryId,
     onLeave: () -> Unit,
     onModels: () -> Unit,
+    onStoryModel: () -> Unit,
     onPeople: () -> Unit,
     viewModel: PlayViewModel = metroViewModel(),
 ) {
@@ -77,6 +80,7 @@ fun PlayRoute(
         when (effect) {
             PlayEffect.Leave -> onLeave()
             PlayEffect.OpenModels -> onModels()
+            PlayEffect.OpenStoryModel -> onStoryModel()
             PlayEffect.OpenPeople -> onPeople()
             // A new hint restarts the wait, even when it says the same thing again.
             is PlayEffect.ShowRefusal -> hint = Hint(effect.reason, serial = (hint?.serial ?: 0) + 1)
@@ -111,6 +115,10 @@ internal fun PlayScreen(
     modifier: Modifier = Modifier,
 ) {
     BackHandler { onIntent(PlayIntent.Back) }
+    var styling by rememberSaveable { mutableStateOf(false) }
+    var revising by rememberSaveable { mutableStateOf(false) }
+    var assisting by rememberSaveable { mutableStateOf(false) }
+    val playing = (state.play as? Play.Playing)?.state
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -119,7 +127,13 @@ internal fun PlayScreen(
             .imePadding(),
     ) {
         Column(Modifier.fillMaxSize()) {
-            Header(onBack = { onIntent(PlayIntent.Back) }, onPeople = { onIntent(PlayIntent.OpenPeople) })
+            Header(
+                onBack = { onIntent(PlayIntent.Back) },
+                onPeople = { onIntent(PlayIntent.OpenPeople) },
+                onAssist = if (playing != null) ({ assisting = true }) else null,
+                onStyle = if (playing != null && playing.writing == null) ({ styling = true }) else null,
+                onSetup = if (playing != null && playing.writing == null) ({ revising = true }) else null,
+            )
             when (val play = state.play) {
                 // Reading a story takes a moment; an empty page is calmer than a flash of a spinner.
                 Play.Opening -> Unit
@@ -133,16 +147,54 @@ internal fun PlayScreen(
         }
         PaperNotices(notices, Modifier.align(Alignment.BottomCenter))
     }
+    if (styling && playing != null) {
+        StyleSheet(
+            style = playing.style,
+            model = playing.model,
+            onKeep = { style ->
+                styling = false
+                onIntent(PlayIntent.SetStyle(style))
+            },
+            onModel = {
+                styling = false
+                onIntent(PlayIntent.ChooseStoryModel)
+            },
+            onDismiss = { styling = false },
+        )
+    }
+    if (assisting && playing != null) {
+        AssistantSheet(state.assistant, failures, onIntent, onDismiss = { assisting = false })
+    }
+    if (revising && playing != null) {
+        SetupSheet(
+            setup = playing.setup,
+            onKeep = { revision ->
+                revising = false
+                onIntent(PlayIntent.ReviseSetup(revision))
+            },
+            onDismiss = { revising = false },
+        )
+    }
 }
 
+/** Back, then the assistant once the story is open, its setup and style when they can be changed, and its people. */
 @Composable
-private fun Header(onBack: () -> Unit, onPeople: () -> Unit) {
+private fun Header(
+    onBack: () -> Unit,
+    onPeople: () -> Unit,
+    onAssist: (() -> Unit)?,
+    onStyle: (() -> Unit)?,
+    onSetup: (() -> Unit)?,
+) {
     Row(
         Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween,
     ) {
         GhostIconButton(PaperIcons.Back, stringResource(R.string.play_back), onClick = onBack)
+        Spacer(Modifier.weight(1f))
+        onAssist?.let { GhostTextButton(stringResource(R.string.play_assistant), onClick = it) }
+        onSetup?.let { GhostTextButton(stringResource(R.string.play_setup), onClick = it) }
+        onStyle?.let { GhostTextButton(stringResource(R.string.play_style), onClick = it) }
         GhostIconButton(PaperIcons.People, stringResource(R.string.play_people), onClick = onPeople)
     }
 }

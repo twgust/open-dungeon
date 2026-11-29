@@ -1,5 +1,8 @@
 package dev.opendungeon.domain.story
 
+import dev.opendungeon.core.model.ModelId
+import java.math.BigDecimal
+
 /**
  * A story being played: what the player chose for it, the beats so far, and what the player is writing
  * and has not used yet. Persisted after every change, so play survives the app being killed.
@@ -17,10 +20,55 @@ public data class Story(
      * Set apart from play: saving the story never writes it, see [StoryRepository].
      */
     val title: String? = null,
+    /** How the player wants its beats written, for every beat until they change it. */
+    val style: StoryStyle = StoryStyle(),
+    /**
+     * The model this story is written with, when the player chose one for it; `null` writes it with the model
+     * chosen for every story. Set apart from play like the title, see [StoryRepository].
+     */
+    val model: ModelId? = null,
+    /**
+     * What writing beats in play has cost so far, in USD, as OpenRouter charged it. Beats taken back or written
+     * again still count: the money was spent. Writes OpenRouter put no price on add nothing.
+     */
+    val spent: BigDecimal = BigDecimal.ZERO,
+    /**
+     * The beat after which the player last revised the story's premise, tone, setting or limits; `null` while they
+     * never did, or that beat is gone. Beats up to it were written under the setup as it was then.
+     */
+    val revisedAfter: BeatId? = null,
 ) {
     init {
         require(beats.isNotEmpty()) { "A story begins with its opening, so it always has a beat" }
+        require(spent.signum() >= 0) { "Nothing is earned by writing" }
     }
+
+    /**
+     * This story with its premise, tone, setting and limits as [revision] has them, marked as revised after its last
+     * beat; unchanged when the revision changes nothing. Blank words leave a choice out.
+     */
+    public fun revised(revision: SetupRevision): Story {
+        val after = setup.copy(
+            premise = revision.premise.asPhrase(setup.premise),
+            tone = revision.tone.asPhrase(setup.tone),
+            setting = revision.setting.asPhrase(setup.setting),
+            limits = revision.limits.copy(note = revision.limits.note?.trim()?.takeIf(String::isNotEmpty)),
+        )
+        return if (after == setup) this else copy(setup = after, revisedAfter = beats.last().id)
+    }
+
+    /** These words as a phrase: [before] when they are its words, the player's own otherwise, none when blank. */
+    private fun String.asPhrase(before: Phrase?): Phrase? {
+        val words = trim().take(MAX_SETUP_LENGTH)
+        return when {
+            words.isEmpty() -> null
+            words == before?.text -> before
+            else -> Phrase.Own(words)
+        }
+    }
+
+    /** This story having spent [cost] more, when OpenRouter said what it cost. */
+    public fun spending(cost: BigDecimal?): Story = if (cost == null) this else copy(spent = spent + cost)
 
     public companion object {
         /** Longest beat, typed or written: a long scene with room to spare, not a chapter. */
@@ -32,12 +80,39 @@ public data class Story(
         /** Longest direction, or reason for a retry: pointers, not a script. */
         public const val MAX_NOTE_LENGTH: Int = 1_000
 
+        /** Longest premise, tone or setting as the player revises it: a paragraph, not a treatment. */
+        public const val MAX_SETUP_LENGTH: Int = 1_000
+
         /** Longest title: one line in the library, with room for a long name. */
         public const val MAX_TITLE_LENGTH: Int = 60
     }
 }
 
-/** What the player chose for a story, fixed when it begins. Only the people in the story are kept. */
+/**
+ * The choices the player can revise once a story is under way, as they typed them: blank words leave a choice out.
+ * Its people are changed on their cards instead.
+ */
+public data class SetupRevision(
+    val premise: String,
+    val tone: String,
+    val setting: String,
+    val limits: ContentLimits,
+) {
+    public companion object {
+        /** [setup]'s revisable choices as they stand, to revise from. */
+        public fun of(setup: StorySetup): SetupRevision = SetupRevision(
+            premise = setup.premise?.text.orEmpty(),
+            tone = setup.tone?.text.orEmpty(),
+            setting = setup.setting?.text.orEmpty(),
+            limits = setup.limits,
+        )
+    }
+}
+
+/**
+ * What the player chose for a story when it began; its premise, tone, setting and limits can be revised since. Only
+ * the people in the story are kept.
+ */
 public data class StorySetup(
     override val genres: List<Phrase> = emptyList(),
     override val twist: Phrase? = null,
@@ -47,6 +122,8 @@ public data class StorySetup(
     override val limits: ContentLimits = ContentLimits(),
     override val premise: Phrase? = null,
     val cast: List<Character> = emptyList(),
+    /** The places, things, groups and lore the player keeps cards for, in the order added. */
+    val lore: List<LoreCard> = emptyList(),
 ) : StoryChoices {
     override val castInStory: List<Character> get() = cast
 
@@ -61,6 +138,14 @@ public data class StorySetup(
         fun Character.updated() = if (id == card.id) card.copy(properties = properties, secret = secret) else this
         return copy(protagonist = protagonist?.updated(), cast = cast.map { it.updated() })
     }
+
+    /** [card] in place of the card with its id, or added after the others when there is none. */
+    public fun withLore(card: LoreCard): StorySetup = copy(
+        lore = if (lore.any { it.id == card.id }) lore.map { if (it.id == card.id) card else it } else lore + card,
+    )
+
+    /** Without the card [id]; unchanged when there is none. */
+    public fun withoutLore(id: LoreId): StorySetup = copy(lore = lore.filterNot { it.id == id })
 
     public companion object {
         /** The choices [draft] holds, with the people left out of the story dropped. */
@@ -77,8 +162,62 @@ public data class StorySetup(
     }
 }
 
-/** One passage of the story, set apart from the next on the page. */
-public data class Beat(val id: BeatId, val kind: Kind, val text: String) {
+/**
+ * One passage of the story, set apart from the next on the page. [mode] says how a turn is meant; other beats keep
+ * [TurnMode.Do].
+ */
+public data class Beat(
+    val id: BeatId,
+    val kind: Kind,
+    val text: String,
+    val mode: TurnMode = TurnMode.Do,
+    /**
+     * Every version of a beat written more than once, in the order written, each once; [text] is the one in the
+     * story. Empty for a beat written once, which is its own only version.
+     */
+    val takes: List<String> = emptyList(),
+    /**
+     * What writing every version of this beat cost, in USD, as OpenRouter charged it; `null` for a beat the player
+     * wrote, or when OpenRouter never said.
+     */
+    val cost: BigDecimal? = null,
+) {
+    init {
+        require(takes.isEmpty() || (text in takes && takes.toSet().size == takes.size)) {
+            "A beat shows one of its versions, and keeps each version once"
+        }
+        require(cost == null || cost.signum() >= 0) { "Nothing is earned by writing" }
+    }
+
+    /** Which version is shown, from 0, of [versions]. */
+    val take: Int get() = takes.indexOf(text).coerceAtLeast(0)
+
+    /** How many versions there are to choose from: 1 for a beat written once. */
+    val versions: Int get() = takes.size.coerceAtLeast(1)
+
+    /**
+     * This beat written again as [again], for [cost]: the new version is shown, every earlier one kept to go back to,
+     * and what it cost added to what the others did.
+     */
+    public fun rewritten(again: String, cost: BigDecimal? = null): Beat {
+        val kept = takes.ifEmpty { listOf(text) }
+        return copy(
+            text = again,
+            takes = if (again in kept) kept else kept + again,
+            cost = if (cost == null) this.cost else (this.cost ?: BigDecimal.ZERO) + cost,
+        )
+    }
+
+    /** This beat with the version shown worded as [edited], in its place among the others. */
+    public fun edited(edited: String): Beat {
+        if (takes.isEmpty()) return copy(text = edited)
+        val reworded = takes.mapIndexed { index, version -> if (index == take) edited else version }
+        return copy(text = edited, takes = reworded.distinct().takeIf { it.size > 1 }.orEmpty())
+    }
+
+    /** This beat showing version [take] instead; unchanged when there is no such version. */
+    public fun showing(take: Int): Beat = takes.getOrNull(take)?.let { copy(text = it) } ?: this
+
     public enum class Kind {
         /** How the story begins, from story creation. */
         Opening,
@@ -91,6 +230,21 @@ public data class Beat(val id: BeatId, val kind: Kind, val text: String) {
     }
 }
 
+/** How the player means a turn: the same words are something done, said aloud, thought, or the story itself. */
+public enum class TurnMode {
+    /** What their character does: "I climb the wall." */
+    Do,
+
+    /** What their character says aloud, word for word. */
+    Say,
+
+    /** What goes through their character's mind. Nobody in the story hears it. */
+    Think,
+
+    /** The player writes the story on in their own prose, and the narrator carries on from it. */
+    Story,
+}
+
 /**
  * What the player is writing on a story and has not used yet. Kept with the story, so leaving the
  * screen or the app dying loses none of it.
@@ -98,6 +252,8 @@ public data class Beat(val id: BeatId, val kind: Kind, val text: String) {
 public data class Unsent(
     /** The player's next turn, as typed. */
     val turn: String = "",
+    /** How the next turn is meant. It stays as chosen from turn to turn, until the player picks another. */
+    val mode: TurnMode = TurnMode.Do,
     /** The note or edit the player has open, if any. */
     val composer: Composer? = null,
 )

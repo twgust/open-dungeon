@@ -6,6 +6,8 @@ plugins {
 // The library's rules, with no Android in reach: the UI module can only call what Library exposes.
 dependencies {
     api(projects.domain.drafting)
+    api(projects.domain.backup)
+    api(projects.domain.sync)
 
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.turbine)

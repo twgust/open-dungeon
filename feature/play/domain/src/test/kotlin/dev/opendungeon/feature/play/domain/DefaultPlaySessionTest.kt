@@ -13,6 +13,8 @@ import dev.opendungeon.domain.story.StorageError
 import dev.opendungeon.domain.story.Story
 import dev.opendungeon.domain.story.StoryId
 import dev.opendungeon.domain.story.StorySetup
+import dev.opendungeon.domain.story.StoryStyle
+import dev.opendungeon.domain.story.TurnMode
 import dev.opendungeon.domain.story.Unsent
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -45,7 +47,7 @@ class DefaultPlaySessionTest {
     ) = runTest(UnconfinedTestDispatcher()) {
         val repository = InMemoryStories(story)
         val session =
-            DefaultPlaySession(backgroundScope, repository, beats, CountingIds("new"), drafter, kept)
+            DefaultPlaySession(backgroundScope, repository, beats, CountingIds("new"), drafter, kept, FakeRecap())
         if (open != null) session.start(open)
         block(session, repository)
     }
@@ -153,6 +155,44 @@ class DefaultPlaySessionTest {
         beats.last.written("Then don’t.")
         assertEquals(listOf("“And if I don’t go?”", "Then don’t."), session.playing.texts.takeLast(2))
         assertEquals("", repository.stored().unsent.turn)
+    }
+
+    @Test
+    fun `a turn goes as the player meant it, and the mode stays for the next turn and is saved`() =
+        test { session, repository ->
+            session.chooseMode(TurnMode.Say)
+            assertEquals(TurnMode.Say, session.playing.turn.mode)
+
+            session.typeTurn("Where were you?")
+            session.advance()
+            assertEquals(TurnMode.Say, session.playing.beats.last().mode)
+            assertEquals(TurnMode.Say, beats.last.story.beats.last().mode)
+
+            beats.last.written("Out.")
+            assertEquals(TurnMode.Say, session.playing.turn.mode)
+            assertEquals(TurnMode.Do, session.playing.beats.last().mode, "a beat a model wrote has no mode of its own")
+            val stored = repository.stored()
+            assertEquals(TurnMode.Say, stored.unsent.mode)
+            assertEquals(TurnMode.Say, stored.beats.single { it.text == "Where were you?" }.mode)
+        }
+
+    @Test
+    fun `the style holds for every beat until changed, and a blank note is none`() = test { session, repository ->
+        val style =
+            StoryStyle(StoryStyle.Length.Short, StoryStyle.Dialogue.Rich, StoryStyle.Pace.Brisk, "  Keep it wet. ")
+        session.setStyle(style)
+        assertEquals(style.copy(note = "Keep it wet."), session.playing.style)
+        assertEquals(style.copy(note = "Keep it wet."), repository.stored().style)
+
+        session.advance()
+        assertEquals(style.copy(note = "Keep it wet."), beats.last.story.style)
+        beats.last.written("Rain.")
+        session.advance()
+        assertEquals(StoryStyle.Length.Short, beats.last.story.style.length, "not used once, like a direction")
+
+        beats.last.written("More rain.")
+        session.setStyle(style.copy(note = "   "))
+        assertNull(session.playing.style.note)
     }
 
     @Test
@@ -454,7 +494,8 @@ class DefaultPlaySessionTest {
         val undone = session.playing
         assertEquals(salt.beats.map(Beat::text), undone.texts)
         assertEquals("I wait.", undone.turn.text)
-        assertNull(undone.status)
+        assertEquals(Status.Changed(Status.Change.Undone), undone.status)
+        assertEquals(History(undo = false, redo = true), undone.history)
     }
 
     @Test
@@ -479,13 +520,87 @@ class DefaultPlaySessionTest {
     }
 
     @Test
-    fun `undo is offered only while the story is as the change left it`() = test { session, _ ->
+    fun `typing a turn keeps the way back, and taking a beat back keeps what is typed`() = test { session, _ ->
+        session.typeTurn("I wait.")
         session.advance()
         beats.last.written("The key is cold.")
         session.typeTurn("I pocket it.")
-        assertNull(session.playing.status)
+        assertNull(session.playing.status, "what changed is said only while the story is as it left it")
+        assertEquals(History(undo = true, redo = false), session.playing.history)
+
         session.undo()
-        assertEquals("The key is cold.", session.playing.texts.last())
+
+        assertEquals(salt.beats.map(Beat::text), session.playing.texts)
+        assertEquals("I pocket it.", session.playing.turn.text, "the turn typed since is not lost")
+    }
+
+    @Test
+    fun `changes are taken back one by one, and made again until a new change`() = test { session, repository ->
+        session.advance()
+        beats.last.written("The key is cold.")
+        session.editBeat(opening.id)
+        session.typeNote("Snow falls.")
+        session.submit()
+        val edited = session.playing.texts
+
+        session.undo()
+        assertEquals(opening.text, session.playing.texts.first())
+        session.undo()
+        assertEquals(salt.beats.map(Beat::text), session.playing.texts)
+        assertEquals(salt.beats.map(Beat::text), repository.stored().beats.map(Beat::text))
+        assertEquals(History(undo = false, redo = true), session.playing.history)
+
+        session.redo()
+        session.redo()
+        assertEquals(edited, session.playing.texts)
+        assertEquals(Status.Changed(Status.Change.Redone), session.playing.status)
+
+        session.undo()
+        session.editBeat(narration.id)
+        session.typeNote("The door is shut.")
+        session.submit()
+        assertEquals(History(undo = true, redo = false), session.playing.history, "a new change forgets the rest")
+    }
+
+    @Test
+    fun `writing the last beat again keeps each version, to look through and to write past`() =
+        test { session, repository ->
+            session.retry()
+            beats.last.written("The water is cold.")
+            assertEquals(Versions(shown = 2, count = 2), session.playing.versions)
+
+            session.previousVersion()
+            assertEquals(narration.text, session.playing.texts.last())
+            assertEquals(Versions(shown = 1, count = 2), session.playing.versions)
+            assertEquals(Status.Changed(Status.Change.VersionShown), session.playing.status)
+            assertEquals(narration.text, repository.stored().beats.last().text)
+            session.previousVersion()
+            assertEquals(Versions(shown = 1, count = 2), session.playing.versions, "there is none before the first")
+
+            session.nextVersion()
+            assertEquals("The water is cold.", session.playing.texts.last())
+            session.nextVersion()
+            assertEquals(2, beats.runs.size, "past the newest, another is written")
+            beats.last.written("The water is warm.")
+            assertEquals(Versions(shown = 3, count = 3), session.playing.versions)
+
+            session.undo()
+            assertEquals("The water is cold.", session.playing.texts.last())
+            assertEquals(Versions(shown = 2, count = 2), session.playing.versions)
+        }
+
+    @Test
+    fun `an edit rewords the version showing and keeps the others`() = test { session, _ ->
+        session.retry()
+        beats.last.written("The water is cold.")
+        session.editBeat(narration.id)
+        session.typeNote("The water is ice.")
+        session.submit()
+
+        session.previousVersion()
+        assertEquals(narration.text, session.playing.texts.last())
+        session.nextVersion()
+        assertEquals("The water is ice.", session.playing.texts.last())
     }
 
     // Typing
@@ -517,7 +632,7 @@ class DefaultPlaySessionTest {
     fun `what is unsaved is saved when the screen goes`() = runTest(UnconfinedTestDispatcher()) {
         val repository = InMemoryStories(salt)
         val scope = CoroutineScope(coroutineContext + Job())
-        val session = DefaultPlaySession(scope, repository, beats, CountingIds(), drafter, kept)
+        val session = DefaultPlaySession(scope, repository, beats, CountingIds(), drafter, kept, FakeRecap())
         session.start(salt.id)
         session.typeTurn("I wait.")
         scope.cancel()

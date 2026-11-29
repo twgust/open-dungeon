@@ -6,10 +6,13 @@ import dev.opendungeon.domain.ledger.FactId
 import dev.opendungeon.domain.ledger.PerceptionId
 import dev.opendungeon.domain.story.Character
 import dev.opendungeon.domain.story.CharacterId
+import dev.opendungeon.domain.story.LoreId
+import dev.opendungeon.domain.story.LoreKind
 import dev.opendungeon.domain.story.StorageError
 import dev.opendungeon.domain.story.StoryId
 import dev.opendungeon.feature.cast.domain.CardText
 import dev.opendungeon.feature.cast.domain.CastBook
+import dev.opendungeon.feature.cast.domain.LoreBook
 import dev.opendungeon.feature.cast.domain.PeopleSheet
 import dev.opendungeon.feature.cast.domain.PersonSheet
 import dev.opendungeon.feature.cast.domain.ShownSecret
@@ -36,7 +39,9 @@ import kotlin.test.assertTrue
 class CastViewModelsTest {
 
     /** Answers every question with [shown] and records each question and change it is asked. */
-    private class RecordingBook : CastBook {
+    private class RecordingBook :
+        CastBook,
+        LoreBook {
         val asked = mutableListOf<String>()
         val changes = mutableListOf<String>()
         val shown = MutableStateFlow<PersonSheet?>(null)
@@ -73,6 +78,37 @@ class CastViewModelsTest {
             record("learnsNow(${person.value}, ${fact.value})")
 
         override suspend fun confirm(story: StoryId, perception: PerceptionId) = record("confirm(${perception.value})")
+
+        override suspend fun addPerson(
+            story: StoryId,
+            name: String,
+            role: String,
+        ): Outcome<CharacterId?, StorageError> {
+            changes += "addPerson(${story.value}, $name, $role)"
+            return when (val result = outcome) {
+                is Outcome.Success -> Outcome.Success(CharacterId("lina").takeIf { name.isNotBlank() })
+                is Outcome.Failure -> result
+            }
+        }
+
+        override suspend fun putLore(
+            story: StoryId,
+            lore: LoreId?,
+            kind: LoreKind,
+            name: String,
+            description: String,
+        ): Outcome<LoreId?, StorageError> {
+            changes += "putLore(${lore?.value}, $kind, $name, $description)"
+            return when (val result = outcome) {
+                is Outcome.Success -> Outcome.Success(lore ?: LoreId("new"))
+                is Outcome.Failure -> result
+            }
+        }
+
+        override suspend fun removeLore(story: StoryId, lore: LoreId) = record("removeLore(${lore.value})")
+
+        override suspend fun noteLore(story: StoryId, lore: LoreId, text: String, verb: Verb) =
+            record("noteLore(${lore.value}, $text, $verb)")
 
         private fun record(change: String): Outcome<Unit, StorageError> {
             changes += change
@@ -198,7 +234,7 @@ class CastViewModelsTest {
 
     @Test
     fun `the people list follows one story and opens a person`() = runTest {
-        val viewModel = PeopleViewModel(book)
+        val viewModel = PeopleViewModel(book, book)
 
         viewModel.onIntent(PeopleIntent.Open(story))
         viewModel.onIntent(PeopleIntent.Open(story))
@@ -214,6 +250,51 @@ class CastViewModelsTest {
             viewModel.onIntent(PeopleIntent.Back)
             assertEquals(PeopleEffect.Leave, awaitItem())
         }
+    }
+
+    @Test
+    fun `adding someone goes to the book and opens them, and a failure is shown`() = runTest {
+        val viewModel = PeopleViewModel(book, book)
+        viewModel.onIntent(PeopleIntent.Open(story))
+
+        viewModel.effects.test {
+            viewModel.onIntent(PeopleIntent.AddPerson("Lina", ""))
+            assertEquals(PeopleEffect.OpenPerson(CharacterId("lina")), awaitItem())
+
+            viewModel.onIntent(PeopleIntent.AddPerson("", ""))
+            book.outcome = Outcome.Failure(StorageError.Full)
+            viewModel.onIntent(PeopleIntent.AddPerson("Lina", ""))
+            assertEquals(PeopleEffect.ShowFailure(full = true), awaitItem())
+        }
+        assertEquals(listOf("addPerson(salt, Lina, )", "addPerson(salt, , )", "addPerson(salt, Lina, )"), book.changes)
+    }
+
+    @Test
+    fun `lore cards are written, noted and taken off through the book, and a failure is shown`() = runTest {
+        val viewModel = PeopleViewModel(book, book)
+        val mill = LoreId("mill")
+        viewModel.onIntent(PeopleIntent.Open(story))
+
+        viewModel.effects.test {
+            viewModel.onIntent(PeopleIntent.PutLore(null, LoreKind.Place, "The Old Mill", ""))
+            viewModel.onIntent(PeopleIntent.NoteLore(mill, "It burned", Verb.FromNowOn))
+            viewModel.onIntent(PeopleIntent.Retract(FactId("burned")))
+            viewModel.onIntent(PeopleIntent.RemoveLore(mill))
+            expectNoEvents()
+            book.outcome = Outcome.Failure(StorageError.Full)
+            viewModel.onIntent(PeopleIntent.RemoveLore(mill))
+            assertEquals(PeopleEffect.ShowFailure(full = true), awaitItem())
+        }
+        assertEquals(
+            listOf(
+                "putLore(null, Place, The Old Mill, )",
+                "noteLore(mill, It burned, FromNowOn)",
+                "retract(burned)",
+                "removeLore(mill)",
+                "removeLore(mill)",
+            ),
+            book.changes,
+        )
     }
 
     private fun sheet() = PersonSheet(

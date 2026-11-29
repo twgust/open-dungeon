@@ -15,4 +15,61 @@
     <string name="library_delete_failed">Couldn’t delete the story. It’s back in the list.</string>
     <string name="library_undo_failed">Couldn’t bring the story back.</string>
     <string name="library_storage_full">Storage is full.</string>
+
+    <string name="library_back_up">Back up stories</string>
+    <string name="library_restore">Restore a backup</string>
+    <plurals name="library_backed_up">
+        <item quantity="one">Backed up %1$d story.</item>
+        <item quantity="other">Backed up %1$d stories.</item>
+    </plurals>
+    <plurals name="library_restored">
+        <item quantity="one">Brought back %1$d story.</item>
+        <item quantity="other">Brought back %1$d stories.</item>
+    </plurals>
+    <plurals name="library_already_here">
+        <item quantity="one">%1$d was already here and was left as it is.</item>
+        <item quantity="other">%1$d were already here and were left as they are.</item>
+    </plurals>
+    <plurals name="library_unreadable">
+        <item quantity="one">%1$d could not be read.</item>
+        <item quantity="other">%1$d could not be read.</item>
+    </plurals>
+    <string name="library_backup_nothing">There are no stories to back up yet.</string>
+    <string name="library_backup_file">Couldn’t use that file. Try another place.</string>
+    <string name="library_backup_not_one">That file isn’t an open-dungeon backup.</string>
+    <string name="library_backup_too_new">That backup is from a newer version of the app. Update it first.</string>
+    <string name="library_backup_storage">Couldn’t save the stories from the backup.</string>
+    <string name="library_sync_sign_in">Sync with Google</string>
+    <string name="library_sync_as">Syncing with %1$s</string>
+    <string name="library_sync_as_someone">Syncing with your Google account</string>
+    <string name="library_sync_now">Sync now</string>
+    <string name="library_sync_running">Syncing…</string>
+    <string name="library_sync_sign_out">Sign out</string>
+    <string name="library_sync_in_step">Everything is in sync.</string>
+    <string name="library_sync_not_set_up">This build has no cloud to sync with.</string>
+    <string name="library_sync_signed_out">Sign in to sync.</string>
+    <string name="library_sync_cloud">Couldn’t reach the cloud. Try again when you’re online.</string>
+    <string name="library_sync_storage">Couldn’t save the stories from the cloud.</string>
+    <string name="library_sync_no_account">There’s no Google account on this phone to sync with.</string>
+    <string name="library_sync_sign_in_failed">Couldn’t sign in. Try again.</string>
+    <plurals name="library_sync_sent">
+        <item quantity="one">Sent %1$d story.</item>
+        <item quantity="other">Sent %1$d stories.</item>
+    </plurals>
+    <plurals name="library_sync_brought">
+        <item quantity="one">Brought %1$d story from your other phone.</item>
+        <item quantity="other">Brought %1$d stories from your other phone.</item>
+    </plurals>
+    <plurals name="library_sync_removed">
+        <item quantity="one">Took %1$d story off, as the other phone had.</item>
+        <item quantity="other">Took %1$d stories off, as the other phone had.</item>
+    </plurals>
+    <plurals name="library_sync_conflicts">
+        <item quantity="one">%1$d story was played on both phones: the one played last was kept, the other set aside in the cloud.</item>
+        <item quantity="other">%1$d stories were played on both phones: the ones played last were kept, the others set aside in the cloud.</item>
+    </plurals>
+    <plurals name="library_sync_unreadable">
+        <item quantity="one">%1$d story in the cloud is from a newer version of the app, and was left there.</item>
+        <item quantity="other">%1$d stories in the cloud are from a newer version of the app, and were left there.</item>
+    </plurals>
 </resources>

@@ -14,6 +14,7 @@ import dev.opendungeon.feature.cast.ui.PeopleRoute
 import dev.opendungeon.feature.cast.ui.PersonRoute
 import dev.opendungeon.feature.connect.ui.ConnectRoute
 import dev.opendungeon.feature.library.ui.LibraryRoute
+import dev.opendungeon.feature.models.domain.ModelPurpose
 import dev.opendungeon.feature.models.ui.picker.ModelPickerRoute
 import dev.opendungeon.feature.models.ui.trial.TryRoute
 import dev.opendungeon.feature.models.ui.tuner.ModelTunerRoute
@@ -29,6 +30,14 @@ private data object Home : NavKey
 
 @Serializable
 private data object Models : NavKey
+
+/** The choice of the model that reads beats into the ledger, apart from the one that writes. */
+@Serializable
+private data object ReaderModel : NavKey
+
+/** The choice of the model one story is written with. */
+@Serializable
+private data class StoryModel(val story: String) : NavKey
 
 @Serializable
 private data object Tuning : NavKey
@@ -89,7 +98,29 @@ internal fun AppScreens() {
                     },
                 )
             }
-            entry<Models> { ModelPickerRoute(onBack = backStack::pop, onOpenTuning = { backStack.add(Tuning) }) }
+            entry<Models> {
+                ModelPickerRoute(
+                    onBack = backStack::pop,
+                    onOpenTuning = { backStack.add(Tuning) },
+                    onOpenReader = { backStack.add(ReaderModel) },
+                )
+            }
+            entry<ReaderModel> {
+                ModelPickerRoute(
+                    purpose = ModelPurpose.Reading,
+                    onBack = backStack::pop,
+                    onOpenTuning = { backStack.add(Tuning) },
+                    onOpenReader = {},
+                )
+            }
+            entry<StoryModel> { key ->
+                ModelPickerRoute(
+                    purpose = ModelPurpose.Story(StoryId(key.story)),
+                    onBack = backStack::pop,
+                    onOpenTuning = { backStack.add(Tuning) },
+                    onOpenReader = {},
+                )
+            }
             entry<Tuning> { ModelTunerRoute(onBack = backStack::pop, onTry = { backStack.add(Trial) }) }
             entry<Trial> { TryRoute(onLeave = backStack::pop) }
             entry<NewStory> {
@@ -120,6 +151,7 @@ internal fun AppScreens() {
                     story = StoryId(key.story),
                     onLeave = backStack::pop,
                     onModels = { backStack.add(Models) },
+                    onStoryModel = { backStack.add(StoryModel(key.story)) },
                     onPeople = { backStack.add(People(key.story)) },
                 )
             }

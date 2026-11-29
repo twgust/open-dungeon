@@ -8,6 +8,8 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -27,7 +29,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.InlineTextContent
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.appendInlineContent
@@ -52,6 +56,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.Placeholder
@@ -65,15 +71,26 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import dev.opendungeon.core.designsystem.Paper
 import dev.opendungeon.core.designsystem.PaperIcons
+import dev.opendungeon.core.designsystem.component.ChoicePill
+import dev.opendungeon.core.designsystem.component.GhostIconButton
 import dev.opendungeon.core.designsystem.component.GhostTextButton
 import dev.opendungeon.core.designsystem.component.PaperField
 import dev.opendungeon.core.ui.rememberEditedText
+import dev.opendungeon.domain.context.Recap
 import dev.opendungeon.domain.story.Beat
+import dev.opendungeon.domain.story.TurnMode
 import dev.opendungeon.feature.play.domain.ComposerState
+import dev.opendungeon.feature.play.domain.Cost
 import dev.opendungeon.feature.play.domain.PlayBeat
 import dev.opendungeon.feature.play.domain.PlayState
 import dev.opendungeon.feature.play.domain.TurnField
+import dev.opendungeon.feature.play.domain.Versions
 import dev.opendungeon.feature.play.domain.Writing
+import java.math.BigDecimal
+import java.math.MathContext
+import java.math.RoundingMode
+import kotlin.math.abs
+import kotlin.time.Duration
 
 /**
  * The story, straight on the page: beats separated by hairlines, the newest at the bottom, then the
@@ -101,6 +118,11 @@ internal fun StoryPage(state: PlayState, onIntent: (PlayIntent) -> Unit, modifie
                 TurnInput(state.turn, onIntent)
             }
         }
+        state.recap?.let { recap ->
+            item(key = RECAP_KEY, contentType = RECAP_KEY) {
+                RecapCard(recap, onDismiss = { onIntent(PlayIntent.DismissRecap) })
+            }
+        }
         val writing = state.writing
         if (writing != null && !writing.again) {
             item(key = WRITING_KEY, contentType = WRITING_KEY) {
@@ -126,11 +148,19 @@ private fun LazyListScope.beats(state: PlayState, onIntent: (PlayIntent) -> Unit
                     PlayBeat.Look.Rewritten -> state.writing?.let {
                         WritingText(it, onStop = { onIntent(PlayIntent.Stop) })
                     }
-                    PlayBeat.Look.Plain, PlayBeat.Look.Faded -> BeatText(beat, onTap = {
-                        onIntent(PlayIntent.EditBeat(beat.id))
-                    })
+                    PlayBeat.Look.Plain, PlayBeat.Look.Faded -> BeatText(
+                        beat,
+                        onTap = { onIntent(PlayIntent.EditBeat(beat.id)) },
+                        // The last beat a model wrote swipes through its versions, past the newest to a new one.
+                        onSwipe = if (index == last && state.retryOffered) {
+                            { forward -> onIntent(if (forward) PlayIntent.NextVersion else PlayIntent.PreviousVersion) }
+                        } else {
+                            null
+                        },
+                    )
                 }
-                if (index == last && state.retryOffered) RetryRow(onIntent)
+                if (index == last && state.retryOffered) RetryRow(state.versions, onIntent)
+                if (index == last && state.writing == null) state.cost?.let { CostLine(it) }
             }
         }
     }
@@ -139,23 +169,51 @@ private fun LazyListScope.beats(state: PlayState, onIntent: (PlayIntent) -> Unit
 private val BeatStyle: TextStyle
     @Composable get() = Paper.type.body.copy(fontSize = 20.sp, lineHeight = 1.42.em)
 
-/** A turn is the player's voice: italic and a shade softer than the story around it. */
+/**
+ * A turn is the player's voice, a shade softer than the story around it: italic when done, said or thought, upright
+ * when the player wrote the story's own words.
+ */
 @Composable
-private fun styleOf(kind: Beat.Kind): TextStyle =
-    if (kind == Beat.Kind.Turn) BeatStyle.copy(fontStyle = FontStyle.Italic) else BeatStyle
+private fun styleOf(kind: Beat.Kind, mode: TurnMode): TextStyle =
+    if (kind == Beat.Kind.Turn && mode != TurnMode.Story) BeatStyle.copy(fontStyle = FontStyle.Italic) else BeatStyle
 
-/** A beat as text. Tapping it opens it for editing in place. */
+/** What a turn says on the page: a line said aloud stands in quotes, unless the player quoted it already. */
+private fun shownText(beat: PlayBeat): String {
+    val said = beat.kind == Beat.Kind.Turn && beat.mode == TurnMode.Say
+    return if (said && beat.text.firstOrNull() !in QUOTES.toSet()) "\u201C${beat.text}\u201D" else beat.text
+}
+
+/**
+ * A beat as text. Tapping it opens it for editing in place; when [onSwipe] is given, a swipe to the left asks for
+ * the next version and one to the right for the one before.
+ */
 @Composable
-private fun BeatText(beat: PlayBeat, onTap: () -> Unit) {
+private fun BeatText(beat: PlayBeat, onTap: () -> Unit, onSwipe: ((forward: Boolean) -> Unit)? = null) {
     val colors = Paper.colors
     val interactions = remember { MutableInteractionSource() }
+    val swiping = if (onSwipe == null) {
+        Modifier
+    } else {
+        Modifier.pointerInput(onSwipe) {
+            var dragged = 0f
+            detectHorizontalDragGestures(
+                onDragStart = { dragged = 0f },
+                onDragEnd = { if (abs(dragged) > SWIPE_DISTANCE.dp.toPx()) onSwipe(dragged < 0) },
+            ) { _, amount -> dragged += amount }
+        }
+    }
     Text(
-        text = beat.text,
-        style = styleOf(beat.kind),
-        color = if (beat.kind == Beat.Kind.Turn) colors.inkSoft else colors.ink,
+        text = shownText(beat),
+        style = styleOf(beat.kind, beat.mode),
+        color = when {
+            beat.kind != Beat.Kind.Turn -> colors.ink
+            beat.mode == TurnMode.Think -> colors.muted
+            else -> colors.inkSoft
+        },
         modifier = Modifier
             .fillMaxWidth()
             .alpha(if (beat.look == PlayBeat.Look.Faded) FADED_ALPHA else 1f)
+            .then(swiping)
             .clickable(
                 interactionSource = interactions,
                 indication = null,
@@ -184,7 +242,7 @@ private fun BeatEditor(beat: PlayBeat, composer: ComposerState?, onIntent: (Play
             state = text,
             label = stringResource(R.string.play_editing),
             placeholder = stringResource(R.string.play_editing_hint),
-            style = styleOf(beat.kind),
+            style = styleOf(beat.kind, beat.mode),
             maxLength = composer?.maxLength,
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
             modifier = Modifier.fillMaxWidth().heightIn(min = 150.dp).focusRequester(focus),
@@ -255,9 +313,9 @@ private fun caret(): InlineTextContent {
 
 /** Under the last beat a model wrote: write it again, as it is or for a reason. */
 @Composable
-private fun RetryRow(onIntent: (PlayIntent) -> Unit) {
+private fun RetryRow(versions: Versions?, onIntent: (PlayIntent) -> Unit) {
     Row(
-        Modifier.padding(top = 10.dp).offset(x = (-10).dp),
+        Modifier.fillMaxWidth().padding(top = 10.dp).offset(x = (-10).dp),
         horizontalArrangement = Arrangement.spacedBy(2.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -266,6 +324,110 @@ private fun RetryRow(onIntent: (PlayIntent) -> Unit) {
             stringResource(R.string.play_retry_with_reason),
             onClick = { onIntent(PlayIntent.OpenReason) },
             emphasised = true,
+        )
+        if (versions != null) {
+            Spacer(Modifier.weight(1f))
+            VersionPicker(versions, onIntent)
+        }
+    }
+}
+
+/** Where the story stood when the player left it: when, with whom, and what lately came to hold. */
+@Composable
+private fun RecapCard(recap: Recap, onDismiss: () -> Unit) {
+    val colors = Paper.colors
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .padding(top = 18.dp)
+            .clip(RoundedCornerShape(18.dp))
+            .background(colors.card)
+            .padding(start = 18.dp, end = 4.dp, top = 6.dp, bottom = 14.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                stringResource(R.string.play_recap_title),
+                style = Paper.type.label,
+                color = colors.muted,
+                modifier = Modifier.weight(1f),
+            )
+            GhostIconButton(PaperIcons.Close, stringResource(R.string.play_recap_dismiss), onClick = onDismiss)
+        }
+        val lines = listOfNotNull(
+            listOfNotNull(recap.time, stringResource(R.string.play_recap_when, awayLabel(recap.awayFor)))
+                .joinToString(" · "),
+            recap.present.takeIf { it.isNotEmpty() }?.let {
+                stringResource(R.string.play_recap_with, it.joinToString(", "))
+            },
+        )
+        Column(Modifier.padding(end = 14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            lines.forEach { Text(it, style = Paper.type.body, color = colors.ink) }
+            recap.lately.forEach { Text("· $it", style = Paper.type.caption, color = colors.muted) }
+        }
+    }
+}
+
+/** "2 days" or "7 hours": how long the story went unplayed, roughly. */
+@Composable
+private fun awayLabel(away: Duration): String {
+    val days = away.inWholeDays.toInt()
+    return if (days > 0) {
+        pluralStringResource(R.plurals.play_recap_days, days, days)
+    } else {
+        val hours = away.inWholeHours.toInt()
+        pluralStringResource(R.plurals.play_recap_hours, hours, hours)
+    }
+}
+
+/** What writing cost: the last beat, every version of it, when a model wrote it, and the story in all. */
+@Composable
+private fun CostLine(cost: Cost) {
+    val story = stringResource(R.string.play_cost_story, cost.story.asDollars())
+    Text(
+        cost.lastBeat?.let { stringResource(R.string.play_cost_beat, it.asDollars(), story) } ?: story,
+        style = Paper.type.caption,
+        color = Paper.colors.faint,
+        modifier = Modifier.padding(top = 4.dp),
+    )
+}
+
+/**
+ * An amount in dollars, as precise as it needs to be read: cents from a dollar up, two significant digits below,
+ * where a beat's cost usually is.
+ */
+private fun BigDecimal.asDollars(): String {
+    val shown = if (this >= BigDecimal.ONE) {
+        setScale(2, RoundingMode.HALF_UP)
+    } else {
+        round(MathContext(2, RoundingMode.HALF_UP)).stripTrailingZeros()
+    }
+    return "$" + shown.toPlainString()
+}
+
+/** Which version of the last beat shows, with the way to the one before and the one after. */
+@Composable
+private fun VersionPicker(versions: Versions, onIntent: (PlayIntent) -> Unit) {
+    val colors = Paper.colors
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        GhostIconButton(
+            PaperIcons.Back,
+            stringResource(R.string.play_version_before),
+            onClick = { onIntent(PlayIntent.PreviousVersion) },
+            enabled = versions.shown > 1,
+            iconSize = 14,
+        )
+        Text(
+            stringResource(R.string.play_version, versions.shown, versions.count),
+            style = Paper.type.caption,
+            color = colors.muted,
+        )
+        GhostIconButton(
+            PaperIcons.Next,
+            stringResource(
+                if (versions.shown < versions.count) R.string.play_version_after else R.string.play_version_new,
+            ),
+            onClick = { onIntent(PlayIntent.NextVersion) },
+            iconSize = 14,
         )
     }
 }
@@ -288,17 +450,33 @@ private fun WandTextButton(text: String, onClick: () -> Unit) {
     }
 }
 
-/** The player's next turn, under the story. It waits, read-only, while a model writes. */
+/**
+ * The player's next turn, under the story, with how it is meant: done, said, thought or the story's own words.
+ * It waits, read-only, while a model writes.
+ */
 @Composable
 private fun TurnInput(turn: TurnField, onIntent: (PlayIntent) -> Unit) {
     val text = rememberEditedText(turn.text) { onIntent(PlayIntent.TypeTurn(it)) }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(stringResource(R.string.play_you), style = Paper.type.label, color = Paper.colors.faint)
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.horizontalScroll(rememberScrollState()),
+        ) {
+            TurnMode.entries.forEach { mode ->
+                ChoicePill(
+                    stringResource(mode.label()),
+                    picked = turn.mode == mode,
+                    onClick = { onIntent(PlayIntent.ChooseMode(mode)) },
+                    style = Paper.type.button,
+                    enabled = turn.enabled,
+                )
+            }
+        }
         PaperField(
             state = text,
             label = stringResource(R.string.play_you),
-            placeholder = stringResource(R.string.play_you_hint),
-            style = BeatStyle.copy(fontStyle = FontStyle.Italic),
+            placeholder = stringResource(turn.mode.hint()),
+            style = styleOf(Beat.Kind.Turn, turn.mode),
             maxLength = turn.maxLength,
             readOnly = !turn.enabled,
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
@@ -309,6 +487,26 @@ private fun TurnInput(turn: TurnField, onIntent: (PlayIntent) -> Unit) {
         )
     }
 }
+
+private fun TurnMode.label(): Int = when (this) {
+    TurnMode.Do -> R.string.play_mode_do
+    TurnMode.Say -> R.string.play_mode_say
+    TurnMode.Think -> R.string.play_mode_think
+    TurnMode.Story -> R.string.play_mode_story
+}
+
+private fun TurnMode.hint(): Int = when (this) {
+    TurnMode.Do -> R.string.play_you_hint
+    TurnMode.Say -> R.string.play_say_hint
+    TurnMode.Think -> R.string.play_think_hint
+    TurnMode.Story -> R.string.play_story_hint
+}
+
+/** How far a beat is dragged sideways before it counts as a swipe. */
+private const val SWIPE_DISTANCE = 72
+
+/** Marks a line may already open with, so a said line is never quoted twice. */
+private const val QUOTES = "\"\u201C\u2018'\u00AB"
 
 /** The hairline between beats. */
 @Composable
@@ -334,6 +532,7 @@ private fun Modifier.fadingTop(): Modifier = this
     }
 
 private const val TURN_KEY = "turn"
+private const val RECAP_KEY = "recap"
 private const val WRITING_KEY = "writing"
 private const val BEAT_KEY = "beat"
 private const val CARET = "caret"

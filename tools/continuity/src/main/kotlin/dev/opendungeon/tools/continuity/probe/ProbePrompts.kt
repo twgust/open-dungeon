@@ -61,7 +61,7 @@ internal object ProbePrompts {
         requireNotNull(scenario.member(ask.speaker)) { "No ${ask.speaker} in ${scenario.id}" }
 
     /** The parts of a story that never change in play, the same for every policy and every reader. */
-    private fun setup(scenario: Scenario): String = buildString {
+    fun setup(scenario: Scenario): String = buildString {
         append("Premise: ").append(scenario.premise)
         append("\n\nThe player's character, addressed as \"you\": ").append(scenario.protagonist.describe())
         if (scenario.cast.isNotEmpty()) {

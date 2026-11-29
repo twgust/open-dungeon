@@ -5,15 +5,18 @@ import dev.opendungeon.domain.ledger.FactId
 import dev.opendungeon.domain.ledger.Ledger
 import dev.opendungeon.domain.ledger.Moment
 import dev.opendungeon.domain.ledger.Point
+import dev.opendungeon.domain.ledger.withNewcomers
 import dev.opendungeon.domain.story.Beat
 import dev.opendungeon.domain.story.BeatId
 import dev.opendungeon.domain.story.Character
 import dev.opendungeon.domain.story.CharacterId
+import dev.opendungeon.domain.story.LoreCard
+import dev.opendungeon.domain.story.LoreId
 import dev.opendungeon.domain.story.Story
 
 /**
  * One beat as a reader sees it: the words to read, the ledger as it stood just before them, and short handles
- * for the people and facts it may name, so a model never copies a long id. The same frame turns the answer
+ * for the people, lore cards and facts it may name, so a model never copies a long id. The same frame turns the answer
  * back into ids, so a handle means one thing from the prompt to the ops.
  */
 internal class ReadingFrame(val story: Story, val ledger: Ledger, val beat: BeatId, shownLimit: Int = SHOWN) {
@@ -28,7 +31,7 @@ internal class ReadingFrame(val story: Story, val ledger: Ledger, val beat: Beat
     val you: CharacterId = ledger.you
 
     /** The player's turn this beat answers, if it answers one. */
-    val turn: String? = story.beats.getOrNull(index - 1)?.takeIf { it.kind == Beat.Kind.Turn }?.text
+    val turn: Beat? = story.beats.getOrNull(index - 1)?.takeIf { it.kind == Beat.Kind.Turn }
 
     val narration: String = story.beats[index].text
 
@@ -41,8 +44,23 @@ internal class ReadingFrame(val story: Story, val ledger: Ledger, val beat: Beat
     val lastScene: Point? = story.beats.take(index).lastOrNull { it.kind != Beat.Kind.Turn }
         ?.let { ledger.point(Moment.At(it.id)) }
 
-    /** The cast by handle, "c1" onward, in the order the story lists them. */
-    val cast: Map<String, Character> = story.setup.cast.withIndex().associate { (i, person) -> "c${i + 1}" to person }
+    /**
+     * The cast by handle, "c1" onward: those the setup cast, in its order, then those met in play before this
+     * beat, in the order they came.
+     */
+    val cast: Map<String, Character> = story.setup.withNewcomers(ledger, before).cast.withIndex()
+        .associate { (i, person) -> "c${i + 1}" to person }
+
+    /** The story's lore cards by handle, "l1" onward, in the order the player added them. */
+    val lore: Map<String, LoreCard> = story.setup.lore.withIndex().associate { (i, card) -> "l${i + 1}" to card }
+
+    private val loreHandles: Map<LoreId, String> = lore.entries.associate { (handle, card) -> card.id to handle }
+
+    /** The handle of the card [lore], or `null` when the story keeps no such card. */
+    fun handle(lore: LoreId): String? = loreHandles[lore]
+
+    /** The card [handle] names, or `null` when it names none. */
+    fun loreCard(handle: String): LoreId? = lore[handle.trim().removeSurrounding("[", "]").lowercase()]?.id
 
     private val handleOf: Map<CharacterId, String> = cast.entries.associate { (handle, person) -> person.id to handle }
 
@@ -53,6 +71,19 @@ internal class ReadingFrame(val story: Story, val ledger: Ledger, val beat: Beat
     fun person(handle: String): CharacterId? {
         val key = handle.trim().removeSurrounding("[", "]").lowercase()
         return if (key == YOU) you else cast[key]?.id
+    }
+
+    /** The person in the story called [name], whatever its case, the protagonist included, or `null`. */
+    fun named(name: String): CharacterId? {
+        val key = name.trim().lowercase()
+        if (story.setup.protagonist?.name?.trim()?.lowercase() == key) return you
+        return cast.values.firstOrNull { it.name?.trim()?.lowercase() == key }?.id
+    }
+
+    /** Someone the ledger met in play under [name] at any beat, whatever its case, or `null`. */
+    fun metAnywhere(name: String): CharacterId? {
+        val key = name.trim().lowercase()
+        return ledger.newcomers.firstOrNull { it.name?.trim()?.lowercase() == key }?.id
     }
 
     /** The properties of [who] as they stood before this beat. */
@@ -69,14 +100,15 @@ internal class ReadingFrame(val story: Story, val ledger: Ledger, val beat: Beat
      * "f1" onward in the order they were written. A property is shown with its owner instead.
      */
     val shown: Map<String, Entry> = run {
-        val words = listOfNotNull(turn, narration).flatMap { it.lowercase().split(NON_LETTER) }.toSet()
+        val words = listOfNotNull(turn?.text, narration).flatMap { it.lowercase().split(NON_LETTER) }.toSet()
         val present = lastScene?.let(ledger::present).orEmpty()
         val involved = cast.values
             .filter { person -> person.id in present || person.handles().any(words::contains) }
             .mapTo(HashSet()) { it.id }
+        val named = lore.values.filter { card -> card.handles().any(words::contains) }.mapTo(HashSet()) { it.id }
         holdingFacts.withIndex()
             .sortedWith(
-                compareByDescending<IndexedValue<Entry>> { (_, entry) -> entry.bearing(involved) }
+                compareByDescending<IndexedValue<Entry>> { (_, entry) -> entry.bearing(involved, named) }
                     .thenByDescending { it.index },
             )
             .take(shownLimit)
@@ -92,12 +124,18 @@ internal class ReadingFrame(val story: Story, val ledger: Ledger, val beat: Beat
     /** The fact [handle] names among those shown, or `null`. */
     fun fact(handle: String): Entry? = shown[handle.trim().removeSurrounding("[", "]").lowercase()]
 
-    private fun Entry.bearing(involved: Set<CharacterId>): Int =
-        involved.count { who -> who in fact.about || ledger.knows(who, id, before, includeUnsure = true) }
+    /** How many of those in the scene or named it is about or known to, and how many of the cards named it concerns. */
+    private fun Entry.bearing(involved: Set<CharacterId>, named: Set<LoreId>): Int =
+        involved.count { who -> who in fact.about || ledger.knows(who, id, before, includeUnsure = true) } +
+            fact.concerns.count(named::contains)
 
     /** The words a text names someone by: each part of their name, long enough not to be a common word. */
-    private fun Character.handles(): List<String> =
-        name.orEmpty().lowercase().split(NON_LETTER).filter { it.length >= MIN_HANDLE }
+    private fun Character.handles(): List<String> = name.orEmpty().words()
+
+    /** The words a text names a card by, as for a person. */
+    private fun LoreCard.handles(): List<String> = name.words()
+
+    private fun String.words(): List<String> = lowercase().split(NON_LETTER).filter { it.length >= MIN_HANDLE }
 
     companion object {
         const val YOU: String = "you"
