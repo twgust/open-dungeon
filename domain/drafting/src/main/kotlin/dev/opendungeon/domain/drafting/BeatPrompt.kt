@@ -58,7 +58,7 @@ internal class BeatPrompt(private val brief: StoryBrief, private val guide: Nami
                     append("\n\n")
                     append(ask.reason?.let { "What was wrong with it, in the player's words: $it" } ?: DIFFERENT)
                 }
-                style(story.style)
+                style(story.style, voiced = inScene != null)
                 ask.guide?.let {
                     append("\n\nThe player's direction for the next beat, not part of the story: $it")
                 }
@@ -71,21 +71,32 @@ internal class BeatPrompt(private val brief: StoryBrief, private val guide: Nami
      * The request to go on after someone spoke at the narrator's cue: what it wrote so far as its own words, then
      * what [name] said and did. When [last], nobody else may speak in this beat.
      */
-    fun goOn(asked: List<ChatMessage>, written: String, name: String, line: String, last: Boolean): List<ChatMessage> =
-        asked + ChatMessage.Assistant(written) + ChatMessage.User(
-            buildString {
-                append(name).append(", as they said and did it: ").append(line)
-                append("\n\n")
-                append(if (last) FINISH else GO_ON)
-            },
-        )
+    fun goOn(
+        asked: List<ChatMessage>,
+        written: String,
+        name: String,
+        line: String,
+        last: Boolean,
+        wordsLeft: Int,
+    ): List<ChatMessage> = asked + ChatMessage.Assistant(written) + ChatMessage.User(
+        buildString {
+            append(name).append(", as they said and did it: ").append(line)
+            append("\n\n")
+            append(if (last) FINISH else GO_ON)
+            append(' ').append(left(wordsLeft))
+        },
+    )
 
     /**
      * [asked] with the narrator's words up to where it began to quote someone ([written]), and a reminder that those
      * words are not its to write.
      */
-    fun handOver(asked: List<ChatMessage>, written: String): List<ChatMessage> =
-        asked + ChatMessage.Assistant(written.trimEnd()) + ChatMessage.User(HAND_OVER)
+    fun handOver(asked: List<ChatMessage>, written: String, wordsLeft: Int): List<ChatMessage> =
+        asked + ChatMessage.Assistant(written.trimEnd()) + ChatMessage.User("$HAND_OVER ${left(wordsLeft)}")
+
+    /** What is left of the beat's length, for a narrator asked to go on. */
+    private fun left(words: Int): String =
+        "The beat has room for no more than $words more words, everyone's words included."
 
     /** The places, things, groups and lore the player keeps cards for, as they wrote them. Left out while none. */
     private fun StringBuilder.lore(cards: List<LoreCard>) {
@@ -139,16 +150,23 @@ internal class BeatPrompt(private val brief: StoryBrief, private val guide: Nami
         }
     }
 
-    /** How the player wants the story written: always its length, and its talk, pace and note when they chose them. */
-    private fun StringBuilder.style(style: StoryStyle) {
+    /**
+     * How the player wants the story written: always its length, in words for the whole beat, and its talk, pace and
+     * note when they chose them. In voices, the length counts what people say at the cues too.
+     */
+    private fun StringBuilder.style(style: StoryStyle, voiced: Boolean) {
+        val words = BeatBudget.of(style.length).words
         append("\n\nHow to write it: ")
         append(
             when (style.length) {
-                StoryStyle.Length.Short -> "each beat is one short paragraph."
-                StoryStyle.Length.Medium -> "each beat is one or two short paragraphs."
-                StoryStyle.Length.Long -> "each beat is three or four paragraphs."
+                StoryStyle.Length.Short -> "the whole beat is one short paragraph, no more than $words words."
+                StoryStyle.Length.Medium ->
+                    "the whole beat is one or two short paragraphs, no more than $words words in all."
+                StoryStyle.Length.Long ->
+                    "the whole beat is up to three short paragraphs, no more than $words words in all."
             },
         )
+        if (voiced) append(" That counts everything people say at your cues: leave them room.")
         when (style.dialogue) {
             StoryStyle.Dialogue.Sparse -> append(" Tell more than people say: they speak when it matters.")
             StoryStyle.Dialogue.Balanced -> Unit
