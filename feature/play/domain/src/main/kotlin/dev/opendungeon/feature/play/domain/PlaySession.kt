@@ -1,5 +1,6 @@
 package dev.opendungeon.feature.play.domain
 
+import dev.opendungeon.domain.assistant.StoryEdits
 import dev.opendungeon.domain.story.BeatId
 import dev.opendungeon.domain.story.SetupRevision
 import dev.opendungeon.domain.story.StoryId
@@ -18,7 +19,7 @@ import kotlinx.coroutines.flow.StateFlow
  * A verb shows its result at once; if it cannot be kept, the state goes back and [outcomes] says why.
  */
 @Suppress("TooManyFunctions") // One verb per thing the player can do; grouping them would only hide that.
-public interface PlaySession {
+public interface PlaySession : StoryEdits {
 
     public val state: StateFlow<Play>
 

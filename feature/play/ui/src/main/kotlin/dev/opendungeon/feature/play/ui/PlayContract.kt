@@ -1,5 +1,7 @@
 package dev.opendungeon.feature.play.ui
 
+import dev.opendungeon.domain.assistant.AssistantState
+import dev.opendungeon.domain.assistant.ProposalId
 import dev.opendungeon.domain.story.BeatId
 import dev.opendungeon.domain.story.SetupRevision
 import dev.opendungeon.domain.story.StoryId
@@ -10,8 +12,8 @@ import dev.opendungeon.feature.play.domain.Play
 import dev.opendungeon.feature.play.domain.PlayFailure
 import dev.opendungeon.feature.play.domain.Refusal
 
-/** What the play screen renders: the session's own state, already decided. */
-data class PlayUiState(val play: Play)
+/** What the play screen renders: the session's own state and the assistant's beside it, both already decided. */
+data class PlayUiState(val play: Play, val assistant: AssistantState = AssistantState())
 
 /** Everything the player does on the play screen, said as it happened. */
 sealed interface PlayIntent {
@@ -79,6 +81,19 @@ sealed interface PlayIntent {
     data object Back : PlayIntent
 
     data class AnswerLeave(val answer: LeaveAnswer) : PlayIntent
+
+    /** The player asks the assistant for a change, in their own words. */
+    data class Ask(val text: String) : PlayIntent
+
+    data class Approve(val proposal: ProposalId) : PlayIntent
+
+    data class Reject(val proposal: ProposalId) : PlayIntent
+
+    /** Stop the assistant's request under way. */
+    data object StopAssisting : PlayIntent
+
+    /** Put away what the assistant noted. */
+    data object DismissAssistantNotice : PlayIntent
 }
 
 sealed interface PlayEffect {

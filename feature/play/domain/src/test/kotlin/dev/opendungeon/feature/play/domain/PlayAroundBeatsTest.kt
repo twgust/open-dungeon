@@ -1,5 +1,6 @@
 package dev.opendungeon.feature.play.domain
 
+import dev.opendungeon.domain.assistant.EditResult
 import dev.opendungeon.domain.context.Recap
 import dev.opendungeon.domain.drafting.StoryModel
 import dev.opendungeon.domain.story.Character
@@ -182,5 +183,39 @@ class PlayAroundBeatsTest {
         repository.byId.value += salt.id to carded.copy(setup = carded.setup.copy(lore = emptyList()))
         beats.last.written("The mill is gone.")
         assertEquals(emptyList(), repository.stored().setup.lore, "the session's save keeps the cards as stored")
+    }
+
+    @Test
+    fun `the assistant revises the setup through play, unless it changed since it was proposed`() = test {
+        session,
+        repository,
+        ->
+        val before = SetupRevision.of(salt.setup)
+        val after = before.copy(tone = "Bright and quick")
+
+        assertEquals(EditResult.Made, session.reviseSetup(before, after))
+        assertEquals(Phrase.Own("Bright and quick"), repository.stored().setup.tone)
+        assertEquals(narration.id, repository.stored().revisedAfter)
+
+        assertEquals(EditResult.Outdated, session.reviseSetup(before, before.copy(tone = "Grim")))
+        assertEquals(Phrase.Own("Bright and quick"), repository.stored().setup.tone)
+    }
+
+    @Test
+    fun `the assistant rewrites a beat as an edit that can be taken back, and waits while a beat is written`() = test {
+        session,
+        repository,
+        ->
+        assertEquals(EditResult.Outdated, session.rewriteBeat(turn.id, "Something else.", "I wait."))
+        assertEquals(EditResult.Made, session.rewriteBeat(turn.id, turn.text, "You snatch the key."))
+        assertEquals("You snatch the key.", repository.stored().beats[1].text)
+
+        session.undo()
+        assertEquals(turn.text, repository.stored().beats[1].text)
+
+        session.advance()
+        assertEquals(EditResult.Busy, session.rewriteBeat(turn.id, turn.text, "You wait."))
+        beats.last.written("The tide turns.")
+        assertEquals(EditResult.Made, session.rewriteBeat(turn.id, turn.text, "You wait."))
     }
 }

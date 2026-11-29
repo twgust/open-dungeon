@@ -57,6 +57,7 @@ domain/context           The context engine: what a narrator is given, a short w
 domain/ledger            The story ledger: dated facts, who knows them and since when, folded from an op log (JVM)
 domain/continuity        Keeping the ledger while a story is played: each model beat read into it (JVM)
 domain/backup            Backing every story up to one file and bringing stories back from it (JVM)
+domain/assistant         The assistant beside play: a model with tools that proposes card, lore, setup and beat changes as diffs (JVM)
 domain/generation        TextGenerator, StructuredGenerator, usage, typed errors        (JVM)
 core/designsystem        Paper theme, bundled fonts, pills, dice, cards (Android)
 core/ui                  Compose helpers, error messages

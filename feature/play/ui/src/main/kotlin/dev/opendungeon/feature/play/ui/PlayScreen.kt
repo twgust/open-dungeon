@@ -117,6 +117,7 @@ internal fun PlayScreen(
     BackHandler { onIntent(PlayIntent.Back) }
     var styling by rememberSaveable { mutableStateOf(false) }
     var revising by rememberSaveable { mutableStateOf(false) }
+    var assisting by rememberSaveable { mutableStateOf(false) }
     val playing = (state.play as? Play.Playing)?.state
     Box(
         modifier = modifier
@@ -129,6 +130,7 @@ internal fun PlayScreen(
             Header(
                 onBack = { onIntent(PlayIntent.Back) },
                 onPeople = { onIntent(PlayIntent.OpenPeople) },
+                onAssist = if (playing != null) ({ assisting = true }) else null,
                 onStyle = if (playing != null && playing.writing == null) ({ styling = true }) else null,
                 onSetup = if (playing != null && playing.writing == null) ({ revising = true }) else null,
             )
@@ -160,6 +162,9 @@ internal fun PlayScreen(
             onDismiss = { styling = false },
         )
     }
+    if (assisting && playing != null) {
+        AssistantSheet(state.assistant, failures, onIntent, onDismiss = { assisting = false })
+    }
     if (revising && playing != null) {
         SetupSheet(
             setup = playing.setup,
@@ -172,15 +177,22 @@ internal fun PlayScreen(
     }
 }
 
-/** Back, then the story's setup and style when they can be changed, and its people. */
+/** Back, then the assistant once the story is open, its setup and style when they can be changed, and its people. */
 @Composable
-private fun Header(onBack: () -> Unit, onPeople: () -> Unit, onStyle: (() -> Unit)?, onSetup: (() -> Unit)?) {
+private fun Header(
+    onBack: () -> Unit,
+    onPeople: () -> Unit,
+    onAssist: (() -> Unit)?,
+    onStyle: (() -> Unit)?,
+    onSetup: (() -> Unit)?,
+) {
     Row(
         Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         GhostIconButton(PaperIcons.Back, stringResource(R.string.play_back), onClick = onBack)
         Spacer(Modifier.weight(1f))
+        onAssist?.let { GhostTextButton(stringResource(R.string.play_assistant), onClick = it) }
         onSetup?.let { GhostTextButton(stringResource(R.string.play_setup), onClick = it) }
         onStyle?.let { GhostTextButton(stringResource(R.string.play_style), onClick = it) }
         GhostIconButton(PaperIcons.People, stringResource(R.string.play_people), onClick = onPeople)

@@ -7,6 +7,7 @@ plugins {
 dependencies {
     api(projects.domain.drafting)
     api(projects.domain.continuity)
+    api(projects.domain.assistant)
 
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.turbine)

@@ -1,6 +1,7 @@
 package dev.opendungeon.feature.play.domain
 
 import dev.opendungeon.core.model.Outcome
+import dev.opendungeon.domain.assistant.EditResult
 import dev.opendungeon.domain.context.Recap
 import dev.opendungeon.domain.context.RecapStory
 import dev.opendungeon.domain.continuity.KeepLedger
@@ -28,6 +29,7 @@ import dev.opendungeon.domain.story.TurnMode
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.Inject
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
@@ -316,6 +318,19 @@ internal class DefaultPlaySession(
         commit(before = current, after = after)
     }
 
+    override suspend fun reviseSetup(before: SetupRevision, after: SetupRevision): EditResult = answer {
+        assisted(revisionFor(story, writing != null, before, after)) { current, revised ->
+            commit(before = current, after = revised)
+        }
+    }
+
+    /** A beat rewritten for the player is an edit like their own, so it can be taken back the same way. */
+    override suspend fun rewriteBeat(beat: BeatId, before: String, after: String): EditResult = answer {
+        assisted(rewriteFor(story, writing != null, beat, before, after)) { current, rewritten ->
+            keep(before = current, after = rewritten, change = Status.Change.EditSaved)
+        }
+    }
+
     override fun dismissRecap() = enqueue {
         if (recap == null) return@enqueue
         recap = null
@@ -445,26 +460,37 @@ internal class DefaultPlaySession(
      * Commits [after] as a change that can be taken back, to [undoTo]: the story as it was before, with its
      * composer closed. Making a new change forgets what was taken back.
      */
-    private suspend fun keep(before: Story, after: Story, change: Status.Change, undoTo: Story = before) {
-        if (!commit(before = before, after = after, aftermath = Aftermath.Changed(change, after))) return
+    private suspend fun keep(before: Story, after: Story, change: Status.Change, undoTo: Story = before): Boolean {
+        if (!commit(before = before, after = after, aftermath = Aftermath.Changed(change, after))) return false
         undoable.addLast(Step(before = undoTo, after = after))
         while (undoable.size > HISTORY) undoable.removeFirst()
         redoable.clear()
         render()
+        return true
     }
-
-    /**
-     * This story with [to]'s beats in place of [from]'s. The direction and the turn go back too, unless the player
-     * changed them since, so taking a beat back never loses what they are typing now.
-     */
-    private fun Story.returning(from: Story, to: Story): Story = copy(
-        beats = to.beats,
-        guide = if (guide == from.guide) to.guide else guide,
-        unsent = unsent.copy(turn = if (unsent.turn == from.unsent.turn) to.unsent.turn else unsent.turn),
-    )
 
     private fun enqueue(action: suspend () -> Unit) {
         actions.trySend(action)
+    }
+
+    /** Makes the change [assisted] comes to with [make], or answers why not. */
+    private suspend fun assisted(assisted: Assisted, make: suspend (Story, Story) -> Boolean): EditResult =
+        when (assisted) {
+            is Assisted.Answer -> assisted.result
+            is Assisted.Change -> if (make(assisted.from, assisted.to)) EditResult.Made else EditResult.Failed
+        }
+
+    /** Runs [action] on the loop, like any verb, and gives what it answered; [EditResult.Failed] when it threw. */
+    private suspend fun answer(action: suspend () -> EditResult): EditResult {
+        val answered = CompletableDeferred<EditResult>()
+        enqueue {
+            try {
+                answered.complete(action())
+            } finally {
+                answered.complete(EditResult.Failed)
+            }
+        }
+        return answered.await()
     }
 
     /** The story on screen, when nothing is writing it. */
@@ -735,17 +761,6 @@ internal class DefaultPlaySession(
             )
         }
     }
-
-    private fun canKeepGuide(story: Story, guide: String): Boolean = guide.isNotEmpty() && guide != story.guide
-
-    private fun Story.withComposer(composer: Composer?): Story = copy(unsent = unsent.copy(composer = composer))
-
-    /** Whether keeping [edit] would change its beat. Spaces around the text are not a change. */
-    private fun Story.editChanges(edit: Composer.Edit): Boolean =
-        beats.firstOrNull { it.id == edit.beat }?.let { it.text != edit.text.trim() } ?: false
-
-    /** An emptied beat is removed, except the only one: a story always has a beat. */
-    private fun Story.canSave(edit: Composer.Edit): Boolean = edit.text.isNotBlank() || beats.size > 1
 
     /** The story with what a model wrote for [ask]: a new beat after the last, or the last beat written again. */
     private fun Story.withBeat(ask: BeatAsk, text: String, cost: BigDecimal?): Story = when (ask) {

@@ -3,6 +3,7 @@ package dev.opendungeon.feature.play.ui
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dev.opendungeon.core.mvi.MviViewModel
+import dev.opendungeon.domain.assistant.StoryAssistant
 import dev.opendungeon.feature.play.domain.Play
 import dev.opendungeon.feature.play.domain.PlayOutcome
 import dev.opendungeon.feature.play.domain.PlaySession
@@ -21,18 +22,25 @@ import kotlinx.coroutines.flow.onEach
 @Inject
 @ViewModelKey
 @ContributesIntoMap(AppScope::class, binding = binding<ViewModel>())
-class PlayViewModel(sessionFactory: PlaySession.Factory) :
+class PlayViewModel(sessionFactory: PlaySession.Factory, assistantFactory: StoryAssistant.Factory) :
     MviViewModel<PlayUiState, PlayIntent, PlayEffect>(PlayUiState(Play.Opening)) {
 
     private val session = sessionFactory.create(viewModelScope)
 
+    /** Makes its changes to the setup and beats through play, so they can be taken back like the player's own. */
+    private val assistant = assistantFactory.create(viewModelScope, edits = session)
+
     init {
-        session.state.onEach { play -> reduce { PlayUiState(play) } }.launchIn(viewModelScope)
+        session.state.onEach { play -> reduce { copy(play = play) } }.launchIn(viewModelScope)
+        assistant.state.onEach { helping -> reduce { copy(assistant = helping) } }.launchIn(viewModelScope)
         session.outcomes.onEach { sendEffect(it.toEffect()) }.launchIn(viewModelScope)
     }
 
     override fun onIntent(intent: PlayIntent) = when (intent) {
-        is PlayIntent.Open -> session.start(intent.story)
+        is PlayIntent.Open -> {
+            session.start(intent.story)
+            assistant.open(intent.story)
+        }
         is PlayIntent.TypeTurn -> session.typeTurn(intent.text)
         is PlayIntent.ChooseMode -> session.chooseMode(intent.mode)
         PlayIntent.Advance -> session.advance()
@@ -60,6 +68,11 @@ class PlayViewModel(sessionFactory: PlaySession.Factory) :
         PlayIntent.OpenPeople -> sendEffect(PlayEffect.OpenPeople)
         PlayIntent.Back -> session.back()
         is PlayIntent.AnswerLeave -> session.answerLeave(intent.answer)
+        is PlayIntent.Ask -> assistant.ask(intent.text)
+        is PlayIntent.Approve -> assistant.approve(intent.proposal)
+        is PlayIntent.Reject -> assistant.reject(intent.proposal)
+        PlayIntent.StopAssisting -> assistant.stop()
+        PlayIntent.DismissAssistantNotice -> assistant.dismiss()
     }
 
     private fun PlayOutcome.toEffect(): PlayEffect = when (this) {
