@@ -84,7 +84,8 @@ internal object ReadPrompt {
         Nobody has to be human: a person may be a starship's mind, a galactic emperor or a talking cat.
 
         - time: when this beat happens, in the story's own words ("Thursday evening"). Keep the last scene's time when the story moves on without saying.
-        - present: the cast in the scene this beat, besides you: who could see and hear what happened openly. Start from the last scene; people arrive and leave.
+        - newcomers: anyone who comes into the story this beat and is not in the cast, if they matter beyond a passing mention: someone who speaks, acts, is named, or will plausibly be met again. Give each a handle, new1 onward, and use it wherever this answer names them. Someone the cast already has is named by their handle, never added again. A crowd, a passer-by or a voice in the dark is not a newcomer.
+        - present: the cast in the scene this beat, besides you, newcomers included: who could see and hear what happened openly. Start from the last scene; people arrive and leave.
         - record: each new fact worth remembering: events, plans, promises, secrets, who someone is, where something is, how someone has changed. One plain claim each, standing on its own, with names, not pronouns. Leave out what the ledger already holds and passing detail; a quiet beat may record nothing.
           - property: when the fact is something true of someone that can change, such as their age, body, looks, where they are or what they carry, give it a short label and only the new value as its text ("Hair": "short and dyed blue"), with about naming whose it is. Use the label the cast list already shows for the same thing, so the new value takes the old one's place.
           - visible: true for what anyone who sees them can tell, such as looks, clothes or a wound.

@@ -14,6 +14,7 @@ import kotlinx.serialization.Serializable
 @SerialName("BeatReading")
 internal data class BeatReading(
     val time: String,
+    val newcomers: List<NewcomerReading>,
     val present: List<String>,
     val record: List<RecordReading>,
     val tell: List<TellReading>,
@@ -22,7 +23,9 @@ internal data class BeatReading(
         val DESCRIPTIONS: Map<String, String> = mapOf(
             "BeatReading.time" to
                 "When this beat happens, as the story puts it; the last scene's time if it gives none",
-            "BeatReading.present" to "Handles of the cast in the scene this beat, besides you",
+            "BeatReading.newcomers" to
+                "People who matter to the story and come into it this beat without being in the cast yet",
+            "BeatReading.present" to "Handles of the cast in the scene this beat, besides you, newcomers included",
             "BeatReading.record" to "New facts this beat establishes",
             "BeatReading.tell" to "Facts already in the ledger that someone learns this beat",
             "Record.key" to "A short handle for this new fact, unique in this answer, such as n1",
@@ -43,6 +46,10 @@ internal data class BeatReading(
             "Record.unsureOf" to "Handles of the cast who may have perceived it, when the story leaves it unclear",
             "Record.replaces" to
                 "The handle of the ledger fact this one makes no longer true, such as f4; empty for most",
+            "Newcomer.handle" to "A handle for them in this answer, such as new1, used wherever this answer names them",
+            "Newcomer.name" to "Their name as the story gives it; empty while it gives none",
+            "Newcomer.role" to
+                "Who they are to the story in a few words, such as \"the baker's son\"; empty if unclear",
             "Tell.fact" to "The handle of a ledger fact",
             "Tell.to" to "Handles of the cast who learn it this beat",
             "Tell.by" to "The handle of who told them, \"you\" included; empty when nobody told them",
@@ -51,7 +58,8 @@ internal data class BeatReading(
 
         val EXAMPLE = BeatReading(
             time = "Sunday noon",
-            present = listOf("c2"),
+            newcomers = listOf(NewcomerReading(handle = "new1", name = "Lina", role = "Helga's niece")),
+            present = listOf("c2", "new1"),
             record = listOf(
                 RecordReading(
                     key = "n1",
@@ -97,6 +105,10 @@ internal data class RecordReading(
     val unsureOf: List<String>,
     val replaces: String,
 )
+
+@Serializable
+@SerialName("Newcomer")
+internal data class NewcomerReading(val handle: String, val name: String, val role: String)
 
 @Serializable
 @SerialName("Tell")

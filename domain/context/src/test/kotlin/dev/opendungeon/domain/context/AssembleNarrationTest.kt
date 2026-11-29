@@ -192,6 +192,16 @@ class AssembleNarrationTest {
     }
 
     @Test
+    fun `someone met in play is in the setup the narrator is given, until a beat before they came`() = runTest {
+        read(through = 3)
+        val lina = CharacterId("lina")
+        ledgers.append(id, listOf(LedgerOp.Meet(OpId("m"), Source.Scraper(beat(3)), beat(3), lina, "Lina", "a niece")))
+
+        assertEquals(Character(lina, role = "a niece", name = "Lina"), assemble(story(3)).setup.cast.last())
+        assertFalse(assemble(story(3), upTo = 2).setup.cast.any { it.id == lina })
+    }
+
+    @Test
     fun `over budget, facts about the people in the scene are kept first, then the newest`() = runTest {
         val long = story(21)
         read(through = 21)

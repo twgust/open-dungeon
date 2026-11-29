@@ -37,6 +37,7 @@ internal object SheetViews {
                     .joinToString(" · ") { it.fact.text }
                     .ifEmpty { null },
                 changed = now.count { it.source != Source.Creation },
+                met = person.id in read.met,
             )
         }
         return PeopleSheet(read.story.id, read.story.title, rows, ledger.checks.size)

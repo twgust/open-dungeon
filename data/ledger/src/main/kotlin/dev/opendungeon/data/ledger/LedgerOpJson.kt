@@ -68,6 +68,16 @@ private sealed interface OpBody {
     data class Perceive(override val source: SourceBody, val perception: PerceptionBody) : OpBody
 
     @Serializable
+    @SerialName("meet")
+    data class Meet(
+        override val source: SourceBody,
+        val beat: String,
+        val person: String,
+        val name: String? = null,
+        val role: String? = null,
+    ) : OpBody
+
+    @Serializable
     @SerialName("amend")
     data class Amend(
         override val source: SourceBody,
@@ -139,6 +149,7 @@ private fun LedgerOp.toBody(): OpBody {
         is LedgerOp.Scene -> OpBody.Scene(source, beat.value, time?.label, present.map { it.value }.sorted(), read)
         is LedgerOp.Establish -> OpBody.Establish(source, fact.toBody())
         is LedgerOp.Perceive -> OpBody.Perceive(source, perception.toBody())
+        is LedgerOp.Meet -> OpBody.Meet(source, beat.value, person.value, name, role)
         is LedgerOp.Amend -> OpBody.Amend(source, fact.value, text, property)
         is LedgerOp.Redate -> OpBody.Redate(source, fact.value, since.toBody())
         is LedgerOp.Retract -> OpBody.Retract(source, fact.value)
@@ -160,6 +171,7 @@ private fun OpBody.toOp(id: OpId): LedgerOp? {
         )
         is OpBody.Establish -> LedgerOp.Establish(id, source, fact.toFact())
         is OpBody.Perceive -> perception.toPerception()?.let { LedgerOp.Perceive(id, source, it) }
+        is OpBody.Meet -> LedgerOp.Meet(id, source, BeatId(beat), CharacterId(person), name, role)
         is OpBody.Amend -> LedgerOp.Amend(id, source, FactId(fact), text, property)
         is OpBody.Redate -> LedgerOp.Redate(id, source, FactId(fact), momentOf(since))
         is OpBody.Retract -> LedgerOp.Retract(id, source, FactId(fact))

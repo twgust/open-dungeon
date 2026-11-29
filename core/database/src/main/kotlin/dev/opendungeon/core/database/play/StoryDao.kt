@@ -101,6 +101,25 @@ public interface StoryDao {
         return updateCharacter(edit(stored)) > 0
     }
 
+    /**
+     * Adds one person at the end of [slot], in one transaction so two adds never take the same place. Returns whether
+     * they were added: someone already stored with [person]'s id is left as they are.
+     */
+    @Transaction
+    public suspend fun addCharacter(
+        storyId: String,
+        slot: String,
+        id: String,
+        person: (position: Int) -> StoryCharacterEntity,
+    ): Boolean {
+        if (character(storyId, id) != null) return false
+        insertCharacters(listOf(person(nextPosition(storyId, slot))))
+        return true
+    }
+
+    @Query("SELECT COALESCE(MAX(position) + 1, 0) FROM story_character WHERE story_id = :storyId AND slot = :slot")
+    public suspend fun nextPosition(storyId: String, slot: String): Int
+
     @Query("SELECT * FROM story_character WHERE story_id = :storyId AND id = :id")
     public suspend fun character(storyId: String, id: String): StoryCharacterEntity?
 

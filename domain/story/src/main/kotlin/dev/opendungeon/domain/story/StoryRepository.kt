@@ -43,6 +43,13 @@ public interface StoryRepository {
      */
     public suspend fun updateCard(story: StoryId, card: Character): Outcome<Unit, StorageError>
 
+    /**
+     * Adds [card] at the end of the story's cast: someone met in play whom the player now keeps, or someone the
+     * player brings in. They did not start with the story, so no properties or secret are written; what the story
+     * makes true of them is the ledger's. Does nothing when the story already has a person with that id.
+     */
+    public suspend fun addPerson(story: StoryId, card: Character): Outcome<Unit, StorageError>
+
     /** Calls the story [title], whatever it was called. Does not change when it was last played. */
     public suspend fun rename(id: StoryId, title: String): Outcome<Unit, StorageError>
 

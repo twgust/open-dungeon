@@ -8,7 +8,9 @@ import dev.opendungeon.domain.ledger.LedgerRepository
 import dev.opendungeon.domain.ledger.Moment
 import dev.opendungeon.domain.ledger.Point
 import dev.opendungeon.domain.ledger.asOf
+import dev.opendungeon.domain.ledger.withNewcomers
 import dev.opendungeon.domain.story.Beat
+import dev.opendungeon.domain.story.Character
 import dev.opendungeon.domain.story.CharacterId
 import dev.opendungeon.domain.story.Story
 import dev.zacsweers.metro.AppScope
@@ -34,10 +36,12 @@ public class DefaultAssembleNarration(private val ledgers: LedgerRepository) : A
         require(upTo in 1..story.beats.size) { "A story is told from its opening on" }
         val told = story.copy(beats = story.beats.take(upTo))
         val ledger = DefaultStoryLedgers.fold(told, ledgers.log(story.id).first())
+        // Everyone the story has brought in so far, met in play or cast at the start, as they are now.
+        val setup = told.setup.withNewcomers(ledger).asOf(ledger)
         val recent = Window.of(told.beats, ledger)
-        val memory = Recall(told, ledger, recent).memory()
+        val memory = Recall(setup.people, ledger, recent).memory()
         return NarrationContext(
-            setup = told.setup.asOf(ledger),
+            setup = setup,
             recent = recent,
             earlierLeftOut = recent.size < told.beats.size,
             memory = memory.kept,
@@ -82,7 +86,7 @@ internal object Window {
  * or replaced since, except a property that holds now, which the person's card already shows. When they outgrow [BUDGET] characters, those
  * about the people in the scene are kept first, then the newest; the rest are counted, not shown.
  */
-internal class Recall(private val story: Story, private val ledger: Ledger, private val recent: List<Beat>) {
+internal class Recall(private val people: List<Character>, private val ledger: Ledger, private val recent: List<Beat>) {
 
     class Remembered(val kept: List<Memory>, val leftOut: Int)
 
@@ -118,7 +122,7 @@ internal class Recall(private val story: Story, private val ledger: Ledger, priv
             .filter { (it.moment as? Moment.At)?.beat in window }
             .flatMapTo(HashSet()) { ledger.present(it) }
         val words = recent.flatMapTo(HashSet()) { beat -> beat.text.lowercase().split(NON_LETTER) }
-        val named = story.setup.people
+        val named = people
             .filter { person ->
                 person.name.orEmpty().lowercase().split(NON_LETTER).any { it.length > 1 && it in words }
             }

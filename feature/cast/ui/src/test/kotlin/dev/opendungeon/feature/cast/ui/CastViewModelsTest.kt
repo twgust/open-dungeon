@@ -74,6 +74,18 @@ class CastViewModelsTest {
 
         override suspend fun confirm(story: StoryId, perception: PerceptionId) = record("confirm(${perception.value})")
 
+        override suspend fun addPerson(
+            story: StoryId,
+            name: String,
+            role: String,
+        ): Outcome<CharacterId?, StorageError> {
+            changes += "addPerson(${story.value}, $name, $role)"
+            return when (val result = outcome) {
+                is Outcome.Success -> Outcome.Success(CharacterId("lina").takeIf { name.isNotBlank() })
+                is Outcome.Failure -> result
+            }
+        }
+
         private fun record(change: String): Outcome<Unit, StorageError> {
             changes += change
             return outcome
@@ -214,6 +226,23 @@ class CastViewModelsTest {
             viewModel.onIntent(PeopleIntent.Back)
             assertEquals(PeopleEffect.Leave, awaitItem())
         }
+    }
+
+    @Test
+    fun `adding someone goes to the book and opens them, and a failure is shown`() = runTest {
+        val viewModel = PeopleViewModel(book)
+        viewModel.onIntent(PeopleIntent.Open(story))
+
+        viewModel.effects.test {
+            viewModel.onIntent(PeopleIntent.AddPerson("Lina", ""))
+            assertEquals(PeopleEffect.OpenPerson(CharacterId("lina")), awaitItem())
+
+            viewModel.onIntent(PeopleIntent.AddPerson("", ""))
+            book.outcome = Outcome.Failure(StorageError.Full)
+            viewModel.onIntent(PeopleIntent.AddPerson("Lina", ""))
+            assertEquals(PeopleEffect.ShowFailure(full = true), awaitItem())
+        }
+        assertEquals(listOf("addPerson(salt, Lina, )", "addPerson(salt, , )", "addPerson(salt, Lina, )"), book.changes)
     }
 
     private fun sheet() = PersonSheet(

@@ -3,6 +3,7 @@ package dev.opendungeon.domain.story.testing
 import dev.opendungeon.core.model.Outcome
 import dev.opendungeon.domain.story.Character
 import dev.opendungeon.domain.story.DraftId
+import dev.opendungeon.domain.story.Secret
 import dev.opendungeon.domain.story.StorageError
 import dev.opendungeon.domain.story.Story
 import dev.opendungeon.domain.story.StoryId
@@ -53,6 +54,18 @@ public class InMemoryStories(vararg stories: Story) : StoryRepository {
         write("card ${story.value}: ${card.id.value}") {
             stored.value[story]?.let { entry ->
                 stored.value += story to entry.copy(story = entry.story.copy(setup = entry.story.setup.withCard(card)))
+            }
+        }
+
+    override suspend fun addPerson(story: StoryId, card: Character): Outcome<Unit, StorageError> =
+        write("person ${story.value}: ${card.id.value}") {
+            stored.value[story]?.let { entry ->
+                val setup = entry.story.setup
+                if (setup.people.none { it.id == card.id }) {
+                    val person = card.copy(properties = emptyList(), secret = Secret.None)
+                    stored.value +=
+                        story to entry.copy(story = entry.story.copy(setup = setup.copy(cast = setup.cast + person)))
+                }
             }
         }
 

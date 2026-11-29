@@ -12,6 +12,7 @@ import dev.opendungeon.domain.story.Character
 import dev.opendungeon.domain.story.CharacterId
 import dev.opendungeon.domain.story.Composer
 import dev.opendungeon.domain.story.ContentLimits
+import dev.opendungeon.domain.story.Secret
 import dev.opendungeon.domain.story.Story
 import dev.opendungeon.domain.story.StoryId
 import dev.opendungeon.domain.story.StorySetup
@@ -126,7 +127,7 @@ private fun StoredStory.composerOf(beats: List<Beat>): Composer? {
     }
 }
 
-private object StorySlot {
+internal object StorySlot {
     const val PROTAGONIST = "protagonist"
     const val CAST = "cast"
 }
@@ -162,6 +163,10 @@ internal fun StoryCharacterEntity.withCard(card: Character): StoryCharacterEntit
     return card.copy(id = stored.id, properties = stored.properties, secret = stored.secret)
         .toEntity(StoryId(storyId), slot, position)
 }
+
+/** This person as the cast's newest member: how they started is left out, since they did not start with the story. */
+internal fun Character.newcomerEntity(storyId: StoryId, position: Int): StoryCharacterEntity =
+    copy(properties = emptyList(), secret = Secret.None).toEntity(storyId, StorySlot.CAST, position)
 
 private fun Character.toEntity(storyId: StoryId, slot: String, position: Int) = StoryCharacterEntity(
     id = id.value,

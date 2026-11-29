@@ -89,6 +89,12 @@ public class DefaultStoryRepository(private val dao: StoryDao, private val clock
     override suspend fun updateCard(story: StoryId, card: Character): Outcome<Unit, StorageError> =
         storage { dao.editCharacter(story.value, card.id.value) { it.withCard(card) } }.map {}
 
+    override suspend fun addPerson(story: StoryId, card: Character): Outcome<Unit, StorageError> = storage {
+        dao.addCharacter(story.value, StorySlot.CAST, card.id.value) { position ->
+            card.newcomerEntity(story, position)
+        }
+    }.map {}
+
     override suspend fun rename(id: StoryId, title: String): Outcome<Unit, StorageError> =
         storage { dao.rename(id.value, title) }
 

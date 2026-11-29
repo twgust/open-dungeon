@@ -81,6 +81,9 @@ internal class InMemoryStories(vararg stories: Story) : StoryRepository {
         return Outcome.Success(Unit)
     }
 
+    override suspend fun addPerson(story: StoryId, card: Character): Outcome<Unit, StorageError> =
+        error("Play never adds a person")
+
     override suspend fun save(story: Story): Outcome<Unit, StorageError> {
         if (failSaves > 0) {
             failSaves--

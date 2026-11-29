@@ -5,6 +5,7 @@ import dev.opendungeon.domain.ledger.FactId
 import dev.opendungeon.domain.ledger.Ledger
 import dev.opendungeon.domain.ledger.Moment
 import dev.opendungeon.domain.ledger.Point
+import dev.opendungeon.domain.ledger.withNewcomers
 import dev.opendungeon.domain.story.Beat
 import dev.opendungeon.domain.story.BeatId
 import dev.opendungeon.domain.story.Character
@@ -41,8 +42,12 @@ internal class ReadingFrame(val story: Story, val ledger: Ledger, val beat: Beat
     val lastScene: Point? = story.beats.take(index).lastOrNull { it.kind != Beat.Kind.Turn }
         ?.let { ledger.point(Moment.At(it.id)) }
 
-    /** The cast by handle, "c1" onward, in the order the story lists them. */
-    val cast: Map<String, Character> = story.setup.cast.withIndex().associate { (i, person) -> "c${i + 1}" to person }
+    /**
+     * The cast by handle, "c1" onward: those the setup cast, in its order, then those met in play before this
+     * beat, in the order they came.
+     */
+    val cast: Map<String, Character> = story.setup.withNewcomers(ledger, before).cast.withIndex()
+        .associate { (i, person) -> "c${i + 1}" to person }
 
     private val handleOf: Map<CharacterId, String> = cast.entries.associate { (handle, person) -> person.id to handle }
 
@@ -53,6 +58,19 @@ internal class ReadingFrame(val story: Story, val ledger: Ledger, val beat: Beat
     fun person(handle: String): CharacterId? {
         val key = handle.trim().removeSurrounding("[", "]").lowercase()
         return if (key == YOU) you else cast[key]?.id
+    }
+
+    /** The person in the story called [name], whatever its case, the protagonist included, or `null`. */
+    fun named(name: String): CharacterId? {
+        val key = name.trim().lowercase()
+        if (story.setup.protagonist?.name?.trim()?.lowercase() == key) return you
+        return cast.values.firstOrNull { it.name?.trim()?.lowercase() == key }?.id
+    }
+
+    /** Someone the ledger met in play under [name] at any beat, whatever its case, or `null`. */
+    fun metAnywhere(name: String): CharacterId? {
+        val key = name.trim().lowercase()
+        return ledger.newcomers.firstOrNull { it.name?.trim()?.lowercase() == key }?.id
     }
 
     /** The properties of [who] as they stood before this beat. */

@@ -31,6 +31,8 @@ public data class PersonRow(
     val summary: String?,
     /** How many of their properties the story changed since it began. */
     val changed: Int,
+    /** Met in play and not yet kept: the story brought them in, and they have no card of their own until one is written. */
+    val met: Boolean = false,
 )
 
 /** One person as the person screen shows them, at one point of the story. */

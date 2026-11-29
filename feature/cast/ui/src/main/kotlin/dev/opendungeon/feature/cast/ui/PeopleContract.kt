@@ -13,6 +13,9 @@ sealed interface PeopleIntent {
 
     data class OpenPerson(val person: CharacterId) : PeopleIntent
 
+    /** Bring someone new into the story, called [name] or known as [role]; their sheet opens once they are in. */
+    data class AddPerson(val name: String, val role: String) : PeopleIntent
+
     data object Back : PeopleIntent
 }
 
@@ -20,4 +23,7 @@ sealed interface PeopleEffect {
     data class OpenPerson(val person: CharacterId) : PeopleEffect
 
     data object Leave : PeopleEffect
+
+    /** Someone could not be added; [full] when the phone has no room. */
+    data class ShowFailure(val full: Boolean) : PeopleEffect
 }

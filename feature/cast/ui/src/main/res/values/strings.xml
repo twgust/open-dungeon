@@ -7,6 +7,12 @@
     <string name="cast_checks">%1$d to check</string>
     <string name="cast_changed">%1$d changed</string>
     <string name="cast_missing_title">This story is gone.</string>
+    <string name="cast_met">MET IN PLAY</string>
+    <string name="cast_add_person">Add someone</string>
+    <string name="cast_add_person_note">Someone the story has not brought in yet. Once they are in, the narrator can bring them on.</string>
+    <string name="cast_add">Add</string>
+    <string name="cast_name_hint">What they are called</string>
+    <string name="cast_role_hint">What they are to the story: a niece, the ferryman</string>
     <string name="cast_missing_person">This person is no longer in the story.</string>
 
     <string name="cast_tab_who">Who they are</string>

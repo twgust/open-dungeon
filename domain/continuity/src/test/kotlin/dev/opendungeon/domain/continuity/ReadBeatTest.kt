@@ -10,7 +10,9 @@ import dev.opendungeon.domain.ledger.Check
 import dev.opendungeon.domain.ledger.CreationFacts
 import dev.opendungeon.domain.ledger.DefaultStoryLedgers
 import dev.opendungeon.domain.ledger.How
+import dev.opendungeon.domain.ledger.Ledger
 import dev.opendungeon.domain.ledger.LedgerOp
+import dev.opendungeon.domain.ledger.Moment
 import dev.opendungeon.domain.ledger.OpId
 import dev.opendungeon.domain.ledger.Source
 import dev.opendungeon.domain.ledger.StoryTime
@@ -55,6 +57,7 @@ class ReadBeatTest {
 
     private val reading = BeatReading(
         time = " ",
+        newcomers = emptyList(),
         present = listOf("c3", "you", "nobody"),
         record = listOf(
             record("a girl", about = listOf("you"), property = "body ", visible = true),
@@ -75,10 +78,12 @@ class ReadBeatTest {
         ),
     )
 
-    private suspend fun read(answer: Outcome<Any, GenerationError> = Outcome.Success(reading)) =
-        ScriptedStructuredGenerator(answer).let { generator ->
-            generator to DefaultReadBeat(generator, CountingIds())(linden, ledger, noon, reader)
-        }
+    private suspend fun read(
+        answer: Outcome<Any, GenerationError> = Outcome.Success(reading),
+        before: Ledger = ledger,
+    ) = ScriptedStructuredGenerator(answer).let { generator ->
+        generator to DefaultReadBeat(generator, CountingIds())(linden, before, noon, reader)
+    }
 
     @Test
     fun `a reading becomes one scene and the facts it holds up, all from the beat's scraper`() = runTest {
@@ -141,6 +146,55 @@ class ReadBeatTest {
     }
 
     @Test
+    fun `someone new is met, named by their handle in the reading, and a name already known is that person`() =
+        runTest {
+            val meeting = reading.copy(
+                newcomers = listOf(
+                    NewcomerReading("new1", name = "Lina", role = "Helga's niece"),
+                    NewcomerReading("new2", name = "helga berg", role = ""),
+                    NewcomerReading("new3", name = " ", role = ""),
+                ),
+                present = listOf("new1", "NEW2"),
+                record = listOf(
+                    record("Lina is staying the summer", about = listOf("new1"), involved = listOf("new1")),
+                ),
+                tell = emptyList(),
+            )
+
+            val ops = assertIs<Outcome.Success<List<LedgerOp>>>(read(Outcome.Success(meeting)).second).value
+            val after = DefaultStoryLedgers.fold(linden, log + ops)
+
+            val lina = after.newcomers.single()
+            assertEquals(
+                Triple("Lina", "Helga's niece", noon),
+                Triple(lina.name, lina.role, (lina.at.moment as Moment.At).beat),
+            )
+            assertEquals(setOf(lina.id, helga.id), after.present(checkNotNull(after.point(Moment.At(noon)))))
+            val stay = after.entries.single { it.fact.text.startsWith("Lina is staying") }
+            assertEquals(setOf(lina.id), stay.fact.about)
+            assertTrue(after.knows(lina.id, stay.id))
+        }
+
+    @Test
+    fun `a beat read again meets the same person under the same id, so what other reads say still names them`() =
+        runTest {
+            val first = reading.copy(
+                newcomers = listOf(NewcomerReading("new1", name = "Lina", role = "")),
+                present = listOf("new1"),
+                record = emptyList(),
+                tell = emptyList(),
+            )
+            val ops = assertIs<Outcome.Success<List<LedgerOp>>>(read(Outcome.Success(first)).second).value
+            val lina = DefaultStoryLedgers.fold(linden, log + ops).newcomers.single().id
+
+            val again = DefaultStoryLedgers.fold(linden, log + ops)
+            val repeat = assertIs<Outcome.Success<List<LedgerOp>>>(read(Outcome.Success(first), again).second).value
+
+            assertEquals(lina, assertIs<LedgerOp.Meet>(repeat.first()).person)
+            assertEquals(setOf(lina), repeat.filterIsInstance<LedgerOp.Scene>().single().present)
+        }
+
+    @Test
     fun `the prompt names people and facts by handle, with what is true of them before the beat`() = runTest {
         val (generator, _) = read()
         val ask = (generator.requests.single().messages.last() as ChatMessage.User).text
@@ -183,7 +237,12 @@ class ReadBeatTest {
 
     @Test
     fun `every description names a field the schema has, and every field is described`() {
-        val names = listOf(BeatReading.serializer(), RecordReading.serializer(), TellReading.serializer())
+        val names = listOf(
+            BeatReading.serializer(),
+            NewcomerReading.serializer(),
+            RecordReading.serializer(),
+            TellReading.serializer(),
+        )
             .flatMap { serializer ->
                 val descriptor = serializer.descriptor
                 (0 until descriptor.elementsCount).map { "${descriptor.serialName}.${descriptor.getElementName(it)}" }
