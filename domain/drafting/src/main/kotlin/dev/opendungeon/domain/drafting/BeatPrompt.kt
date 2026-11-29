@@ -4,6 +4,7 @@ import dev.opendungeon.domain.context.NarrationContext
 import dev.opendungeon.domain.generation.ChatMessage
 import dev.opendungeon.domain.story.Beat
 import dev.opendungeon.domain.story.BeatId
+import dev.opendungeon.domain.story.Hearers
 import dev.opendungeon.domain.story.LoreCard
 import dev.opendungeon.domain.story.LoreKind
 import dev.opendungeon.domain.story.Story
@@ -131,7 +132,7 @@ internal class BeatPrompt(private val brief: StoryBrief, private val guide: Nami
         append(':')
         context.recent.forEach { beat ->
             append("\n\n")
-            append(if (beat.kind == Beat.Kind.Turn) turnMark(beat.mode) else STORY_MARK)
+            append(if (beat.kind == Beat.Kind.Turn) turnMark(beat, context) else STORY_MARK)
             append('\n')
             append(beat.text)
             if (beat.id == revisedAfter) append("\n\n").append(REVISED_HERE)
@@ -161,7 +162,19 @@ internal class BeatPrompt(private val brief: StoryBrief, private val guide: Nami
         style.note?.let { append("\n\nThe player's standing note, for every beat, not part of the story: ").append(it) }
     }
 
-    /** What a turn is, by how the player meant it. */
+    /** What a turn is, by how the player meant it, and to whom alone when it was said so. */
+    private fun turnMark(beat: Beat, context: NarrationContext): String {
+        val only = beat.telling?.parts?.singleOrNull()?.heardBy as? Hearers.Only
+        val to = only?.people?.mapNotNull { id ->
+            context.setup.people.firstOrNull { it.id == id }?.let {
+                it.name
+                    ?: it.role
+            }
+        }
+        if (beat.mode != TurnMode.Say || to.isNullOrEmpty()) return turnMark(beat.mode)
+        return "[The player's turn: what you say to ${to.joinToString(" and ")} alone, out of everyone else's hearing]"
+    }
+
     private fun turnMark(mode: TurnMode): String = when (mode) {
         TurnMode.Do -> "[The player's turn: what you do]"
         TurnMode.Say -> "[The player's turn: what you say aloud]"
@@ -208,7 +221,7 @@ internal class BeatPrompt(private val brief: StoryBrief, private val guide: Nami
         const val HAND_OVER =
             "Your answer was cut there, where you began to write someone's words. Nobody's words are yours to write. " +
                 "Go on from exactly there: if someone speaks or reacts, write only their name as [[Name]] and stop. " +
-                "Write only what comes next."
+                "Write only what comes next, never again what you already wrote."
         const val FINISH =
             "Nobody else speaks in this beat: finish it from exactly there, without cues, at a moment the player can answer. Write only what comes next."
 

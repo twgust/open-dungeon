@@ -6,6 +6,7 @@ import dev.opendungeon.domain.drafting.StoryModel
 import dev.opendungeon.domain.story.Character
 import dev.opendungeon.domain.story.CharacterId
 import dev.opendungeon.domain.story.ContentLimits
+import dev.opendungeon.domain.story.Hearers
 import dev.opendungeon.domain.story.LoreCard
 import dev.opendungeon.domain.story.LoreId
 import dev.opendungeon.domain.story.LoreKind
@@ -16,6 +17,7 @@ import dev.opendungeon.domain.story.Story
 import dev.opendungeon.domain.story.StoryId
 import dev.opendungeon.domain.story.Telling
 import dev.opendungeon.domain.story.Told
+import dev.opendungeon.domain.story.TurnMode
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -25,6 +27,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.days
 
 /** Play around the beats: the model that writes, what writing costs, how a beat was told, revising the setup, and the recap on return. */
@@ -242,5 +245,27 @@ class PlayAroundBeatsTest {
         beats.last.writing(partway.text, partway)
         session.stop()
         assertEquals(partway, repository.stored().beats.last().telling)
+    }
+
+    @Test
+    fun `a line said to someone alone is heard only by them, and the next turn is said aloud again`() {
+        val ilse = Character(CharacterId("ilse"), name = "Ilse")
+        val story = salt.copy(setup = salt.setup.copy(cast = listOf(ilse)))
+        test(story) { session, repository ->
+            session.chooseMode(TurnMode.Say)
+            assertEquals(listOf(Listener(ilse.id, "Ilse", picked = false)), session.playing.turn.listeners)
+
+            session.sayTo(setOf(ilse.id, CharacterId("nobody")))
+            assertEquals(listOf(Listener(ilse.id, "Ilse", picked = true)), session.playing.turn.listeners)
+            session.typeTurn("Not here.")
+            session.advance()
+
+            val said = beats.last.story.beats.last()
+            assertEquals(Hearers.Only(setOf(ilse.id)), said.telling?.parts?.single()?.heardBy)
+            assertEquals(listOf("Ilse"), session.playing.beats.last().to)
+            beats.last.written("She nods.")
+            assertTrue(session.playing.turn.listeners.none { it.picked })
+            assertEquals(emptySet(), repository.stored().unsent.to)
+        }
     }
 }

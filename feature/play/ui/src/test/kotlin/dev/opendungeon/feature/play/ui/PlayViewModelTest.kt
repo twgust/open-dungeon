@@ -7,6 +7,7 @@ import dev.opendungeon.domain.assistant.ProposalId
 import dev.opendungeon.domain.assistant.StoryAssistant
 import dev.opendungeon.domain.assistant.StoryEdits
 import dev.opendungeon.domain.story.BeatId
+import dev.opendungeon.domain.story.CharacterId
 import dev.opendungeon.domain.story.ContentLimits
 import dev.opendungeon.domain.story.SetupRevision
 import dev.opendungeon.domain.story.StorageError
@@ -51,6 +52,8 @@ class PlayViewModelTest {
         override fun typeTurn(text: String) = record("typeTurn($text)")
 
         override fun chooseMode(mode: TurnMode) = record("chooseMode($mode)")
+
+        override fun sayTo(people: Set<CharacterId>) = record("sayTo(${people.joinToString { it.value }})")
 
         override fun advance() = record("advance")
 

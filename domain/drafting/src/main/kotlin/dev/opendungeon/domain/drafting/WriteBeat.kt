@@ -181,7 +181,7 @@ public class DefaultWriteBeat(
             var cut = false
             while (asked != null) {
                 val narrated = narrate(out, asked, afterLine) ?: return
-                parts += narrated.text.parts
+                parts += narrated.text.parts.freshAfter(parts)
                 val speaker = narrated.text.cue?.takeUnless { voices == MOST_VOICES }?.let(::speakerFor)
                 asked = if (narrated.text.quoted) {
                     // It began to write someone's words: the beat keeps what came before, and the narrator is asked
@@ -233,7 +233,7 @@ public class DefaultWriteBeat(
                         raw.append(event.text)
                         val partial = NarratorText.read(raw.toString(), finished = false, opensParagraph = afterLine)
                         // Nothing after a cue is shown: it was written without hearing what the person said.
-                        val text = told(parts + partial.parts)
+                        val text = told(parts + partial.parts.freshAfter(parts))
                         if (text != null && text.text != shown) {
                             shown = text.text
                             out.emit(WritingProgress.Writing(text.text, text))
@@ -338,6 +338,31 @@ public class DefaultWriteBeat(
 
         /** How often a narrator that began to write someone's words is asked to hand them over instead, in one beat. */
         const val MOST_HAND_OVERS = 2
+
+        /**
+         * [this], the narrator's next stretch, without what it opens by writing again: asked to go on after a cut or a
+         * line, a narrator now and then starts over with what it already wrote, more or less word for word.
+         */
+        fun List<Told>.freshAfter(before: List<Told>): List<Told> {
+            val written = before.filter { it.speaker == null }.map { words(it.text) }
+            return dropWhile { part -> written.any { alike(words(part.text), it) } }
+        }
+
+        private fun words(text: String): Set<String> =
+            text.lowercase().split(NON_WORD).filterTo(HashSet()) { it.length > 2 }
+
+        /** Two sentences that share most of their words: one written again, perhaps a little cut or changed. */
+        private fun alike(one: Set<String>, other: Set<String>): Boolean {
+            if (one.isEmpty() || other.isEmpty()) return false
+            val shared = one.intersect(other).size
+            return shared * ALIKE_OF >= minOf(one.size, other.size) * ALIKE_IN
+        }
+
+        private val NON_WORD = Regex("""[^\p{L}\p{N}']+""")
+
+        /** Sentences alike in at least four words of every five of the shorter one. */
+        private const val ALIKE_IN = 4
+        private const val ALIKE_OF = 5
 
         /** The narrator's words up to where it began to quote someone. */
         fun String.upToQuote(): String = substring(0, NarratorText.firstQuote(this) ?: length)

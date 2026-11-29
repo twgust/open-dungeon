@@ -177,10 +177,19 @@ private val BeatStyle: TextStyle
 private fun styleOf(kind: Beat.Kind, mode: TurnMode): TextStyle =
     if (kind == Beat.Kind.Turn && mode != TurnMode.Story) BeatStyle.copy(fontStyle = FontStyle.Italic) else BeatStyle
 
-/** What a turn says on the page: a line said aloud stands in quotes, unless the player quoted it already. */
+/**
+ * What a turn says on the page: a line said stands in quotes, unless the player quoted it already, and one said to
+ * some alone says to whom.
+ */
+@Composable
 private fun shownText(beat: PlayBeat): String {
     val said = beat.kind == Beat.Kind.Turn && beat.mode == TurnMode.Say
-    return if (said && beat.text.firstOrNull() !in QUOTES.toSet()) "\u201C${beat.text}\u201D" else beat.text
+    val line = if (said && beat.text.firstOrNull() !in QUOTES.toSet()) "\u201C${beat.text}\u201D" else beat.text
+    return if (said && beat.to.isNotEmpty()) {
+        stringResource(R.string.play_said_to, beat.to.joinToString(), line)
+    } else {
+        line
+    }
 }
 
 /**
@@ -472,6 +481,7 @@ private fun TurnInput(turn: TurnField, onIntent: (PlayIntent) -> Unit) {
                 )
             }
         }
+        if (turn.listeners.isNotEmpty()) Listeners(turn, onIntent)
         PaperField(
             state = text,
             label = stringResource(R.string.play_you),
@@ -485,6 +495,39 @@ private fun TurnInput(turn: TurnField, onIntent: (PlayIntent) -> Unit) {
                 .heightIn(min = 120.dp)
                 .alpha(if (turn.enabled) 1f else FADED_ALPHA),
         )
+    }
+}
+
+/**
+ * Whom a said turn goes to: everyone in earshot, or only those picked, who alone hear it. Picking someone again
+ * leaves them out.
+ */
+@Composable
+private fun Listeners(turn: TurnField, onIntent: (PlayIntent) -> Unit) {
+    val picked = turn.listeners.filter { it.picked }.mapTo(LinkedHashSet()) { it.id }
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.horizontalScroll(rememberScrollState()),
+    ) {
+        ChoicePill(
+            stringResource(R.string.play_say_aloud),
+            picked = picked.isEmpty(),
+            onClick = { onIntent(PlayIntent.SayTo(emptySet())) },
+            style = Paper.type.button,
+            enabled = turn.enabled,
+        )
+        turn.listeners.forEach { listener ->
+            ChoicePill(
+                stringResource(R.string.play_say_only_to, listener.name),
+                picked = listener.picked,
+                onClick = {
+                    onIntent(PlayIntent.SayTo(if (listener.picked) picked - listener.id else picked + listener.id))
+                },
+                style = Paper.type.button,
+                enabled = turn.enabled,
+            )
+        }
     }
 }
 

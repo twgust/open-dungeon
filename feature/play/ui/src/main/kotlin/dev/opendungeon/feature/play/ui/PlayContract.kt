@@ -3,6 +3,7 @@ package dev.opendungeon.feature.play.ui
 import dev.opendungeon.domain.assistant.AssistantState
 import dev.opendungeon.domain.assistant.ProposalId
 import dev.opendungeon.domain.story.BeatId
+import dev.opendungeon.domain.story.CharacterId
 import dev.opendungeon.domain.story.SetupRevision
 import dev.opendungeon.domain.story.StoryId
 import dev.opendungeon.domain.story.StoryStyle
@@ -24,6 +25,9 @@ sealed interface PlayIntent {
 
     /** The next turn is meant as [mode]: done, said, thought, or the story itself. */
     data class ChooseMode(val mode: TurnMode) : PlayIntent
+
+    /** The next said turn is said to [people] alone; empty says it aloud. */
+    data class SayTo(val people: Set<CharacterId>) : PlayIntent
 
     /** Continue, or Send when a turn is typed. */
     data object Advance : PlayIntent

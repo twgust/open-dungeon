@@ -34,6 +34,7 @@ import dev.opendungeon.domain.story.StorySetup
 import dev.opendungeon.domain.story.Telling
 import dev.opendungeon.domain.story.Told
 import dev.opendungeon.domain.story.TurnMode
+import dev.opendungeon.domain.story.Unsent
 import dev.opendungeon.domain.story.Voice
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.asFlow
@@ -327,6 +328,46 @@ class VoicedWriteBeatTest {
 
         assertEquals("Helga looks up. She points.", done.text)
         assertEquals(3, stage.narrated.size)
+    }
+
+    @Test
+    fun `a narrator that starts over after a hand-over keeps only what is new`() = runTest {
+        val stage = Stage(
+            narrator = listOf(
+                said("Pip looks up from the bowl and squints at the room. \"What?\""),
+                said("Pip looks up from the bowl, squinting at the room. [[Pip]]"),
+                said("The tank hums."),
+            ),
+            voices = mapOf("Pip" to said("\"What?\" says Pip.")),
+        )
+
+        val done = assertIs<WritingProgress.Written>(written(stage).last())
+
+        assertEquals(
+            "Pip looks up from the bowl and squints at the room. \"What?\" says Pip. The tank hums.",
+            done.text,
+        )
+    }
+
+    @Test
+    fun `a line said to someone alone is marked so for the narrator, and only they hear it`() = runTest {
+        val whispered = story.copy(
+            beats = story.beats.dropLast(1) + Unsent("Keep this quiet.", TurnMode.Say, to = setOf(pip.id))
+                .asBeat(BeatId("b4")),
+        )
+        val stage =
+            Stage(
+                narrator = listOf(said("Helga turns. [[Helga]]"), said("")),
+                voices = mapOf("Helga Berg" to said("Helga waits.")),
+            )
+
+        written(stage, whispered)
+
+        assertTrue(
+            "[The player's turn: what you say to Pip alone, out of everyone else's hearing]" in
+                stage.narrated.first().messages.user(),
+        )
+        assertFalse("Keep this quiet." in stage.voiced.getValue("Helga Berg").single().messages.user())
     }
 
     @Test

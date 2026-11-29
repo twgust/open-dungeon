@@ -16,6 +16,7 @@ import dev.opendungeon.domain.generation.GenerationError
 import dev.opendungeon.domain.story.Beat
 import dev.opendungeon.domain.story.BeatId
 import dev.opendungeon.domain.story.Character
+import dev.opendungeon.domain.story.CharacterId
 import dev.opendungeon.domain.story.Composer
 import dev.opendungeon.domain.story.IdGenerator
 import dev.opendungeon.domain.story.LoreCard
@@ -228,6 +229,11 @@ internal class DefaultPlaySession(
         current.copy(unsent = current.unsent.copy(mode = mode))
     }
 
+    override fun sayTo(people: Set<CharacterId>) = type { current ->
+        val cast = current.setup.cast.mapTo(HashSet(), Character::id)
+        current.copy(unsent = current.unsent.copy(to = people.filterTo(LinkedHashSet()) { it in cast }))
+    }
+
     override fun advance() = enqueue {
         val current = idle()?.takeIf { it.unsent.composer == null } ?: return@enqueue
         next(current)
@@ -421,12 +427,8 @@ internal class DefaultPlaySession(
     /** The beat after the last one, after the player's turn when they typed one, with their direction. */
     private suspend fun next(current: Story) {
         val turn = current.unsent.turn.trim()
-        val beats = if (turn.isEmpty()) {
-            current.beats
-        } else {
-            current.beats + Beat(BeatId(ids.next()), Beat.Kind.Turn, turn, current.unsent.mode)
-        }
-        val shown = current.copy(beats = beats, guide = null, unsent = current.unsent.copy(turn = ""))
+        val beats = if (turn.isEmpty()) current.beats else current.beats + current.unsent.asBeat(BeatId(ids.next()))
+        val shown = current.copy(beats = beats, guide = null, unsent = current.unsent.copy(turn = "", to = emptySet()))
         startWriting(BeatAsk.Next(guide = current.guide), from = current, shown = shown)
     }
 
@@ -698,6 +700,7 @@ internal class DefaultPlaySession(
                 enabled = run == null,
                 maxLength = Story.MAX_TURN_LENGTH,
                 mode = shown.unsent.mode,
+                listeners = shown.listeners(),
             ),
             guide = shown.guide?.takeIf { open == null },
             composer = open?.let(::composerOf),

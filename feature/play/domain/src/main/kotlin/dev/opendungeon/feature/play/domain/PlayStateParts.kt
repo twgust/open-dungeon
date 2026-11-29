@@ -4,7 +4,9 @@ import dev.opendungeon.domain.drafting.DraftingError
 import dev.opendungeon.domain.generation.GenerationError
 import dev.opendungeon.domain.story.Beat
 import dev.opendungeon.domain.story.Composer
+import dev.opendungeon.domain.story.Hearers
 import dev.opendungeon.domain.story.Story
+import dev.opendungeon.domain.story.TurnMode
 
 // The parts of a play state that follow from the story alone, apart from the session that holds it.
 
@@ -33,9 +35,27 @@ internal fun beatsOf(shown: Story, rewriting: Boolean): List<PlayBeat> {
             open is Composer.Reason && index != last -> PlayBeat.Look.Faded
             else -> PlayBeat.Look.Plain
         }
-        PlayBeat(beat.id, beat.kind, beat.text, look, beat.mode)
+        PlayBeat(beat.id, beat.kind, beat.text, look, beat.mode, to = shown.whisperedTo(beat))
     }
 }
+
+/** Whom [beat] was said to alone, by name, when it is a turn said so. */
+private fun Story.whisperedTo(beat: Beat): List<String> {
+    if (beat.kind != Beat.Kind.Turn || beat.mode != TurnMode.Say) return emptyList()
+    val only = beat.telling?.parts?.singleOrNull()?.heardBy as? Hearers.Only ?: return emptyList()
+    return setup.cast.filter { it.id in only.people }.map { it.name ?: it.role ?: SOMEONE }
+}
+
+/** Whom the next turn can be said to alone, while it is said: everyone in the cast with a name or a role. */
+internal fun Story.listeners(): List<Listener> {
+    if (unsent.mode != TurnMode.Say) return emptyList()
+    return setup.cast.mapNotNull { person ->
+        val name = person.name ?: person.role ?: return@mapNotNull null
+        Listener(person.id, name, picked = person.id in unsent.to)
+    }
+}
+
+private const val SOMEONE = "someone"
 
 internal fun composerOf(open: Composer): ComposerState = when (open) {
     is Composer.Guide -> ComposerState(ComposerState.Kind.Guide, open.text, Story.MAX_NOTE_LENGTH)

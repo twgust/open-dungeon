@@ -274,6 +274,7 @@ public class JsonArchiveCodec : ArchiveCodec {
     private fun Unsent.toBody() = UnsentBody(
         turn = turn,
         mode = ArchiveNames.modes.of(mode),
+        to = to.map { it.value },
         composer = when (val open = composer) {
             null -> null
             is Composer.Guide -> ComposerBody(ArchiveNames.GUIDE, open.text)
@@ -286,6 +287,7 @@ public class JsonArchiveCodec : ArchiveCodec {
     private fun UnsentBody.toUnsent(beats: List<Beat>) = Unsent(
         turn = turn,
         mode = ArchiveNames.modes.read(mode),
+        to = to.filter(String::isNotBlank).mapTo(LinkedHashSet(), ::CharacterId),
         composer = composer?.let { open ->
             when (open.kind) {
                 ArchiveNames.GUIDE -> Composer.Guide(open.text)

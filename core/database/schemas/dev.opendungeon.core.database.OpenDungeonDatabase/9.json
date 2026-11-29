@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 9,
-    "identityHash": "3327ae7d849f35f53e6e96c33e4f6403",
+    "identityHash": "0a6def5d9f5e6926796a8448ad187f8c",
     "entities": [
       {
         "tableName": "story_draft",
@@ -490,7 +490,7 @@
       },
       {
         "tableName": "story",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `title` TEXT, `genres` TEXT NOT NULL, `limit_desire` TEXT NOT NULL, `limit_violence` TEXT NOT NULL, `limit_note` TEXT, `guide` TEXT, `unsent_turn` TEXT NOT NULL, `unsent_mode` TEXT DEFAULT NULL, `style_length` TEXT DEFAULT NULL, `style_dialogue` TEXT DEFAULT NULL, `style_pace` TEXT DEFAULT NULL, `model_id` TEXT DEFAULT NULL, `author_note` TEXT DEFAULT NULL, `spent` TEXT DEFAULT NULL, `revised_after` TEXT DEFAULT NULL, `composer_kind` TEXT, `composer_text` TEXT, `composer_beat_id` TEXT, `updated_at` INTEGER NOT NULL, `deleted_at` INTEGER, `twist_text` TEXT, `twist_own` INTEGER, `tone_text` TEXT, `tone_own` INTEGER, `setting_text` TEXT, `setting_own` INTEGER, `premise_text` TEXT, `premise_own` INTEGER, PRIMARY KEY(`id`))",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `title` TEXT, `genres` TEXT NOT NULL, `limit_desire` TEXT NOT NULL, `limit_violence` TEXT NOT NULL, `limit_note` TEXT, `guide` TEXT, `unsent_turn` TEXT NOT NULL, `unsent_mode` TEXT DEFAULT NULL, `unsent_to` TEXT DEFAULT NULL, `style_length` TEXT DEFAULT NULL, `style_dialogue` TEXT DEFAULT NULL, `style_pace` TEXT DEFAULT NULL, `model_id` TEXT DEFAULT NULL, `author_note` TEXT DEFAULT NULL, `spent` TEXT DEFAULT NULL, `revised_after` TEXT DEFAULT NULL, `composer_kind` TEXT, `composer_text` TEXT, `composer_beat_id` TEXT, `updated_at` INTEGER NOT NULL, `deleted_at` INTEGER, `twist_text` TEXT, `twist_own` INTEGER, `tone_text` TEXT, `tone_own` INTEGER, `setting_text` TEXT, `setting_own` INTEGER, `premise_text` TEXT, `premise_own` INTEGER, PRIMARY KEY(`id`))",
         "fields": [
           {
             "fieldPath": "id",
@@ -540,6 +540,12 @@
           {
             "fieldPath": "unsentMode",
             "columnName": "unsent_mode",
+            "affinity": "TEXT",
+            "defaultValue": "NULL"
+          },
+          {
+            "fieldPath": "unsentTo",
+            "columnName": "unsent_to",
             "affinity": "TEXT",
             "defaultValue": "NULL"
           },
@@ -1084,7 +1090,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '3327ae7d849f35f53e6e96c33e4f6403')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '0a6def5d9f5e6926796a8448ad187f8c')"
     ]
   }
 }
