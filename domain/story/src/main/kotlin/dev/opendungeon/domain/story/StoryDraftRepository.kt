@@ -1,6 +1,7 @@
 package dev.opendungeon.domain.story
 
 import dev.opendungeon.core.model.Outcome
+import dev.opendungeon.core.model.StorageError
 
 /**
  * Where drafts live. There is at most one open draft at a time.

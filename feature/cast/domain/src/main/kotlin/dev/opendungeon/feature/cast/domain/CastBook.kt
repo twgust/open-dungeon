@@ -1,6 +1,7 @@
 package dev.opendungeon.feature.cast.domain
 
 import dev.opendungeon.core.model.Outcome
+import dev.opendungeon.core.model.StorageError
 import dev.opendungeon.core.model.map
 import dev.opendungeon.domain.ledger.Audience
 import dev.opendungeon.domain.ledger.Fact
@@ -19,7 +20,6 @@ import dev.opendungeon.domain.story.Character
 import dev.opendungeon.domain.story.CharacterId
 import dev.opendungeon.domain.story.IdGenerator
 import dev.opendungeon.domain.story.Property
-import dev.opendungeon.domain.story.StorageError
 import dev.opendungeon.domain.story.StoryId
 import dev.opendungeon.domain.story.StoryRepository
 import dev.zacsweers.metro.AppScope

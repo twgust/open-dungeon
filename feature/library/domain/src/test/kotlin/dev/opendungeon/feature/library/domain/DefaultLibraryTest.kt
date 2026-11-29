@@ -1,12 +1,12 @@
 package dev.opendungeon.feature.library.domain
 
 import app.cash.turbine.test
+import dev.opendungeon.core.model.StorageError
 import dev.opendungeon.domain.drafting.NameUntitledStories
 import dev.opendungeon.domain.story.Beat
 import dev.opendungeon.domain.story.BeatId
 import dev.opendungeon.domain.story.DraftId
 import dev.opendungeon.domain.story.Phrase
-import dev.opendungeon.domain.story.StorageError
 import dev.opendungeon.domain.story.Story
 import dev.opendungeon.domain.story.StoryId
 import dev.opendungeon.domain.story.StorySetup

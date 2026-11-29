@@ -4,6 +4,7 @@ import dev.opendungeon.core.model.DataError
 import dev.opendungeon.core.model.ModelId
 import dev.opendungeon.core.model.ModelSort
 import dev.opendungeon.core.model.Outcome
+import dev.opendungeon.core.model.mapError
 import dev.opendungeon.domain.openrouter.Catalog
 import dev.opendungeon.domain.openrouter.ModelCatalogRepository
 import dev.opendungeon.domain.openrouter.ModelSetupRepository
@@ -185,10 +186,7 @@ internal class DefaultModelPicker(
     private suspend fun store(pick: Pick): Outcome<Unit, DataError> = when (val purpose = pick.purpose) {
         ModelPurpose.Writing -> pick.id?.let { setup.choose(it) } ?: Outcome.Success(Unit)
         ModelPurpose.Reading -> setup.chooseReader(pick.id)
-        is ModelPurpose.Story -> when (val saved = stories.setModel(purpose.story, pick.id)) {
-            is Outcome.Success -> Outcome.Success(Unit)
-            is Outcome.Failure -> Outcome.Failure(DataError.Storage)
-        }
+        is ModelPurpose.Story -> stories.setModel(purpose.story, pick.id).mapError(DataError::Storage)
     }
 
     private fun storedFor(purpose: ModelPurpose): Flow<Stored> = when (purpose) {

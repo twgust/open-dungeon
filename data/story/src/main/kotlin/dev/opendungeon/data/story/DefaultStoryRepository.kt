@@ -1,17 +1,17 @@
 package dev.opendungeon.data.story
 
-import android.database.sqlite.SQLiteException
-import android.database.sqlite.SQLiteFullException
+import dev.opendungeon.core.database.orWhenUnreadable
 import dev.opendungeon.core.database.play.BeatEntity
 import dev.opendungeon.core.database.play.StoryDao
+import dev.opendungeon.core.database.roomStorage
 import dev.opendungeon.core.model.ModelId
 import dev.opendungeon.core.model.Outcome
+import dev.opendungeon.core.model.StorageError
 import dev.opendungeon.core.model.map
 import dev.opendungeon.domain.story.Character
 import dev.opendungeon.domain.story.DraftId
 import dev.opendungeon.domain.story.LoreCard
 import dev.opendungeon.domain.story.LoreId
-import dev.opendungeon.domain.story.StorageError
 import dev.opendungeon.domain.story.Story
 import dev.opendungeon.domain.story.StoryId
 import dev.opendungeon.domain.story.StoryRepository
@@ -21,7 +21,6 @@ import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
@@ -49,16 +48,16 @@ public class DefaultStoryRepository(private val dao: StoryDao, private val clock
 
     override val stories: Flow<List<StorySummary>> = dao.listings()
         .map { rows -> rows.map { it.toSummary() } }
-        .catch { cause -> if (cause is SQLiteException) emit(emptyList()) else throw cause }
+        .orWhenUnreadable(emptyList())
         .distinctUntilChanged()
 
     override fun observe(id: StoryId): Flow<Story?> = dao.observe(id.value)
         .map { it?.toDomain() }
-        .catch { cause -> if (cause is SQLiteException) emit(null) else throw cause }
+        .orWhenUnreadable(null)
         .distinctUntilChanged()
 
     override suspend fun story(id: StoryId): Outcome<Story?, StorageError> = lock.withLock {
-        storage {
+        roomStorage {
             val stored = dao.get(id.value)
             stored?.toDomain()?.also { written[id] = it.beatEntities() }
         }
@@ -66,25 +65,31 @@ public class DefaultStoryRepository(private val dao: StoryDao, private val clock
 
     override suspend fun begin(story: Story, from: DraftId): Outcome<Unit, StorageError> = lock.withLock {
         val stored = story.toStored(updatedAt = now())
-        storage { dao.begin(stored, draftId = from.value) }
+        roomStorage { dao.begin(stored, draftId = from.value) }
             .also { if (it is Outcome.Success) written[story.id] = stored.beats }
     }
 
     override suspend fun bring(story: Story, playedAt: Instant): Outcome<Boolean, StorageError> = lock.withLock {
         val stored = story.toStored(updatedAt = playedAt.toEpochMilliseconds())
-        storage { dao.bring(stored) }.also { if (it is Outcome.Success && it.value) written[story.id] = stored.beats }
+        roomStorage { dao.bring(stored) }.also {
+            if (it is Outcome.Success &&
+                it.value
+            ) {
+                written[story.id] = stored.beats
+            }
+        }
     }
 
     override suspend fun overwrite(story: Story, playedAt: Instant): Outcome<Unit, StorageError> = lock.withLock {
         val stored = story.toStored(updatedAt = playedAt.toEpochMilliseconds())
-        storage { dao.overwrite(stored) }.also { if (it is Outcome.Success) written[story.id] = stored.beats }
+        roomStorage { dao.overwrite(stored) }.also { if (it is Outcome.Success) written[story.id] = stored.beats }
     }
 
     override suspend fun save(story: Story): Outcome<Unit, StorageError> = lock.withLock {
         val row = story.toProgress(updatedAt = now())
         val beats = story.beatEntities()
         val before = written.remove(story.id)
-        val saved = storage {
+        val saved = roomStorage {
             if (before == null) {
                 dao.replace(row, beats)
             } else {
@@ -102,54 +107,42 @@ public class DefaultStoryRepository(private val dao: StoryDao, private val clock
     }
 
     override suspend fun updateCard(story: StoryId, card: Character): Outcome<Unit, StorageError> =
-        storage { dao.editCharacter(story.value, card.id.value) { it.withCard(card) } }.map {}
+        roomStorage { dao.editCharacter(story.value, card.id.value) { it.withCard(card) } }.map {}
 
-    override suspend fun addPerson(story: StoryId, card: Character): Outcome<Unit, StorageError> = storage {
+    override suspend fun addPerson(story: StoryId, card: Character): Outcome<Unit, StorageError> = roomStorage {
         dao.addCharacter(story.value, StorySlot.CAST, card.id.value) { position ->
             card.newcomerEntity(story, position)
         }
     }.map {}
 
-    override suspend fun putLore(story: StoryId, card: LoreCard): Outcome<Unit, StorageError> = storage {
+    override suspend fun putLore(story: StoryId, card: LoreCard): Outcome<Unit, StorageError> = roomStorage {
         dao.putLore(story.value, card.id.value) { position -> card.toEntity(story, position) }
     }
 
     override suspend fun removeLore(story: StoryId, lore: LoreId): Outcome<Unit, StorageError> =
-        storage { dao.removeLore(story.value, lore.value) }
+        roomStorage { dao.removeLore(story.value, lore.value) }
 
     override suspend fun rename(id: StoryId, title: String): Outcome<Unit, StorageError> =
-        storage { dao.rename(id.value, title) }
+        roomStorage { dao.rename(id.value, title) }
 
     override suspend fun nameIfUntitled(id: StoryId, title: String): Outcome<Unit, StorageError> =
-        storage { dao.nameIfUntitled(id.value, title) }
+        roomStorage { dao.nameIfUntitled(id.value, title) }
 
     override suspend fun setModel(id: StoryId, model: ModelId?): Outcome<Unit, StorageError> =
-        storage { dao.setModel(id.value, model?.value) }
+        roomStorage { dao.setModel(id.value, model?.value) }
 
     override suspend fun trash(id: StoryId): Outcome<Unit, StorageError> = lock.withLock {
-        storage { dao.trash(id.value, at = now()) }
+        roomStorage { dao.trash(id.value, at = now()) }
     }
 
     override suspend fun restore(id: StoryId): Outcome<Unit, StorageError> = lock.withLock {
-        storage { dao.restore(id.value) }
+        roomStorage { dao.restore(id.value) }
     }
 
     override suspend fun emptyTrash(): Outcome<Unit, StorageError> = lock.withLock {
         // What this repository wrote of a removed story is forgotten: a story can only be read again by id.
-        storage { dao.emptyTrash() }.also { if (it is Outcome.Success) written.clear() }
+        roomStorage { dao.emptyTrash() }.also { if (it is Outcome.Success) written.clear() }
     }
 
     private fun now(): Long = clock.now().toEpochMilliseconds()
-
-    /**
-     * Runs database calls and folds SQLite's failures into a [StorageError]. Only SQLite's own exceptions
-     * are caught: anything else Room throws, such as a missing migration, is a bug.
-     */
-    private inline fun <T> storage(block: () -> T): Outcome<T, StorageError> = try {
-        Outcome.Success(block())
-    } catch (_: SQLiteFullException) {
-        Outcome.Failure(StorageError.Full)
-    } catch (e: SQLiteException) {
-        Outcome.Failure(StorageError.Failed(e))
-    }
 }

@@ -1,10 +1,10 @@
 package dev.opendungeon.feature.cast.ui
 
+import dev.opendungeon.core.model.StorageError
 import dev.opendungeon.domain.ledger.FactId
 import dev.opendungeon.domain.story.CharacterId
 import dev.opendungeon.domain.story.LoreId
 import dev.opendungeon.domain.story.LoreKind
-import dev.opendungeon.domain.story.StorageError
 import dev.opendungeon.domain.story.StoryId
 import dev.opendungeon.feature.cast.domain.PeopleSheet
 import dev.opendungeon.feature.cast.domain.Verb

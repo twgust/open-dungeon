@@ -1,9 +1,9 @@
 package dev.opendungeon.feature.newstory.ui.seeded
 
 import app.cash.turbine.test
+import dev.opendungeon.core.model.StorageError
 import dev.opendungeon.domain.story.ContentLimits
 import dev.opendungeon.domain.story.Register
-import dev.opendungeon.domain.story.StorageError
 import dev.opendungeon.domain.story.StoryId
 import dev.opendungeon.feature.newstory.domain.Choice
 import dev.opendungeon.feature.newstory.domain.LeaveAnswer

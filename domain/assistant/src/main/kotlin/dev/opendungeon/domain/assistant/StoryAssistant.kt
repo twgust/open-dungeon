@@ -1,9 +1,9 @@
 package dev.opendungeon.domain.assistant
 
+import dev.opendungeon.core.model.StorageError
 import dev.opendungeon.domain.generation.GenerationError
 import dev.opendungeon.domain.story.BeatId
 import dev.opendungeon.domain.story.SetupRevision
-import dev.opendungeon.domain.story.StorageError
 import dev.opendungeon.domain.story.StoryId
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.StateFlow

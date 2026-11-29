@@ -1,10 +1,10 @@
 package dev.opendungeon.domain.assistant
 
 import dev.opendungeon.core.model.Outcome
+import dev.opendungeon.core.model.StorageError
 import dev.opendungeon.core.model.map
 import dev.opendungeon.domain.ledger.StoryLedgers
 import dev.opendungeon.domain.story.LoreId
-import dev.opendungeon.domain.story.StorageError
 import dev.opendungeon.domain.story.StoryId
 import dev.opendungeon.domain.story.StoryRepository
 import kotlinx.coroutines.flow.first

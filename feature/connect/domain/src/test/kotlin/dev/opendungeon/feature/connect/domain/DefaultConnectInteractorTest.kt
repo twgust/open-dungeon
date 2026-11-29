@@ -5,6 +5,7 @@ import dev.opendungeon.core.model.DataError
 import dev.opendungeon.core.model.KeyInfo
 import dev.opendungeon.core.model.ModelId
 import dev.opendungeon.core.model.Outcome
+import dev.opendungeon.core.model.StorageError
 import dev.opendungeon.domain.openrouter.Catalog
 import dev.opendungeon.domain.openrouter.OpenRouterAccountRepository
 import dev.opendungeon.domain.openrouter.testing.FETCHED_AT
@@ -219,13 +220,16 @@ class DefaultConnectInteractorTest {
 
     @Test
     fun `a catalog the device cannot forget is reported`() = runTest(UnconfinedTestDispatcher()) {
-        val catalog = FakeModelCatalog(storedCatalog).apply { clearResult = Outcome.Failure(DataError.Storage) }
+        val catalog = FakeModelCatalog(storedCatalog).apply {
+            clearResult =
+                Outcome.Failure(DataError.Storage(StorageError.Full))
+        }
         val interactor = interactor(FakeAccount(connected = true), catalog)
 
         interactor.failures.test {
             interactor.disconnect()
 
-            assertEquals(DataError.Storage, awaitItem())
+            assertEquals(DataError.Storage(StorageError.Full), awaitItem())
         }
         assertEquals(Connection.Disconnected(), interactor.state.value)
     }

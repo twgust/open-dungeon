@@ -52,13 +52,13 @@ import dev.opendungeon.core.designsystem.component.ProgressLine
 import dev.opendungeon.core.designsystem.component.SentenceLead
 import dev.opendungeon.core.designsystem.component.SheetButton
 import dev.opendungeon.core.designsystem.component.StepTransition
+import dev.opendungeon.core.model.StorageError
 import dev.opendungeon.core.ui.CollectEffects
 import dev.opendungeon.core.ui.ErrorMessages
 import dev.opendungeon.core.ui.errorMessages
 import dev.opendungeon.domain.drafting.DraftingError
 import dev.opendungeon.domain.generation.GenerationError
 import dev.opendungeon.domain.story.CreationStep
-import dev.opendungeon.domain.story.StorageError
 import dev.opendungeon.domain.story.StoryId
 import dev.opendungeon.feature.newstory.domain.LeaveAnswer
 import dev.opendungeon.feature.newstory.domain.StepBody

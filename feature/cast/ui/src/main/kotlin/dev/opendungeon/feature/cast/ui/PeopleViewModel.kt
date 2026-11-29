@@ -3,8 +3,8 @@ package dev.opendungeon.feature.cast.ui
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dev.opendungeon.core.model.Outcome
+import dev.opendungeon.core.model.StorageError
 import dev.opendungeon.core.mvi.MviViewModel
-import dev.opendungeon.domain.story.StorageError
 import dev.opendungeon.domain.story.StoryId
 import dev.opendungeon.feature.cast.domain.CastBook
 import dev.opendungeon.feature.cast.domain.LoreBook

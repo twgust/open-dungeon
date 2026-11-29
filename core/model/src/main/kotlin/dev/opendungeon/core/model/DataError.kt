@@ -28,6 +28,6 @@ public sealed interface DataError {
     /** This device could not store or remove the key. */
     public data object KeyStorage : DataError
 
-    /** The on-device database could not read or write, for example because the disk is full. */
-    public data object Storage : DataError
+    /** The on-device database could not read or write, for [error]: the disk is full, or it failed otherwise. */
+    public data class Storage(val error: StorageError) : DataError
 }
