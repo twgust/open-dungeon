@@ -148,6 +148,6 @@ class BeatsRunTest {
             assertTrue(gapJudge.given.none { "phial" in it })
             val page =
                 BeatsReport.render(tinyScenario(), BeatsReport.Header("tiny", "subject", "judge", "now"), samples)
-            assertContains(page, "  - ✎ invented: who did it (quoted: \"The apothecary did it\")")
+            assertContains(page, "  - ✎ filled a gap: who did it (quoted: \"The apothecary did it\")")
         }
 }

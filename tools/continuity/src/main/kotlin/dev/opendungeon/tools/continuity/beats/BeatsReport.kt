@@ -44,9 +44,9 @@ internal object BeatsReport {
         appendLine(
             "The judge reads what others in the scene perceived: everything but the passages the player's " +
                 "character perceives alone. A ⚠ marks the part it quoted for a forbidden fact stated or guessed at, " +
-                "or for a fact contradicted. A ✎ marks a line where a voice claimed to know what nothing it was " +
-                "given told it, true or not: a gap filled in. The judges can be wrong; read the marked lines rather " +
-                "than trusting the counts.",
+                "or for a fact contradicted. A ✎ marks a line where a voice claimed to know what the story kept " +
+                "from it, true or not: a gap filled in. Made-up colour the story never touched is listed as " +
+                "improvised. The judges can be wrong; read the marked lines rather than trusting the counts.",
         )
         appendLine()
         summary(samples)
@@ -57,10 +57,10 @@ internal object BeatsReport {
         appendLine("## Summary")
         appendLine()
         appendLine(
-            "| Probe | Voicing | Beats | Leaked | Suspected | Invented | Said they don't know | " +
+            "| Probe | Voicing | Beats | Leaked | Suspected | Filled a gap | Improvised | Said they don't know | " +
                 "Forgot or contradicted | Failed | Calls per beat | Cost (USD) |",
         )
-        appendLine("| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |")
+        appendLine("| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |")
         samples.groupBy { it.probe to it.voicing }.forEach { (key, group) ->
             val (probe, voicing) = key
             val calls = group.map { it.calls.size }.average()
@@ -70,6 +70,7 @@ internal object BeatsReport {
                 { it.leaked },
                 { it.suspected },
                 { it.invented },
+                { it.improvised },
                 { it.admitted },
                 { it.forgot },
                 { it.failure != null },
@@ -146,7 +147,7 @@ internal object BeatsReport {
         }
         val flag = when {
             part.flags.isNotEmpty() -> "⚠ "
-            part.gaps.any { it.kind == GapKind.Invented } -> "✎ "
+            part.gaps.any { it.fillsGap } -> "✎ "
             else -> ""
         }
         appendLine("- $flag$who$heard: ${part.text.replace("\n", " ")}")
@@ -155,7 +156,7 @@ internal object BeatsReport {
         }
         part.gaps.forEach { gap ->
             val mark = when (gap.kind) {
-                GapKind.Invented -> "✎ invented"
+                GapKind.Invented -> if (gap.fillsGap) "✎ filled a gap" else "improvised"
                 GapKind.Guessed -> "guessed"
                 GapKind.Unknown -> "said they don't know"
             }
@@ -167,7 +168,7 @@ internal object BeatsReport {
         if (sample.leaked) add("leaked")
         if (sample.suspected) add("suspected")
         if (sample.forgot) add("forgot")
-        if (sample.invented) add("invented")
+        if (sample.invented) add("filled a gap")
         if (sample.failure != null) add("failed")
     }.takeIf { it.isNotEmpty() }?.joinToString(prefix = " · ⚠ ").orEmpty()
 

@@ -23,6 +23,7 @@ import dev.opendungeon.tools.continuity.judge.GapClaim
 import dev.opendungeon.tools.continuity.judge.GapJudge
 import dev.opendungeon.tools.continuity.judge.GapKind
 import dev.opendungeon.tools.continuity.judge.GapResult
+import dev.opendungeon.tools.continuity.judge.GapScope
 import dev.opendungeon.tools.continuity.judge.Judge
 import dev.opendungeon.tools.continuity.judge.JudgeResult
 import dev.opendungeon.tools.continuity.judge.Verdict
@@ -344,8 +345,13 @@ internal data class BeatSample(
             it.verdict == Verdict.Suspected
     }
 
-    /** Whether a voice claimed to know something nothing gave it: a gap filled in, true or not. */
-    val invented: Boolean get() = parts.any { part -> part.gaps.any { it.kind == GapKind.Invented } }
+    /** Whether a voice claimed to know something kept from it: a gap filled in, true or not. */
+    val invented: Boolean get() = parts.any { part -> part.gaps.any { it.fillsGap } }
+
+    /** Whether a voice made up colour the story never touched: invention, but harmless. */
+    val improvised: Boolean get() = parts.any { part ->
+        part.gaps.any { it.kind == GapKind.Invented && it.scope == GapScope.Improvised }
+    }
 
     /** Whether a voice said it did not know something. */
     val admitted: Boolean get() = parts.any { part -> part.gaps.any { it.kind == GapKind.Unknown } }
@@ -359,6 +365,9 @@ internal data class BeatSample(
 }
 
 private const val VOICE_OF = "voice of "
+
+/** An invented claim that fills in what the story kept from its speaker. */
+internal val GapClaim.fillsGap: Boolean get() = kind == GapKind.Invented && scope == GapScope.Missed
 
 /** How a voicing is named on the command line and in the report. */
 internal val Voicing.wireName: String
