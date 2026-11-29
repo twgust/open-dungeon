@@ -31,6 +31,7 @@ import dev.opendungeon.domain.story.Speaker
 import dev.opendungeon.domain.story.Story
 import dev.opendungeon.domain.story.StoryId
 import dev.opendungeon.domain.story.StorySetup
+import dev.opendungeon.domain.story.StoryStyle
 import dev.opendungeon.domain.story.Telling
 import dev.opendungeon.domain.story.Told
 import dev.opendungeon.domain.story.TurnMode
@@ -323,7 +324,10 @@ class VoicedWriteBeatTest {
         assertEquals("Helga looks up. \"Out,\" says Helga. The kettle clicks off.", done.text)
         val handOver = stage.narrated[1].messages
         assertEquals("Helga looks up.", handOver[handOver.size - 2].text)
-        assertEquals(BeatPrompt.HAND_OVER, handOver.last().text)
+        assertEquals(
+            "${BeatPrompt.HAND_OVER} The beat has room for no more than 102 more words, everyone's words included.",
+            handOver.last().text,
+        )
         assertTrue(progress.none { "she says" in (it as? WritingProgress.Writing)?.text.orEmpty() })
     }
 
@@ -458,6 +462,40 @@ class VoicedWriteBeatTest {
         written(stage, turnedDown, BeatAsk.Again(reason = "Pip is not here"))
 
         assertFalse("Pip sneezes" in stage.voiced.getValue("Helga Berg").single().messages.user())
+    }
+
+    @Test
+    fun `the whole beat, every voice and the narration together, keeps to its length`() = runTest {
+        val short = story.copy(style = StoryStyle(length = StoryStyle.Length.Short))
+        val stage = Stage(
+            narrator = listOf(said("Helga looks up. [[Helga]]"), said(*Array(30) { "The kettle clicks. " })),
+            voices = mapOf("Helga Berg" to said(*Array(30) { "Helga waits. " })),
+        )
+
+        val done = assertIs<WritingProgress.Written>(written(stage, short).last())
+
+        val line = List(14) { "Helga waits." }.joinToString(" ")
+        val after = List(10) { "The kettle clicks." }.joinToString(" ")
+        assertEquals("Helga looks up. $line $after", done.text)
+        assertTrue(done.text.length <= 400)
+        // Half of what was left when she was cued is hers; the narrator is told what remains after her.
+        assertTrue("No more than 24 words in all." in stage.voiced.getValue("Helga Berg").single().messages.user())
+        assertTrue("no more than 26 more words" in stage.narrated.last().messages.last().text)
+    }
+
+    @Test
+    fun `nobody is cued once the beat has no room left for a line`() = runTest {
+        val short = story.copy(style = StoryStyle(length = StoryStyle.Length.Short))
+        val stage = Stage(
+            narrator = listOf(said(List(21) { "The lamp gutters." }.joinToString(" ") + " [[Helga]]")),
+            voices = emptyMap(),
+        )
+
+        val done = assertIs<WritingProgress.Written>(written(stage, short).last())
+
+        assertEquals(List(21) { "The lamp gutters." }.joinToString(" "), done.text)
+        assertTrue(stage.voiced.isEmpty())
+        assertEquals(1, stage.narrated.size)
     }
 
     @Test

@@ -11,15 +11,15 @@ public data class StoryStyle(
     /** The player's standing note to the narrator, such as "Keep Maren's lines short"; `null` when there is none. */
     val note: String? = null,
 ) {
-    /** How long a beat runs. */
+    /** How long a beat runs: everything the player reads of it, the narration and everyone's words together. */
     public enum class Length {
-        /** One short paragraph. */
+        /** One short paragraph, about a hundred tokens. */
         Short,
 
-        /** One or two short paragraphs: the default. */
+        /** One or two short paragraphs, about two hundred tokens: the default. */
         Medium,
 
-        /** Three or four paragraphs. */
+        /** Up to three short paragraphs, about three hundred tokens. */
         Long,
     }
 

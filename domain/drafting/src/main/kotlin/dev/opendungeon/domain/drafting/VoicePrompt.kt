@@ -46,6 +46,9 @@ internal object VoicePrompt {
                         cue.moment.forEach { append("\n").append(part(it, name, view.called)) }
                     }
                     append("\n\nHow to write it: ").append(length(cue.style.dialogue))
+                    cue.allowance?.let { tokens ->
+                        append(" No more than ").append(BeatBudget.wordsIn(tokens)).append(" words in all.")
+                    }
                     append("\n\nWrite what ").append(name).append(" says and does now.")
                 },
             ),
