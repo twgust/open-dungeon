@@ -25,4 +25,6 @@ public data class BeatEntity(
     val position: Int,
     val kind: String,
     val text: String,
+    /** How a turn is meant; `null` for other beats and for turns from before modes, which were all done. */
+    @ColumnInfo(defaultValue = "NULL") val mode: String? = null,
 )

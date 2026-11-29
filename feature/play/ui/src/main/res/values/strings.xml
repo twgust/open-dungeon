@@ -4,7 +4,14 @@
     <string name="play_people">People</string>
 
     <string name="play_you">YOU</string>
-    <string name="play_you_hint">Your action (optional)</string>
+    <string name="play_you_hint">What you do (optional)</string>
+    <string name="play_say_hint">What you say aloud</string>
+    <string name="play_think_hint">What you think. Nobody hears it</string>
+    <string name="play_story_hint">Write what happens next, in the story\'s own words</string>
+    <string name="play_mode_do">Do</string>
+    <string name="play_mode_say">Say</string>
+    <string name="play_mode_think">Think</string>
+    <string name="play_mode_story">Story</string>
     <string name="play_edit_beat">Edit this beat</string>
     <string name="play_editing">EDITING THIS BEAT</string>
     <string name="play_editing_hint">Empty. Tap Delete beat to remove it.</string>

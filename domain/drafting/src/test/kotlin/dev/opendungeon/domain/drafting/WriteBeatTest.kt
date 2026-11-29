@@ -29,6 +29,7 @@ import dev.opendungeon.domain.story.Secret
 import dev.opendungeon.domain.story.Story
 import dev.opendungeon.domain.story.StoryId
 import dev.opendungeon.domain.story.StorySetup
+import dev.opendungeon.domain.story.TurnMode
 import dev.opendungeon.domain.story.Voice
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.runTest
@@ -183,6 +184,20 @@ class WriteBeatTest {
     @Test
     fun `the prompt for the next beat`() = runTest {
         assertGolden("beat-next", prompted(story, BeatAsk.Next()))
+    }
+
+    @Test
+    fun `the prompt marks each turn as the player meant it`() = runTest {
+        val turns = story.copy(
+            beats = story.beats + listOf(
+                Beat(BeatId("b4"), Beat.Kind.Turn, "Saints don't haggle?", TurnMode.Say),
+                Beat(BeatId("b5"), Beat.Kind.Narration, "Maren laughs once."),
+                Beat(BeatId("b6"), Beat.Kind.Turn, "She is counting the coins again.", TurnMode.Think),
+                Beat(BeatId("b7"), Beat.Kind.Narration, "The rain eases."),
+                Beat(BeatId("b8"), Beat.Kind.Turn, "A bell rings out over the flats.", TurnMode.Story),
+            ),
+        )
+        assertGolden("beat-modes", prompted(turns, BeatAsk.Next()))
     }
 
     @Test

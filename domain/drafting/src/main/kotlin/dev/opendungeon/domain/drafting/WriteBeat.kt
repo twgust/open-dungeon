@@ -10,6 +10,7 @@ import dev.opendungeon.domain.generation.TextRequest
 import dev.opendungeon.domain.story.Beat
 import dev.opendungeon.domain.story.SentenceBuilder
 import dev.opendungeon.domain.story.Story
+import dev.opendungeon.domain.story.TurnMode
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.Inject
@@ -182,10 +183,18 @@ internal class BeatPrompt(private val brief: StoryBrief, private val guide: Nami
         append(':')
         context.recent.forEach { beat ->
             append("\n\n")
-            append(if (beat.kind == Beat.Kind.Turn) PLAYER_MARK else STORY_MARK)
+            append(if (beat.kind == Beat.Kind.Turn) turnMark(beat.mode) else STORY_MARK)
             append('\n')
             append(beat.text)
         }
+    }
+
+    /** What a turn is, by how the player meant it. */
+    private fun turnMark(mode: TurnMode): String = when (mode) {
+        TurnMode.Do -> "[The player's turn: what you do]"
+        TurnMode.Say -> "[The player's turn: what you say aloud]"
+        TurnMode.Think -> "[The player's turn: what you think, unheard]"
+        TurnMode.Story -> "[The player's own words for the story]"
     }
 
     /** "Sunday noon", as the story put it, else how far back it was. */
@@ -205,6 +214,7 @@ internal class BeatPrompt(private val brief: StoryBrief, private val guide: Nami
             You write one beat at a time: one or two short paragraphs that move the story on from exactly where it stands. When the story ends on the player's turn, the beat answers that turn.
             Use only what the story gives you and what follows from it. Keep the people as they are written, and bring them in by name.
             What the story has established is the record of its earlier beats: keep to it. A fact that is no longer true held only in its own time, so the past is told as it was then, never as if it had always been as things are now.
+            A turn says what you do, what you say aloud, or what you think. A thought is yours alone: nobody in the story hears it or answers it, though it can colour how you see things. When the player writes the story's words themselves, they are part of the story as written: carry on from where they leave off.
             Never decide what the player does, says, thinks or feels beyond what their turns state. Stop at a moment the player can answer.
             The player may give a direction for the next beat. Follow it, but never mention it or quote it.
             Answer with the beat alone: plain prose, no title, no headings, no preamble, no list of choices.
@@ -212,7 +222,6 @@ internal class BeatPrompt(private val brief: StoryBrief, private val guide: Nami
 
         const val NEWCOMERS = "Names, for anyone new who needs one:"
         const val STORY_MARK = "[Story]"
-        const val PLAYER_MARK = "[The player's turn]"
         const val DIFFERENT = "Write a different one."
         const val WRITE = "Write the next beat."
         const val SOMEONE = "someone"

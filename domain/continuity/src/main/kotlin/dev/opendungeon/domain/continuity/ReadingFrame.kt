@@ -29,7 +29,7 @@ internal class ReadingFrame(val story: Story, val ledger: Ledger, val beat: Beat
     val you: CharacterId = ledger.you
 
     /** The player's turn this beat answers, if it answers one. */
-    val turn: String? = story.beats.getOrNull(index - 1)?.takeIf { it.kind == Beat.Kind.Turn }?.text
+    val turn: Beat? = story.beats.getOrNull(index - 1)?.takeIf { it.kind == Beat.Kind.Turn }
 
     val narration: String = story.beats[index].text
 
@@ -87,7 +87,7 @@ internal class ReadingFrame(val story: Story, val ledger: Ledger, val beat: Beat
      * "f1" onward in the order they were written. A property is shown with its owner instead.
      */
     val shown: Map<String, Entry> = run {
-        val words = listOfNotNull(turn, narration).flatMap { it.lowercase().split(NON_LETTER) }.toSet()
+        val words = listOfNotNull(turn?.text, narration).flatMap { it.lowercase().split(NON_LETTER) }.toSet()
         val present = lastScene?.let(ledger::present).orEmpty()
         val involved = cast.values
             .filter { person -> person.id in present || person.handles().any(words::contains) }

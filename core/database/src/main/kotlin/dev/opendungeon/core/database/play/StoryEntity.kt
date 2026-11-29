@@ -26,6 +26,8 @@ public data class StoryEntity(
     @ColumnInfo(name = "limit_note") val limitNote: String?,
     val guide: String?,
     @ColumnInfo(name = "unsent_turn") val unsentTurn: String,
+    /** How the next turn is meant; `null` reads as done, as every turn was before modes. */
+    @ColumnInfo(name = "unsent_mode", defaultValue = "NULL") val unsentMode: String? = null,
     /** The open composer's kind, or `null` when none is open; its text and beat go with it. */
     @ColumnInfo(name = "composer_kind") val composerKind: String?,
     @ColumnInfo(name = "composer_text") val composerText: String?,
@@ -44,6 +46,7 @@ public data class StoryProgress(
     val id: String,
     val guide: String?,
     @ColumnInfo(name = "unsent_turn") val unsentTurn: String,
+    @ColumnInfo(name = "unsent_mode") val unsentMode: String?,
     @ColumnInfo(name = "composer_kind") val composerKind: String?,
     @ColumnInfo(name = "composer_text") val composerText: String?,
     @ColumnInfo(name = "composer_beat_id") val composerBeatId: String?,

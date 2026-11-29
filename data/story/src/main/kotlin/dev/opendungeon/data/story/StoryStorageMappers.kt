@@ -17,6 +17,7 @@ import dev.opendungeon.domain.story.Story
 import dev.opendungeon.domain.story.StoryId
 import dev.opendungeon.domain.story.StorySetup
 import dev.opendungeon.domain.story.StorySummary
+import dev.opendungeon.domain.story.TurnMode
 import dev.opendungeon.domain.story.Unsent
 import dev.opendungeon.domain.story.Voice
 import kotlin.time.Instant
@@ -48,6 +49,7 @@ internal fun Story.toEntity(updatedAt: Long): StoryEntity {
         limitNote = setup.limits.note,
         guide = progress.guide,
         unsentTurn = progress.unsentTurn,
+        unsentMode = progress.unsentMode,
         composerKind = progress.composerKind,
         composerText = progress.composerText,
         composerBeatId = progress.composerBeatId,
@@ -62,6 +64,7 @@ internal fun Story.toProgress(updatedAt: Long): StoryProgress {
         id = id.value,
         guide = guide,
         unsentTurn = unsent.turn,
+        unsentMode = unsent.mode.storageName,
         composerKind = composer?.storageName,
         composerText = composer?.text,
         composerBeatId = (composer as? Composer.Edit)?.beat?.value,
@@ -78,7 +81,14 @@ internal fun StoryListing.toSummary() = StorySummary(
 )
 
 internal fun Story.beatEntities(): List<BeatEntity> = beats.mapIndexed { index, beat ->
-    BeatEntity(id = beat.id.value, storyId = id.value, position = index, kind = beat.kind.storageName, text = beat.text)
+    BeatEntity(
+        id = beat.id.value,
+        storyId = id.value,
+        position = index,
+        kind = beat.kind.storageName,
+        text = beat.text,
+        mode = beat.mode.takeIf { beat.kind == Beat.Kind.Turn }?.storageName,
+    )
 }
 
 /**
@@ -108,7 +118,7 @@ internal fun StoredStory.toDomain(): Story? {
         ),
         beats = beats,
         guide = story.guide,
-        unsent = Unsent(turn = story.unsentTurn, composer = composerOf(beats)),
+        unsent = Unsent(turn = story.unsentTurn, mode = modeOf(story.unsentMode), composer = composerOf(beats)),
     )
 }
 
@@ -151,11 +161,21 @@ private val Beat.Kind.storageName: String
     }
 
 /** An unknown kind is read as the player's own words, so a model can never be asked to write it again. */
-private fun BeatEntity.toBeat() = Beat(
-    id = BeatId(id),
-    kind = Beat.Kind.entries.firstOrNull { it.storageName == kind } ?: Beat.Kind.Turn,
-    text = text,
-)
+private fun BeatEntity.toBeat(): Beat {
+    val kind = Beat.Kind.entries.firstOrNull { it.storageName == kind } ?: Beat.Kind.Turn
+    return Beat(BeatId(id), kind, text, if (kind == Beat.Kind.Turn) modeOf(mode) else TurnMode.Do)
+}
+
+private val TurnMode.storageName: String
+    get() = when (this) {
+        TurnMode.Do -> "do"
+        TurnMode.Say -> "say"
+        TurnMode.Think -> "think"
+        TurnMode.Story -> "story"
+    }
+
+/** No mode, or one this version does not know, reads as done: what every turn was before modes. */
+private fun modeOf(stored: String?): TurnMode = TurnMode.entries.firstOrNull { it.storageName == stored } ?: TurnMode.Do
 
 /** This row with [card] written over it, keeping how they started: their properties and secret. */
 internal fun StoryCharacterEntity.withCard(card: Character): StoryCharacterEntity {

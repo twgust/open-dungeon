@@ -2,6 +2,7 @@ package dev.opendungeon.feature.play.ui
 
 import dev.opendungeon.domain.story.BeatId
 import dev.opendungeon.domain.story.StoryId
+import dev.opendungeon.domain.story.TurnMode
 import dev.opendungeon.feature.play.domain.LeaveAnswer
 import dev.opendungeon.feature.play.domain.Play
 import dev.opendungeon.feature.play.domain.PlayFailure
@@ -16,6 +17,9 @@ sealed interface PlayIntent {
     data class Open(val story: StoryId) : PlayIntent
 
     data class TypeTurn(val text: String) : PlayIntent
+
+    /** The next turn is meant as [mode]: done, said, thought, or the story itself. */
+    data class ChooseMode(val mode: TurnMode) : PlayIntent
 
     /** Continue, or Send when a turn is typed. */
     data object Advance : PlayIntent

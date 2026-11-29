@@ -24,6 +24,7 @@ import dev.opendungeon.domain.story.StoryDraft
 import dev.opendungeon.domain.story.StoryId
 import dev.opendungeon.domain.story.StorySetup
 import dev.opendungeon.domain.story.StorySummary
+import dev.opendungeon.domain.story.TurnMode
 import dev.opendungeon.domain.story.Unsent
 import dev.opendungeon.domain.story.Voice
 import kotlinx.coroutines.flow.first
@@ -73,10 +74,14 @@ class DefaultStoryRepositoryTest {
     fun `saves keep beats, guide and what is unsent, in order`() = runTest {
         repository.begin(salt, from = DraftId("none"))
         val played = salt.copy(
-            beats = salt.beats + Beat(BeatId("b4"), Beat.Kind.Turn, "I wait.") +
+            beats = salt.beats + Beat(BeatId("b4"), Beat.Kind.Turn, "Where is it?", TurnMode.Say) +
                 Beat(BeatId("b5"), Beat.Kind.Narration, "The key is cold."),
             guide = "Maren lies.",
-            unsent = Unsent(turn = "I pocket it", composer = Composer.Edit(BeatId("b2"), "You take the key.")),
+            unsent = Unsent(
+                turn = "She is lying",
+                mode = TurnMode.Think,
+                composer = Composer.Edit(BeatId("b2"), "You take the key."),
+            ),
         )
 
         repository.save(played)

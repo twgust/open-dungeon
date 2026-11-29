@@ -13,6 +13,7 @@ import dev.opendungeon.domain.story.StorageError
 import dev.opendungeon.domain.story.Story
 import dev.opendungeon.domain.story.StoryId
 import dev.opendungeon.domain.story.StorySetup
+import dev.opendungeon.domain.story.TurnMode
 import dev.opendungeon.domain.story.Unsent
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -154,6 +155,25 @@ class DefaultPlaySessionTest {
         assertEquals(listOf("“And if I don’t go?”", "Then don’t."), session.playing.texts.takeLast(2))
         assertEquals("", repository.stored().unsent.turn)
     }
+
+    @Test
+    fun `a turn goes as the player meant it, and the mode stays for the next turn and is saved`() =
+        test { session, repository ->
+            session.chooseMode(TurnMode.Say)
+            assertEquals(TurnMode.Say, session.playing.turn.mode)
+
+            session.typeTurn("Where were you?")
+            session.advance()
+            assertEquals(TurnMode.Say, session.playing.beats.last().mode)
+            assertEquals(TurnMode.Say, beats.last.story.beats.last().mode)
+
+            beats.last.written("Out.")
+            assertEquals(TurnMode.Say, session.playing.turn.mode)
+            assertEquals(TurnMode.Do, session.playing.beats.last().mode, "a beat a model wrote has no mode of its own")
+            val stored = repository.stored()
+            assertEquals(TurnMode.Say, stored.unsent.mode)
+            assertEquals(TurnMode.Say, stored.beats.single { it.text == "Where were you?" }.mode)
+        }
 
     @Test
     fun `a turn of only spaces sends nothing but asks for the next beat`() = test { session, _ ->

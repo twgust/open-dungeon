@@ -8,6 +8,7 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -27,6 +28,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.InlineTextContent
 import androidx.compose.foundation.text.KeyboardOptions
@@ -65,10 +67,12 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import dev.opendungeon.core.designsystem.Paper
 import dev.opendungeon.core.designsystem.PaperIcons
+import dev.opendungeon.core.designsystem.component.ChoicePill
 import dev.opendungeon.core.designsystem.component.GhostTextButton
 import dev.opendungeon.core.designsystem.component.PaperField
 import dev.opendungeon.core.ui.rememberEditedText
 import dev.opendungeon.domain.story.Beat
+import dev.opendungeon.domain.story.TurnMode
 import dev.opendungeon.feature.play.domain.ComposerState
 import dev.opendungeon.feature.play.domain.PlayBeat
 import dev.opendungeon.feature.play.domain.PlayState
@@ -139,10 +143,19 @@ private fun LazyListScope.beats(state: PlayState, onIntent: (PlayIntent) -> Unit
 private val BeatStyle: TextStyle
     @Composable get() = Paper.type.body.copy(fontSize = 20.sp, lineHeight = 1.42.em)
 
-/** A turn is the player's voice: italic and a shade softer than the story around it. */
+/**
+ * A turn is the player's voice, a shade softer than the story around it: italic when done, said or thought, upright
+ * when the player wrote the story's own words.
+ */
 @Composable
-private fun styleOf(kind: Beat.Kind): TextStyle =
-    if (kind == Beat.Kind.Turn) BeatStyle.copy(fontStyle = FontStyle.Italic) else BeatStyle
+private fun styleOf(kind: Beat.Kind, mode: TurnMode): TextStyle =
+    if (kind == Beat.Kind.Turn && mode != TurnMode.Story) BeatStyle.copy(fontStyle = FontStyle.Italic) else BeatStyle
+
+/** What a turn says on the page: a line said aloud stands in quotes, unless the player quoted it already. */
+private fun shownText(beat: PlayBeat): String {
+    val said = beat.kind == Beat.Kind.Turn && beat.mode == TurnMode.Say
+    return if (said && beat.text.firstOrNull() !in QUOTES.toSet()) "\u201C${beat.text}\u201D" else beat.text
+}
 
 /** A beat as text. Tapping it opens it for editing in place. */
 @Composable
@@ -150,9 +163,13 @@ private fun BeatText(beat: PlayBeat, onTap: () -> Unit) {
     val colors = Paper.colors
     val interactions = remember { MutableInteractionSource() }
     Text(
-        text = beat.text,
-        style = styleOf(beat.kind),
-        color = if (beat.kind == Beat.Kind.Turn) colors.inkSoft else colors.ink,
+        text = shownText(beat),
+        style = styleOf(beat.kind, beat.mode),
+        color = when {
+            beat.kind != Beat.Kind.Turn -> colors.ink
+            beat.mode == TurnMode.Think -> colors.muted
+            else -> colors.inkSoft
+        },
         modifier = Modifier
             .fillMaxWidth()
             .alpha(if (beat.look == PlayBeat.Look.Faded) FADED_ALPHA else 1f)
@@ -184,7 +201,7 @@ private fun BeatEditor(beat: PlayBeat, composer: ComposerState?, onIntent: (Play
             state = text,
             label = stringResource(R.string.play_editing),
             placeholder = stringResource(R.string.play_editing_hint),
-            style = styleOf(beat.kind),
+            style = styleOf(beat.kind, beat.mode),
             maxLength = composer?.maxLength,
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
             modifier = Modifier.fillMaxWidth().heightIn(min = 150.dp).focusRequester(focus),
@@ -288,17 +305,33 @@ private fun WandTextButton(text: String, onClick: () -> Unit) {
     }
 }
 
-/** The player's next turn, under the story. It waits, read-only, while a model writes. */
+/**
+ * The player's next turn, under the story, with how it is meant: done, said, thought or the story's own words.
+ * It waits, read-only, while a model writes.
+ */
 @Composable
 private fun TurnInput(turn: TurnField, onIntent: (PlayIntent) -> Unit) {
     val text = rememberEditedText(turn.text) { onIntent(PlayIntent.TypeTurn(it)) }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(stringResource(R.string.play_you), style = Paper.type.label, color = Paper.colors.faint)
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.horizontalScroll(rememberScrollState()),
+        ) {
+            TurnMode.entries.forEach { mode ->
+                ChoicePill(
+                    stringResource(mode.label()),
+                    picked = turn.mode == mode,
+                    onClick = { onIntent(PlayIntent.ChooseMode(mode)) },
+                    style = Paper.type.button,
+                    enabled = turn.enabled,
+                )
+            }
+        }
         PaperField(
             state = text,
             label = stringResource(R.string.play_you),
-            placeholder = stringResource(R.string.play_you_hint),
-            style = BeatStyle.copy(fontStyle = FontStyle.Italic),
+            placeholder = stringResource(turn.mode.hint()),
+            style = styleOf(Beat.Kind.Turn, turn.mode),
             maxLength = turn.maxLength,
             readOnly = !turn.enabled,
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
@@ -309,6 +342,23 @@ private fun TurnInput(turn: TurnField, onIntent: (PlayIntent) -> Unit) {
         )
     }
 }
+
+private fun TurnMode.label(): Int = when (this) {
+    TurnMode.Do -> R.string.play_mode_do
+    TurnMode.Say -> R.string.play_mode_say
+    TurnMode.Think -> R.string.play_mode_think
+    TurnMode.Story -> R.string.play_mode_story
+}
+
+private fun TurnMode.hint(): Int = when (this) {
+    TurnMode.Do -> R.string.play_you_hint
+    TurnMode.Say -> R.string.play_say_hint
+    TurnMode.Think -> R.string.play_think_hint
+    TurnMode.Story -> R.string.play_story_hint
+}
+
+/** Marks a line may already open with, so a said line is never quoted twice. */
+private const val QUOTES = "\"\u201C\u2018'\u00AB"
 
 /** The hairline between beats. */
 @Composable

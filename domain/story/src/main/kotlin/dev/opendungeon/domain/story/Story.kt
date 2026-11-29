@@ -77,8 +77,11 @@ public data class StorySetup(
     }
 }
 
-/** One passage of the story, set apart from the next on the page. */
-public data class Beat(val id: BeatId, val kind: Kind, val text: String) {
+/**
+ * One passage of the story, set apart from the next on the page.
+ * [mode] says how a turn is meant; other beats keep [TurnMode.Do].
+ */
+public data class Beat(val id: BeatId, val kind: Kind, val text: String, val mode: TurnMode = TurnMode.Do) {
     public enum class Kind {
         /** How the story begins, from story creation. */
         Opening,
@@ -91,6 +94,21 @@ public data class Beat(val id: BeatId, val kind: Kind, val text: String) {
     }
 }
 
+/** How the player means a turn: the same words are something done, said aloud, thought, or the story itself. */
+public enum class TurnMode {
+    /** What their character does: "I climb the wall." */
+    Do,
+
+    /** What their character says aloud, word for word. */
+    Say,
+
+    /** What goes through their character's mind. Nobody in the story hears it. */
+    Think,
+
+    /** The player writes the story on in their own prose, and the narrator carries on from it. */
+    Story,
+}
+
 /**
  * What the player is writing on a story and has not used yet. Kept with the story, so leaving the
  * screen or the app dying loses none of it.
@@ -98,6 +116,8 @@ public data class Beat(val id: BeatId, val kind: Kind, val text: String) {
 public data class Unsent(
     /** The player's next turn, as typed. */
     val turn: String = "",
+    /** How the next turn is meant. It stays as chosen from turn to turn, until the player picks another. */
+    val mode: TurnMode = TurnMode.Do,
     /** The note or edit the player has open, if any. */
     val composer: Composer? = null,
 )

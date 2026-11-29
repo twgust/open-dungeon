@@ -17,6 +17,7 @@ import dev.opendungeon.domain.story.StorageError
 import dev.opendungeon.domain.story.Story
 import dev.opendungeon.domain.story.StoryId
 import dev.opendungeon.domain.story.StoryRepository
+import dev.opendungeon.domain.story.TurnMode
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.Inject
@@ -157,6 +158,10 @@ internal class DefaultPlaySession(
         current.copy(unsent = current.unsent.copy(turn = text.take(Story.MAX_TURN_LENGTH)))
     }
 
+    override fun chooseMode(mode: TurnMode) = type { current ->
+        current.copy(unsent = current.unsent.copy(mode = mode))
+    }
+
     override fun advance() = enqueue {
         val current = idle()?.takeIf { it.unsent.composer == null } ?: return@enqueue
         next(current)
@@ -292,8 +297,7 @@ internal class DefaultPlaySession(
         val beats = if (turn.isEmpty()) {
             current.beats
         } else {
-            current.beats +
-                Beat(BeatId(ids.next()), Beat.Kind.Turn, turn)
+            current.beats + Beat(BeatId(ids.next()), Beat.Kind.Turn, turn, current.unsent.mode)
         }
         val shown = current.copy(beats = beats, guide = null, unsent = current.unsent.copy(turn = ""))
         startWriting(BeatAsk.Next(guide = current.guide), from = current, shown = shown)
@@ -518,7 +522,12 @@ internal class DefaultPlaySession(
             story = story.id,
             beats = beatsOf(shown, run),
             writing = run?.let { Writing(again = it.ask is BeatAsk.Again, text = it.preview) },
-            turn = TurnField(text = shown.unsent.turn, enabled = run == null, maxLength = Story.MAX_TURN_LENGTH),
+            turn = TurnField(
+                text = shown.unsent.turn,
+                enabled = run == null,
+                maxLength = Story.MAX_TURN_LENGTH,
+                mode = shown.unsent.mode,
+            ),
             guide = shown.guide?.takeIf { open == null },
             composer = open?.let(::composerOf),
             retryOffered = run == null && open == null && story.endsOnNarration(),
@@ -543,7 +552,7 @@ internal class DefaultPlaySession(
                 open is Composer.Reason && index != last -> PlayBeat.Look.Faded
                 else -> PlayBeat.Look.Plain
             }
-            PlayBeat(beat.id, beat.kind, beat.text, look)
+            PlayBeat(beat.id, beat.kind, beat.text, look, beat.mode)
         }
     }
 

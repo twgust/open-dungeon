@@ -5,6 +5,7 @@ import dev.opendungeon.domain.story.Beat
 import dev.opendungeon.domain.story.BeatId
 import dev.opendungeon.domain.story.StorageError
 import dev.opendungeon.domain.story.StoryId
+import dev.opendungeon.domain.story.TurnMode
 
 /** Where opening the story stands. */
 public sealed interface Play {
@@ -42,8 +43,14 @@ public data class PlayState(
     val confirmingLeave: Boolean = false,
 )
 
-/** A beat as shown. */
-public data class PlayBeat(val id: BeatId, val kind: Beat.Kind, val text: String, val look: Look) {
+/** A beat as shown. [mode] says how a turn was meant, so the page can set a line said apart from a thought. */
+public data class PlayBeat(
+    val id: BeatId,
+    val kind: Beat.Kind,
+    val text: String,
+    val look: Look,
+    val mode: TurnMode = TurnMode.Do,
+) {
     public enum class Look {
         Plain,
 
@@ -61,8 +68,16 @@ public data class PlayBeat(val id: BeatId, val kind: Beat.Kind, val text: String
 /** What a model is writing. [text] is `null` until its first words arrive. */
 public data class Writing(val again: Boolean, val text: String?)
 
-/** The player's next turn. [enabled] is false while a model writes, so a turn is never typed into a send. */
-public data class TurnField(val text: String, val enabled: Boolean, val maxLength: Int)
+/**
+ * The player's next turn, and how it is meant. [enabled] is false while a model writes, so a turn is never typed
+ * into a send, nor its mode changed under it.
+ */
+public data class TurnField(
+    val text: String,
+    val enabled: Boolean,
+    val maxLength: Int,
+    val mode: TurnMode = TurnMode.Do,
+)
 
 public data class ComposerState(val kind: Kind, val text: String, val maxLength: Int) {
     public enum class Kind {

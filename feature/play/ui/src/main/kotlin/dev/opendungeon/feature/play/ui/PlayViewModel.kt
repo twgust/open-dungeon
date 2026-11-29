@@ -34,6 +34,7 @@ class PlayViewModel(sessionFactory: PlaySession.Factory) :
     override fun onIntent(intent: PlayIntent) = when (intent) {
         is PlayIntent.Open -> session.start(intent.story)
         is PlayIntent.TypeTurn -> session.typeTurn(intent.text)
+        is PlayIntent.ChooseMode -> session.chooseMode(intent.mode)
         PlayIntent.Advance -> session.advance()
         PlayIntent.Retry -> session.retry()
         PlayIntent.OpenReason -> session.openReason()

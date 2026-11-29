@@ -101,6 +101,32 @@ class StoryMigrationTest {
         }
     }
 
+    @Test
+    fun `every turn from before modes, and every unsent one, arrives as done`() {
+        helper.createDatabase(NAME, 7).use { db ->
+            db.execSQL(
+                "INSERT INTO story (id, genres, limit_desire, limit_violence, unsent_turn, updated_at) " +
+                    "VALUES ('s', '[]', 'close', 'felt', 'I wait.', 7)",
+            )
+            db.execSQL(
+                "INSERT INTO story_beat (id, story_id, position, kind, text) VALUES ('b', 's', 0, 'turn', 'I knock.')",
+            )
+        }
+
+        helper.runMigrationsAndValidate(NAME, 8, true).use { db ->
+            db.query("SELECT unsent_turn, unsent_mode FROM story").use { rows ->
+                rows.moveToFirst()
+                assertEquals("I wait.", rows.getString(0))
+                assertTrue(rows.isNull(1))
+            }
+            db.query("SELECT text, mode FROM story_beat").use { rows ->
+                rows.moveToFirst()
+                assertEquals("I knock.", rows.getString(0))
+                assertTrue(rows.isNull(1))
+            }
+        }
+    }
+
     private companion object {
         const val NAME = "story-migration-test.db"
     }

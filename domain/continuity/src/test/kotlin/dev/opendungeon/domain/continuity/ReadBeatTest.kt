@@ -16,7 +16,9 @@ import dev.opendungeon.domain.ledger.Moment
 import dev.opendungeon.domain.ledger.OpId
 import dev.opendungeon.domain.ledger.Source
 import dev.opendungeon.domain.ledger.StoryTime
+import dev.opendungeon.domain.story.Beat
 import dev.opendungeon.domain.story.BeatId
+import dev.opendungeon.domain.story.TurnMode
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -205,9 +207,23 @@ class ReadBeatTest {
         assertTrue("- c2: Helga Berg, the neighbour" in ask)
         assertTrue("- [f1] (since the start; known by Helga Berg (c2)) Helga has read your diary" in ask)
         assertTrue("The last scene: Sunday, dawn; present besides you: Ingrid Lind (c1)." in ask)
-        assertTrue(
-            "Beat 2, the beat to read:\n[The player's turn]\nI text Saga to come over.\n[Story]\nSaga stares" in ask,
+        val beat = "Beat 2, the beat to read:\n[The player's turn: what you do]\nI text Saga to come over.\n[Story]"
+        assertTrue(beat in ask)
+    }
+
+    @Test
+    fun `a thought or the player's own words are marked for what they are, and a mode changes the digest`() = runTest {
+        val thought = linden.copy(
+            beats = linden.beats.map {
+                if (it.kind == Beat.Kind.Turn) it.copy(mode = TurnMode.Think) else it
+            },
         )
+        val generator = ScriptedStructuredGenerator(Outcome.Success(reading))
+        DefaultReadBeat(generator, CountingIds())(thought, ledger, noon, reader)
+        val ask = (generator.requests.single().messages.last() as ChatMessage.User).text
+
+        assertTrue("[The player's turn: what you think; nobody else perceives it]\nI text Saga" in ask)
+        assertNotEquals(ReadBeat.digest(linden, noon), ReadBeat.digest(thought, noon))
     }
 
     @Test

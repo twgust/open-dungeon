@@ -4,6 +4,7 @@ import dev.opendungeon.domain.generation.ChatMessage
 import dev.opendungeon.domain.ledger.Audience
 import dev.opendungeon.domain.ledger.Entry
 import dev.opendungeon.domain.story.Character
+import dev.opendungeon.domain.story.TurnMode
 
 /**
  * The instructions and the ask for reading one beat. The prompt has a fixed shape whatever the story's length:
@@ -47,8 +48,16 @@ internal object ReadPrompt {
         }
 
         append("\n\nBeat ").append(frame.number).append(", the beat to read:")
-        frame.turn?.let { append("\n[The player's turn]\n").append(it) }
+        frame.turn?.let { append('\n').append(turnMark(it.mode)).append('\n').append(it.text) }
         append("\n[Story]\n").append(frame.narration)
+    }
+
+    /** What a turn is, by how the player meant it: a thought is perceived by you alone, own words are story. */
+    private fun turnMark(mode: TurnMode): String = when (mode) {
+        TurnMode.Do -> "[The player's turn: what you do]"
+        TurnMode.Say -> "[The player's turn: what you say aloud]"
+        TurnMode.Think -> "[The player's turn: what you think; nobody else perceives it]"
+        TurnMode.Story -> "[The player's own words for the story, part of the beat to read]"
     }
 
     /** "Helga Berg, the neighbour; Age: seventy; Where: the bakery", as the ledger has them before the beat. */
@@ -82,6 +91,7 @@ internal object ReadPrompt {
         You keep the ledger of an interactive story: the facts that matter later, who knows each one, and since when. The story is told to the player in the second person; "you" is the player's character, who perceives everything told to the player.
         After each beat you read that beat alone, with the ledger as it stands, and say what it changed. Report only what the beat says or makes unmistakable, never guesses. People are named by their handles: you, c1, c2 and so on.
         Nobody has to be human: a person may be a starship's mind, a galactic emperor or a talking cat.
+        The beat comes after the player's turn it answers. What you say aloud is heard by those present; what you think is perceived by you alone, and never makes a fact anyone else knows. Words the player wrote for the story itself are part of the beat: read them as you read the story.
 
         - time: when this beat happens, in the story's own words ("Thursday evening"). Keep the last scene's time when the story moves on without saying.
         - newcomers: anyone who comes into the story this beat and is not in the cast, if they matter beyond a passing mention: someone who speaks, acts, is named, or will plausibly be met again. Give each a handle, new1 onward, and use it wherever this answer names them. Someone the cast already has is named by their handle, never added again. A crowd, a passer-by or a voice in the dark is not a newcomer.

@@ -4,6 +4,7 @@ import app.cash.turbine.test
 import dev.opendungeon.domain.story.BeatId
 import dev.opendungeon.domain.story.StorageError
 import dev.opendungeon.domain.story.StoryId
+import dev.opendungeon.domain.story.TurnMode
 import dev.opendungeon.feature.play.domain.LeaveAnswer
 import dev.opendungeon.feature.play.domain.Play
 import dev.opendungeon.feature.play.domain.PlayFailure
@@ -39,6 +40,8 @@ class PlayViewModelTest {
         override fun start(story: StoryId) = record("start(${story.value})")
 
         override fun typeTurn(text: String) = record("typeTurn($text)")
+
+        override fun chooseMode(mode: TurnMode) = record("chooseMode($mode)")
 
         override fun advance() = record("advance")
 
@@ -92,6 +95,7 @@ class PlayViewModelTest {
         listOf(
             PlayIntent.Open(StoryId("salt")),
             PlayIntent.TypeTurn("I wait."),
+            PlayIntent.ChooseMode(TurnMode.Say),
             PlayIntent.Advance,
             PlayIntent.Retry,
             PlayIntent.OpenGuide,
@@ -114,6 +118,7 @@ class PlayViewModelTest {
             listOf(
                 "start(salt)",
                 "typeTurn(I wait.)",
+                "chooseMode(Say)",
                 "advance",
                 "retry",
                 "openGuide",

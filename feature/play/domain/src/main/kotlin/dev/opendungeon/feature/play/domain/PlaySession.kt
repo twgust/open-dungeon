@@ -2,6 +2,7 @@ package dev.opendungeon.feature.play.domain
 
 import dev.opendungeon.domain.story.BeatId
 import dev.opendungeon.domain.story.StoryId
+import dev.opendungeon.domain.story.TurnMode
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
@@ -26,6 +27,9 @@ public interface PlaySession {
 
     /** The player's next turn, as typed. Ignored while a model writes. */
     public fun typeTurn(text: String)
+
+    /** How the next turn is meant: done, said, thought, or the story itself. Ignored while a model writes. */
+    public fun chooseMode(mode: TurnMode)
 
     /** Continue: the model writes the next beat, after the player's turn when they wrote one. */
     public fun advance()
