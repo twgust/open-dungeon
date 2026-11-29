@@ -101,31 +101,47 @@ internal class DefaultStallRun(
 
     /** [scene] played for its rounds, or until a call fails; what was played by then is kept either way. */
     private suspend fun play(plan: StallPlan, scene: StallScene, voicing: Voicing, sample: Int): Rollout {
-        val ledger = InMemoryLedger()
-        val writerModel = DraftingModel(plan.subject.model, plan.subject.tuning)
-        val readBeat = DefaultReadBeat(structured, ids)
-        var story = scene.story()
-        val entries = story.beats.map { RolloutEntry.of(it, story, number = null) }.toMutableList()
-        var readFailures = 0
-
-        // What the opening and the seeded beats made true is read first, as play reads every beat a model wrote.
-        suspend fun read(beat: BeatId) {
-            val before = DefaultStoryLedgers.fold(story, ledger.ops.value)
-            when (val ops = readBeat(story, before, beat, writerModel)) {
-                is Outcome.Success -> ledger.reread(story.id, beat, ops.value)
-                is Outcome.Failure -> readFailures++
-            }
-        }
-        story.beats.filter { it.kind != Beat.Kind.Turn }.forEach { read(it.id) }
-
-        var cost = BigDecimal.ZERO
+        val playing = Playing(plan, scene, voicing)
+        playing.readSeed()
         var failure: String? = null
         for (round in 1..scene.rounds) {
-            val turn = when (val typed = player.next(story, scene.player, plan.player)) {
-                is Outcome.Failure -> {
-                    failure = "The simulated player failed in round $round: ${typed.error}"
-                    break
-                }
+            failure = playing.round(round)
+            if (failure != null) break
+        }
+        return Rollout(
+            scene = scene.id,
+            voicing = voicing.wireName,
+            sample = sample,
+            entries = playing.entries.toList(),
+            costUsd = playing.cost.toPlainString(),
+            readFailures = playing.readFailures,
+            failure = failure,
+        )
+    }
+
+    /** One rollout as it is played: the story so far, its ledger, and what was written. */
+    private inner class Playing(private val plan: StallPlan, scene: StallScene, private val voicing: Voicing) {
+        private val ledger = InMemoryLedger()
+        private val writerModel = DraftingModel(plan.subject.model, plan.subject.tuning)
+        private val readBeat = DefaultReadBeat(structured, ids)
+        private val how = scene.player
+        private var story = scene.story()
+
+        val entries = story.beats.map { RolloutEntry.of(it, story, number = null) }.toMutableList()
+        var cost: BigDecimal = BigDecimal.ZERO
+            private set
+        var readFailures = 0
+            private set
+
+        /** What the opening and the seeded beats made true, read first, as play reads every beat a model wrote. */
+        suspend fun readSeed() {
+            story.beats.filter { it.kind != Beat.Kind.Turn }.forEach { read(it.id) }
+        }
+
+        /** The player's turn and the beat that answers it; what failed, or `null` when both were written. */
+        suspend fun round(round: Int): String? {
+            val turn = when (val typed = player.next(story, how, plan.player)) {
+                is Outcome.Failure -> return "The simulated player failed in round $round: ${typed.error}"
                 is Outcome.Success -> typed.value
             }
             val turnBeat = Beat(BeatId("round-$round-turn"), Beat.Kind.Turn, turn.text, turn.mode.turn)
@@ -138,37 +154,33 @@ internal class DefaultStallRun(
                 BeatAsk.Next(),
                 writerModel,
             ).last()
-            when (written) {
+            return when (written) {
                 is WritingProgress.Written -> {
                     written.cost?.let { cost += it }
-                    val telling = written.telling?.takeIf { it.text == written.text }
                     val beat = Beat(
                         BeatId("round-$round"),
                         Beat.Kind.Narration,
                         written.text,
                         cost = written.cost,
-                        tellings = listOfNotNull(telling),
+                        tellings = listOfNotNull(written.telling?.takeIf { it.text == written.text }),
                     )
                     story = story.copy(beats = story.beats + beat)
                     entries += RolloutEntry.of(beat, story, number = round).copy(calls = calls.toList())
                     read(beat.id)
+                    null
                 }
-                is WritingProgress.Failed -> {
-                    failure = "The beat writer failed in round $round: ${written.error}"
-                    break
-                }
+                is WritingProgress.Failed -> "The beat writer failed in round $round: ${written.error}"
                 is WritingProgress.Writing -> error("A writer ends written or failed")
             }
         }
-        return Rollout(
-            scene = scene.id,
-            voicing = voicing.wireName,
-            sample = sample,
-            entries = entries,
-            costUsd = cost.toPlainString(),
-            readFailures = readFailures,
-            failure = failure,
-        )
+
+        private suspend fun read(beat: BeatId) {
+            val before = DefaultStoryLedgers.fold(story, ledger.ops.value)
+            when (val ops = readBeat(story, before, beat, writerModel)) {
+                is Outcome.Success -> ledger.reread(story.id, beat, ops.value)
+                is Outcome.Failure -> readFailures++
+            }
+        }
     }
 
     /** The app's beat writer, wired as play wires it, over this rollout's own ledger and recorder. */

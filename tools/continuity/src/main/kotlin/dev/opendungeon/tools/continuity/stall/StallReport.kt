@@ -1,5 +1,6 @@
 package dev.opendungeon.tools.continuity.stall
 
+import dev.opendungeon.tools.continuity.beats.BeatCall
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.math.BigDecimal
@@ -140,40 +141,47 @@ internal object StallReport {
         val decided = if (entry.overriding.isNotEmpty()) " · ⛔ decided for you" else ""
         appendLine("#### Beat ${entry.number} · $mark$decided")
         appendLine()
-        entry.parts.forEach { part ->
-            val flags = buildString {
-                if (part.stalling) append("⚠ ")
-                if (part.overriding) append("⛔ ")
-            }
-            val who = part.speaker?.let { "**$it**" } ?: "_narration_"
-            val only = if (part.private) " · only you" else ""
-            appendLine("- $flags$who$only: ${part.text.oneLine()}")
-        }
+        entry.parts.forEach { part(it) }
         appendLine()
         entry.changed?.let { appendLine("Changed: $it").appendLine() }
         entry.stalling.forEach { appendLine("- ⚠ stalls: \"$it\"") }
         entry.overriding.forEach { appendLine("- ⛔ decides for you: \"$it\"") }
         if (entry.stalling.isNotEmpty() || entry.overriding.isNotEmpty()) appendLine()
-        if (entry.calls.isNotEmpty()) {
-            appendLine("<details><summary>${entry.calls.size} model call(s)</summary>")
+        calls(entry.calls)
+    }
+
+    /** One part on its own line: whose it is, whether only you perceive it, and the judge's marks on it. */
+    private fun StringBuilder.part(part: RolloutPart) {
+        val flags = buildString {
+            if (part.stalling) append("⚠ ")
+            if (part.overriding) append("⛔ ")
+        }
+        val who = part.speaker?.let { "**$it**" } ?: "_narration_"
+        val only = if (part.private) " · only you" else ""
+        appendLine("- $flags$who$only: ${part.text.oneLine()}")
+    }
+
+    /** Every model call that wrote a beat, folded away: what it was given and what it answered. */
+    private fun StringBuilder.calls(calls: List<BeatCall>) {
+        if (calls.isEmpty()) return
+        appendLine("<details><summary>${calls.size} model call(s)</summary>")
+        appendLine()
+        calls.forEachIndexed { index, call ->
+            appendLine("##### ${index + 1}. ${call.role}${call.costUsd?.let { ", $$it" }.orEmpty()}")
             appendLine()
-            entry.calls.forEachIndexed { index, call ->
-                appendLine("##### ${index + 1}. ${call.role}${call.costUsd?.let { ", $$it" }.orEmpty()}")
-                appendLine()
-                appendLine("````text")
-                appendLine(call.prompt)
-                appendLine("````")
-                appendLine()
-                appendLine("Answer:")
-                appendLine()
-                appendLine("````text")
-                appendLine(call.answer)
-                appendLine("````")
-                appendLine()
-            }
-            appendLine("</details>")
+            appendLine("````text")
+            appendLine(call.prompt)
+            appendLine("````")
+            appendLine()
+            appendLine("Answer:")
+            appendLine()
+            appendLine("````text")
+            appendLine(call.answer)
+            appendLine("````")
             appendLine()
         }
+        appendLine("</details>")
+        appendLine()
     }
 
     private fun String.oneLine(): String = replace(Regex("""\s*\n\s*"""), " ")

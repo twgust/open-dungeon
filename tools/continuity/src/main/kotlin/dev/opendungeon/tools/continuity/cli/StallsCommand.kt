@@ -83,6 +83,9 @@ internal class StallsCommand : SuspendingCliktCommand(name = "stalls") {
                 echo("Rollouts: $finished/$total")
             }
         }
+        rollouts.filter { it.failure != null }.forEach {
+            echo("${it.scene}, ${it.voicing}, sample ${it.sample}: ${it.failure}")
+        }
         val directory = out ?: OutputRoot.resolve("stalls-${timestamp()}")
         val header = StallReport.Header(models.model, player, models.judgeModelId, Instant.now().toString(), label)
         echo("Report written to ${StallReport.write(loaded, header, rollouts, directory)}")

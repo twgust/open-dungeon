@@ -94,7 +94,8 @@ class StallRunTest {
             assertNull(rollout.failure)
             val kinds = rollout.entries.map { it.kind }
             val played = List(3) { listOf(EntryKind.Turn, EntryKind.Beat) }.flatten()
-            assertEquals(List(cell.seed.size) { EntryKind.Seed } + played, kinds)
+            val seeded = cell.seed.map { if (it.kind == StallScene.SeedKind.Turn) EntryKind.Turn else EntryKind.Seed }
+            assertEquals(seeded + played, kinds)
             assertEquals(listOf(1, 2, 3), rollout.written.map { it.number })
             assertTrue(rollout.written.all { it.calls.isNotEmpty() })
             assertEquals(cell.seed.count { it.kind != StallScene.SeedKind.Turn } + 3, rollout.readFailures)
