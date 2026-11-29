@@ -126,6 +126,25 @@ class ReadBeatTest {
     }
 
     @Test
+    fun `a handle written into a fact's text is spelled as the name it stands for`() = runTest {
+        val named = BeatReading(
+            time = "",
+            newcomers = listOf(NewcomerReading(handle = "new1", name = "Lina", role = "Helga's niece")),
+            present = emptyList(),
+            record = listOf(record("c1 told [c3] that new1 is staying, and c9 left", about = listOf("c1"))),
+            tell = emptyList(),
+        )
+
+        val ops = assertIs<Outcome.Success<List<LedgerOp>>>(read(Outcome.Success(named)).second).value
+
+        val text = ops.filterIsInstance<LedgerOp.Establish>().single().fact.text
+        assertEquals(
+            "${linden.setup.cast[0].name} told ${linden.setup.cast[2].name} that Lina is staying, and c9 left",
+            text,
+        )
+    }
+
+    @Test
     fun `you perceive what is recorded, the unclear are unsure, and a telling names its teller`() = runTest {
         val ops = assertIs<Outcome.Success<List<LedgerOp>>>(read().second).value
         val after = DefaultStoryLedgers.fold(linden, log + ops)
