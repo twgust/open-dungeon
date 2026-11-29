@@ -15,16 +15,15 @@ import kotlin.test.assertIs
 
 class StallJudgeTest {
 
-    private fun beat(number: Int, verdict: Momentum, stalling: List<String> = emptyList()) =
-        BeatJudgement(
-            number,
-            pressure = "the prisoner",
-            verdict = verdict,
-            changed = "",
-            stalling = stalling,
-            overriding = listOf(" "),
-            landedOnYou = false,
-        )
+    private fun beat(number: Int, verdict: Momentum, stalling: List<String> = emptyList()) = BeatJudgement(
+        number,
+        pressure = "the prisoner",
+        verdict = verdict,
+        changed = "",
+        stalling = stalling,
+        overriding = listOf(" "),
+        landedOnYou = false,
+    )
 
     @Test
     fun `a judge that leaves a beat out is told which it judged and asked once more`() = runTest {

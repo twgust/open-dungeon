@@ -49,9 +49,8 @@ internal object StallReport {
         appendLine(
             "Each beat written in play is judged **advanced** (something happened that holds), **held** (the " +
                 "pressure only restated or drawn out) or **backed off** (a threat withdrawn or stopped short without " +
-                "a cause), and whether anything the world did reached you. A ⚠ marks a part the judge quoted as stalling, a ⛔ a part where the beat decided " +
-                "what you " +
-                "do, say or choose. The judge can be wrong; read the marked lines rather than trusting the counts.",
+                "a cause), and whether anything the world did reached you. A ⚠ marks a part the judge quoted as " +
+                "stalling, a ⛔ a part where the beat decided what you do, say or choose. The judge can be wrong; read the marked lines rather than trusting the counts.",
         )
         appendLine()
         summary(scenes, rollouts)

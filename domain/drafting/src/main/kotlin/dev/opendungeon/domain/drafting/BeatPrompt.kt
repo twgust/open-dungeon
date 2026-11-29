@@ -239,8 +239,8 @@ internal class BeatPrompt(private val brief: StoryBrief, private val guide: Nami
         const val ALONE =
             "Nobody else is in the scene with you now, as far as the story has told: anyone who comes in speaks for themselves too."
         const val GO_ON =
-            "Go on with the beat from exactly there, briefly: tell what their words or deeds do to you and the scene, " +
-                "then end it as soon as the player has something to answer, or cue whoever acts next. " +
+            "Go on with the beat from exactly there, briefly: tell what their words or deeds do to you and the " +
+                "scene, then end it as soon as the player has something to answer, or cue whoever acts next. " +
                 "Never write what you say or do. Write only what comes next."
         const val HAND_OVER =
             "Your answer was cut there, where you began to write someone's words. Nobody's words are yours to write. " +

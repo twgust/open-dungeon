@@ -65,12 +65,22 @@ class StallRunTest {
                 beats.map { number ->
                     if (number == 1) {
                         BeatJudgement(
-                            number, "the prisoner", Momentum.Advanced, "the door is down", emptyList(), emptyList(),
+                            beat = number,
+                            pressure = "the prisoner",
+                            verdict = Momentum.Advanced,
+                            changed = "the door is down",
+                            stalling = emptyList(),
+                            overriding = emptyList(),
                             landedOnYou = true,
                         )
                     } else {
                         BeatJudgement(
-                            number, "his hand", Momentum.Held, "", listOf("His hand comes closer"), listOf("It stops"),
+                            beat = number,
+                            pressure = "his hand",
+                            verdict = Momentum.Held,
+                            changed = "",
+                            stalling = listOf("His hand comes closer"),
+                            overriding = listOf("It stops"),
                             landedOnYou = false,
                         )
                     }
