@@ -43,7 +43,6 @@ class PlayViewModel(sessionFactory: PlaySession.Factory, assistantFactory: Story
         }
         is PlayIntent.TypeTurn -> session.typeTurn(intent.text)
         is PlayIntent.ChooseMode -> session.chooseMode(intent.mode)
-        is PlayIntent.SayTo -> session.sayTo(intent.people)
         PlayIntent.Advance -> session.advance()
         PlayIntent.Retry -> session.retry()
         PlayIntent.OpenReason -> session.openReason()

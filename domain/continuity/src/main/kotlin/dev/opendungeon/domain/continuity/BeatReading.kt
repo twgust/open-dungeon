@@ -30,7 +30,8 @@ internal data class BeatReading(
             "BeatReading.tell" to "Facts already in the ledger that someone learns this beat",
             "Record.key" to "A short handle for this new fact, unique in this answer, such as n1",
             "Record.text" to
-                "The fact as one plain, self-contained claim using names; for a property, only its new value",
+                "The fact as one plain, self-contained claim using names, never handles such as c1; for a " +
+                "property, only its new value",
             "Record.about" to "Handles of the people it is about, \"you\" included; empty for a fact about no one",
             "Record.involved" to
                 "Handles of the people who did it, said it, planned it, decided it or went through it knowingly, " +

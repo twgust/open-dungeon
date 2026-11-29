@@ -35,6 +35,9 @@ internal class ReadingOps(private val frame: ReadingFrame, private val ids: IdGe
     /** Handles this reading gave the people it met, to the ids they now have. */
     private val met = HashMap<String, CharacterId>()
 
+    /** What the people this reading met are called, by the handle it gave them, for a fact's text. */
+    private val metNames = HashMap<String, String>()
+
     fun of(reading: BeatReading): List<LedgerOp> = buildList {
         reading.newcomers.forEach { newcomer -> meet(newcomer)?.let(::add) }
         val time = reading.time.clean()?.let(::StoryTime) ?: frame.lastScene?.time
@@ -74,6 +77,7 @@ internal class ReadingOps(private val frame: ReadingFrame, private val ids: IdGe
         val handle = newcomer.handle.clean()?.lowercase() ?: return null
         val name = newcomer.name.clean()
         val role = newcomer.role.clean()
+        (name ?: role)?.let { metNames[handle] = it }
         val known = name?.let(frame::named)
         if (known != null) {
             met[handle] = known
@@ -89,7 +93,7 @@ internal class ReadingOps(private val frame: ReadingFrame, private val ids: IdGe
 
     /** The fact [record] makes, or `null` when it says nothing new. */
     private fun fact(record: RecordReading, replaced: Set<FactId>): Fact? {
-        val text = record.text.clean() ?: return null
+        val text = record.text.clean()?.let(::withNames) ?: return null
         val about = record.about.people()
         // A property belongs to someone; without an owner, it is a plain fact.
         val property = record.property.clean()?.takeIf { about.isNotEmpty() }
@@ -135,4 +139,21 @@ internal class ReadingOps(private val frame: ReadingFrame, private val ids: IdGe
     private fun person(handle: String): CharacterId? = frame.person(handle) ?: met[handle.trim().lowercase()]
 
     private fun String.clean(): String? = trim().takeIf(String::isNotEmpty)
+
+    /**
+     * [text] with every handle the reader wrote into it ("c2", "[new1]", "l3") spelled as what it names: a fact's
+     * text goes to the story's writers word for word, and a handle there reads as a name.
+     */
+    private fun withNames(text: String): String = HANDLE.replace(text) { match ->
+        val handle = match.groupValues[1].lowercase()
+        frame.cast[handle]?.let { it.name ?: it.role }
+            ?: metNames[handle]
+            ?: frame.lore[handle]?.name
+            ?: match.value
+    }
+
+    private companion object {
+        /** A cast, newcomer or lore handle as a word of its own, bracketed or not. */
+        val HANDLE = Regex("""\[?\b((?:c|new|l)\d+)\b]?""", RegexOption.IGNORE_CASE)
+    }
 }

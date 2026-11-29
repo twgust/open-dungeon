@@ -53,8 +53,6 @@ class PlayViewModelTest {
 
         override fun chooseMode(mode: TurnMode) = record("chooseMode($mode)")
 
-        override fun sayTo(people: Set<CharacterId>) = record("sayTo(${people.joinToString { it.value }})")
-
         override fun advance() = record("advance")
 
         override fun retry() = record("retry")

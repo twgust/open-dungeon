@@ -47,7 +47,16 @@ class DefaultPlaySessionTest {
     ) = runTest(UnconfinedTestDispatcher()) {
         val repository = InMemoryStories(story)
         val session =
-            DefaultPlaySession(backgroundScope, repository, beats, CountingIds("new"), drafter, kept, FakeRecap())
+            DefaultPlaySession(
+                backgroundScope,
+                repository,
+                beats,
+                CountingIds("new"),
+                drafter,
+                kept,
+                FakeRecap(),
+                FakeScenes(),
+            )
         if (open != null) session.start(open)
         block(session, repository)
     }
@@ -632,7 +641,8 @@ class DefaultPlaySessionTest {
     fun `what is unsaved is saved when the screen goes`() = runTest(UnconfinedTestDispatcher()) {
         val repository = InMemoryStories(salt)
         val scope = CoroutineScope(coroutineContext + Job())
-        val session = DefaultPlaySession(scope, repository, beats, CountingIds(), drafter, kept, FakeRecap())
+        val session =
+            DefaultPlaySession(scope, repository, beats, CountingIds(), drafter, kept, FakeRecap(), FakeScenes())
         session.start(salt.id)
         session.typeTurn("I wait.")
         scope.cancel()

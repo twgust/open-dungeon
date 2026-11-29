@@ -93,7 +93,6 @@ internal fun Story.toEntity(updatedAt: Long): StoryEntity {
         modelId = model?.value,
         unsentTurn = progress.unsentTurn,
         unsentMode = progress.unsentMode,
-        unsentTo = progress.unsentTo,
         styleLength = progress.styleLength,
         styleDialogue = progress.styleDialogue,
         stylePace = progress.stylePace,
@@ -125,7 +124,6 @@ internal fun Story.toProgress(updatedAt: Long): StoryProgress {
         guide = guide,
         unsentTurn = unsent.turn,
         unsentMode = unsent.mode.storageName,
-        unsentTo = unsent.to.takeIf { it.isNotEmpty() }?.joinToString("\n") { it.value },
         styleLength = LENGTHS.getValue(style.length),
         styleDialogue = DIALOGUES.getValue(style.dialogue),
         stylePace = PACES.getValue(style.pace),
@@ -221,7 +219,6 @@ internal fun StoredStory.toDomain(): Story? {
         unsent = Unsent(
             turn = story.unsentTurn,
             mode = modeOf(story.unsentMode),
-            to = story.unsentTo?.lines()?.filter(String::isNotBlank)?.mapTo(LinkedHashSet(), ::CharacterId).orEmpty(),
             composer = composerOf(beats),
         ),
         style = StoryStyle(
