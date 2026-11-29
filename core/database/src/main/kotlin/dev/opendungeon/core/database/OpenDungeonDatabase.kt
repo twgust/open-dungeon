@@ -48,7 +48,7 @@ import dev.opendungeon.core.database.sync.SyncMarkEntity
         LedgerOpEntity::class,
         SyncMarkEntity::class,
     ],
-    version = 8,
+    version = 9,
     exportSchema = true,
     autoMigrations = [
         // 2 adds the model catalog, the chosen model and tunings: new tables only.
@@ -70,6 +70,9 @@ import dev.opendungeon.core.database.sync.SyncMarkEntity
         // story's lore cards as a new table, what writing cost, and where the setup was last revised, and the marks of
         // what was last in step with the cloud as a new table, so nothing has synced yet.
         AutoMigration(from = 7, to = 8),
+        // 9 adds how each version of a beat was told, part by part, with who perceived each part: one nullable
+        // column, so every earlier beat reads as told whole, perceived by everyone in its scene.
+        AutoMigration(from = 8, to = 9),
     ],
 )
 @TypeConverters(StorageConverters::class)

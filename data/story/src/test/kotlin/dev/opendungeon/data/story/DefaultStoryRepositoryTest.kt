@@ -16,6 +16,7 @@ import dev.opendungeon.domain.story.ContentLimits
 import dev.opendungeon.domain.story.DraftId
 import dev.opendungeon.domain.story.Feature
 import dev.opendungeon.domain.story.Habit
+import dev.opendungeon.domain.story.Hearers
 import dev.opendungeon.domain.story.LoreCard
 import dev.opendungeon.domain.story.LoreId
 import dev.opendungeon.domain.story.LoreKind
@@ -23,6 +24,7 @@ import dev.opendungeon.domain.story.Phrase
 import dev.opendungeon.domain.story.Property
 import dev.opendungeon.domain.story.Secret
 import dev.opendungeon.domain.story.SetupRevision
+import dev.opendungeon.domain.story.Speaker
 import dev.opendungeon.domain.story.StorageError
 import dev.opendungeon.domain.story.Story
 import dev.opendungeon.domain.story.StoryDraft
@@ -30,6 +32,8 @@ import dev.opendungeon.domain.story.StoryId
 import dev.opendungeon.domain.story.StorySetup
 import dev.opendungeon.domain.story.StoryStyle
 import dev.opendungeon.domain.story.StorySummary
+import dev.opendungeon.domain.story.Telling
+import dev.opendungeon.domain.story.Told
 import dev.opendungeon.domain.story.TurnMode
 import dev.opendungeon.domain.story.Unsent
 import dev.opendungeon.domain.story.Voice
@@ -77,13 +81,26 @@ class DefaultStoryRepositoryTest {
         assertNull(repository.story(StoryId("elsewhere")).value())
     }
 
+    /** A version told part by part: who perceived each part, and whose words it is, are stored with it. */
+    private val warm = Telling(
+        listOf(
+            Told("The key is", Hearers.You),
+            Told(
+                "warm.",
+                Hearers.Only(setOf(CharacterId("ilse"), CharacterId("oren"))),
+                Speaker.Person(CharacterId("ilse")),
+            ),
+            Told("\"Mine,\" says the bosun.", speaker = Speaker.Unnamed("the bosun"), opensParagraph = true),
+        ),
+    )
+
     @Test
     fun `saves keep beats, guide and what is unsent, in order`() = runTest {
         repository.begin(salt, from = DraftId("none"))
         val played = salt.copy(
             beats = salt.beats + Beat(BeatId("b4"), Beat.Kind.Turn, "Where is it?", TurnMode.Say) +
                 Beat(BeatId("b5"), Beat.Kind.Narration, "The key is cold.", cost = BigDecimal("0.0021"))
-                    .rewritten("The key is warm.", BigDecimal("0.000123456789"))
+                    .rewritten(warm.text, BigDecimal("0.000123456789"), telling = warm)
                     .showing(0),
             guide = "Maren lies.",
             spent = BigDecimal("0.004223456789"),

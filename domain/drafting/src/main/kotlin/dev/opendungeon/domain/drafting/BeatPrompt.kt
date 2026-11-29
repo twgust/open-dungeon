@@ -1,0 +1,211 @@
+package dev.opendungeon.domain.drafting
+
+import dev.opendungeon.domain.context.NarrationContext
+import dev.opendungeon.domain.generation.ChatMessage
+import dev.opendungeon.domain.story.Beat
+import dev.opendungeon.domain.story.BeatId
+import dev.opendungeon.domain.story.LoreCard
+import dev.opendungeon.domain.story.LoreKind
+import dev.opendungeon.domain.story.Story
+import dev.opendungeon.domain.story.StoryStyle
+import dev.opendungeon.domain.story.TurnMode
+
+/**
+ * The instructions and the ask for a beat. The model reads the story's choices, the people in it as they are now,
+ * what the story established, dated, and the latest beats word for word, so a long story never becomes one giant
+ * prompt and its past is never retold as if it had always been as things are now.
+ *
+ * In voices, the narrator writes the scene and what the player's character alone perceives, marked, and leaves a
+ * bare cue wherever anyone else speaks or shows what they think: they speak for themselves, from what they
+ * perceived, and the narrator goes on from what they did. A cue holds a name and nothing else, so nothing the
+ * narrator knows rides along with it into anyone's prompt.
+ */
+internal class BeatPrompt(private val brief: StoryBrief, private val guide: NamingGuide) {
+
+    /**
+     * The first request for a beat: [inScene] names who is in the scene besides the player's character when the beat
+     * is narrated in voices, and is `null` when the narrator writes everyone's words itself.
+     */
+    fun messages(
+        context: NarrationContext,
+        story: Story,
+        ask: BeatAsk,
+        inScene: List<String>? = null,
+    ): List<ChatMessage> = listOf(
+        ChatMessage.System(if (inScene == null) SYSTEM else VOICED),
+        ChatMessage.User(
+            buildString {
+                append(brief.of(context.setup, withPremise = true))
+                val people = context.setup.cast
+                if (people.isNotEmpty()) {
+                    append("\n\nPeople in the story:")
+                    people.forEach { append("\n- ${it.sheet()}") }
+                }
+                lore(context.setup.lore)
+                append("\n\n")
+                append(guide.notes(context.setup, heading = NEWCOMERS))
+                memory(context)
+                append("\n\n")
+                transcript(context, story.revisedAfter)
+                inScene?.let { scene ->
+                    append("\n\n")
+                    append(if (scene.isEmpty()) ALONE else "In the scene with you now: ${scene.joinToString()}.")
+                }
+                if (ask is BeatAsk.Again) {
+                    append("\n\nThe player turned down this version of the next beat:\n")
+                    append(story.beats.last().text)
+                    append("\n\n")
+                    append(ask.reason?.let { "What was wrong with it, in the player's words: $it" } ?: DIFFERENT)
+                }
+                style(story.style)
+                ask.guide?.let {
+                    append("\n\nThe player's direction for the next beat, not part of the story: $it")
+                }
+                append("\n\n$WRITE")
+            },
+        ),
+    )
+
+    /**
+     * The request to go on after someone spoke at the narrator's cue: what it wrote so far as its own words, then
+     * what [name] said and did. When [last], nobody else may speak in this beat.
+     */
+    fun goOn(asked: List<ChatMessage>, written: String, name: String, line: String, last: Boolean): List<ChatMessage> =
+        asked + ChatMessage.Assistant(written) + ChatMessage.User(
+            buildString {
+                append(name).append(", as they said and did it: ").append(line)
+                append("\n\n")
+                append(if (last) FINISH else GO_ON)
+            },
+        )
+
+    /** The places, things, groups and lore the player keeps cards for, as they wrote them. Left out while none. */
+    private fun StringBuilder.lore(cards: List<LoreCard>) {
+        if (cards.isEmpty()) return
+        append("\n\nPlaces, things and lore in the story:")
+        cards.forEach { card ->
+            append("\n- ").append(card.name).append(" (").append(card.kind.word).append(')')
+            card.description?.let { append(": ").append(it) }
+        }
+    }
+
+    private val LoreKind.word: String
+        get() = when (this) {
+            LoreKind.Place -> "a place"
+            LoreKind.Thing -> "a thing"
+            LoreKind.Group -> "a group"
+            LoreKind.Lore -> "lore"
+        }
+
+    /**
+     * What the story established, each fact dated: since when it holds, or from when until when it held. Left out
+     * while the story has established nothing beyond what the cards show.
+     */
+    private fun StringBuilder.memory(context: NarrationContext) {
+        if (context.memory.isEmpty()) return
+        val names = context.setup.people.associate { it.id to (it.name ?: it.role ?: SOMEONE) }
+        append("\n\nWhat the story has established, oldest first")
+        if (context.memoryLeftOut > 0) append(", leaving out what bears least on this scene")
+        append(':')
+        context.memory.forEach { append('\n').append(DatedFacts.line(it, names)) }
+        context.now?.let { append("\n\nNow: ").append(it.label).append('.') }
+    }
+
+    /**
+     * The latest beats, oldest first, each under a mark saying who wrote it, saying so when older ones are left out.
+     * Where the player revised the setup after a beat, a mark says so, or a line before them when that beat is
+     * left out.
+     */
+    private fun StringBuilder.transcript(context: NarrationContext, revisedAfter: BeatId?) {
+        val revisedInView = revisedAfter != null && context.recent.any { it.id == revisedAfter }
+        if (revisedAfter != null && !revisedInView && context.earlierLeftOut) append(REVISED_EARLIER).append("\n\n")
+        append("The story so far")
+        if (context.earlierLeftOut) append(", its earlier beats left out")
+        append(':')
+        context.recent.forEach { beat ->
+            append("\n\n")
+            append(if (beat.kind == Beat.Kind.Turn) turnMark(beat.mode) else STORY_MARK)
+            append('\n')
+            append(beat.text)
+            if (beat.id == revisedAfter) append("\n\n").append(REVISED_HERE)
+        }
+    }
+
+    /** How the player wants the story written: always its length, and its talk, pace and note when they chose them. */
+    private fun StringBuilder.style(style: StoryStyle) {
+        append("\n\nHow to write it: ")
+        append(
+            when (style.length) {
+                StoryStyle.Length.Short -> "each beat is one short paragraph."
+                StoryStyle.Length.Medium -> "each beat is one or two short paragraphs."
+                StoryStyle.Length.Long -> "each beat is three or four paragraphs."
+            },
+        )
+        when (style.dialogue) {
+            StoryStyle.Dialogue.Sparse -> append(" Tell more than people say: they speak when it matters.")
+            StoryStyle.Dialogue.Balanced -> Unit
+            StoryStyle.Dialogue.Rich -> append(" Let people talk a lot, each in their own voice.")
+        }
+        when (style.pace) {
+            StoryStyle.Pace.Slow -> append(" Take it slowly: let each moment linger, with room for detail and feeling.")
+            StoryStyle.Pace.Steady -> Unit
+            StoryStyle.Pace.Brisk -> append(" Keep it moving: things happen, and quiet moments pass quickly.")
+        }
+        style.note?.let { append("\n\nThe player's standing note, for every beat, not part of the story: ").append(it) }
+    }
+
+    /** What a turn is, by how the player meant it. */
+    private fun turnMark(mode: TurnMode): String = when (mode) {
+        TurnMode.Do -> "[The player's turn: what you do]"
+        TurnMode.Say -> "[The player's turn: what you say aloud]"
+        TurnMode.Think -> "[The player's turn: what you think, unheard]"
+        TurnMode.Story -> "[The player's own words for the story]"
+    }
+
+    companion object {
+        val SYSTEM =
+            """
+            You narrate an interactive story. The player plays its main character, who is addressed as "you", in the second person and the present tense.
+            You write one beat at a time, as long as the player asks, that moves the story on from exactly where it stands. When the story ends on the player's turn, the beat answers that turn.
+            Use only what the story gives you and what follows from it. Keep the people, places, things and lore as they are written, and bring people in by name.
+            What the story has established is the record of its earlier beats: keep to it. A fact that is no longer true held only in its own time, so the past is told as it was then, never as if it had always been as things are now.
+            A turn says what you do, what you say aloud, or what you think. A thought is yours alone: nobody in the story hears it or answers it, though it can colour how you see things. When the player writes the story's words themselves, they are part of the story as written: carry on from where they leave off.
+            Never decide what the player does, says, thinks or feels beyond what their turns state. Stop at a moment the player can answer.
+            The player may give a standing note and a direction for the next beat. Follow both, but never mention them or quote them.
+            The player may revise the premise, tone, setting or limits as the story goes. Beats before a revision were written under the old ones: carry on under the setup as it now stands, without retelling what came before.
+            Answer with the beat alone: plain prose, no title, no headings, no preamble, no list of choices.
+            """.trimIndent()
+
+        /** [SYSTEM], with the people's words and minds left to them, and what is yours alone marked. */
+        val VOICED =
+            """
+            You narrate an interactive story. The player plays its main character, who is addressed as "you", in the second person and the present tense.
+            You write one beat at a time, as long as the player asks, that moves the story on from exactly where it stands. When the story ends on the player's turn, the beat answers that turn.
+            Use only what the story gives you and what follows from it. Keep the people, places, things and lore as they are written, and bring people in by name.
+            What the story has established is the record of its earlier beats: keep to it. A fact that is no longer true held only in its own time, so the past is told as it was then, never as if it had always been as things are now.
+            A turn says what you do, what you say aloud, or what you think. A thought is yours alone: nobody in the story hears it or answers it, though it can colour how you see things. When the player writes the story's words themselves, they are part of the story as written: carry on from where they leave off.
+            The other people in the story speak and act for themselves. Never write what anyone else says, how they answer or react, or what they think, feel, notice or decide. Wherever someone else speaks, answers, or shows what goes on in them, write their name in double brackets, as [[Name]], and end your answer right after it: they will speak and act for themselves, and you will then be asked to go on from what they did. A cue holds the name alone. You may still tell where people are, and that they come and go.
+            Everything you write is what everyone in the scene can see and hear, except what you put between <you> and </you>: your thoughts and feelings, what you remember, and what you know that the people there may not. Only you perceive that.
+            Never decide what the player does, says, thinks or feels beyond what their turns state. Stop at a moment the player can answer.
+            The player may give a standing note and a direction for the next beat. Follow both, but never mention them or quote them.
+            The player may revise the premise, tone, setting or limits as the story goes. Beats before a revision were written under the old ones: carry on under the setup as it now stands, without retelling what came before.
+            Answer with the beat alone: plain prose with its marks and cues, no title, no headings, no preamble, no list of choices.
+            """.trimIndent()
+
+        const val ALONE =
+            "Nobody else is in the scene with you now, as far as the story has told: anyone who comes in speaks for themselves too."
+        const val GO_ON =
+            "Go on with the beat from exactly there: what happens next, another cue, or an end at a moment the player can answer. Write only what comes next."
+        const val FINISH =
+            "Nobody else speaks in this beat: finish it from exactly there, without cues, at a moment the player can answer. Write only what comes next."
+
+        const val REVISED_HERE = "[The player revised the setup here: what follows keeps to it as it now stands]"
+        const val REVISED_EARLIER =
+            "The player revised the setup since the earliest beats: keep to it as it now stands."
+        const val NEWCOMERS = "Names, for anyone new who needs one:"
+        const val STORY_MARK = "[Story]"
+        const val DIFFERENT = "Write a different one."
+        const val WRITE = "Write the next beat."
+        const val SOMEONE = "someone"
+    }
+}

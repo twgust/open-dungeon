@@ -23,16 +23,20 @@ import dev.opendungeon.domain.story.Composer
 import dev.opendungeon.domain.story.ContentLimits
 import dev.opendungeon.domain.story.Feature
 import dev.opendungeon.domain.story.Habit
+import dev.opendungeon.domain.story.Hearers
 import dev.opendungeon.domain.story.LoreCard
 import dev.opendungeon.domain.story.LoreId
 import dev.opendungeon.domain.story.LoreKind
 import dev.opendungeon.domain.story.Phrase
 import dev.opendungeon.domain.story.Property
 import dev.opendungeon.domain.story.Secret
+import dev.opendungeon.domain.story.Speaker
 import dev.opendungeon.domain.story.Story
 import dev.opendungeon.domain.story.StoryId
 import dev.opendungeon.domain.story.StorySetup
 import dev.opendungeon.domain.story.StoryStyle
+import dev.opendungeon.domain.story.Telling
+import dev.opendungeon.domain.story.Told
 import dev.opendungeon.domain.story.TurnMode
 import dev.opendungeon.domain.story.Unsent
 import dev.opendungeon.domain.story.Voice
@@ -99,6 +103,19 @@ class JsonArchiveCodecTest {
                 "Ilse shrugs.",
                 takes = listOf("Ilse lies.", "Ilse shrugs."),
                 cost = BigDecimal("0.0012"),
+                tellings = listOf(
+                    Telling(
+                        listOf(
+                            Told("Ilse", Hearers.You),
+                            Told("lies.", Hearers.Only(setOf(ilse.id)), Speaker.Person(ilse.id)),
+                        ),
+                    ),
+                    Telling(
+                        listOf(
+                            Told("Ilse shrugs.", speaker = Speaker.Unnamed("the harbourmaster"), opensParagraph = true),
+                        ),
+                    ),
+                ),
             ),
         ),
         guide = "Ilse lies.",

@@ -18,10 +18,14 @@ import dev.opendungeon.domain.ledger.Source
 import dev.opendungeon.domain.ledger.StoryTime
 import dev.opendungeon.domain.story.Beat
 import dev.opendungeon.domain.story.BeatId
+import dev.opendungeon.domain.story.Hearers
 import dev.opendungeon.domain.story.LoreCard
 import dev.opendungeon.domain.story.LoreId
 import dev.opendungeon.domain.story.LoreKind
+import dev.opendungeon.domain.story.Speaker
 import dev.opendungeon.domain.story.Story
+import dev.opendungeon.domain.story.Telling
+import dev.opendungeon.domain.story.Told
 import dev.opendungeon.domain.story.TurnMode
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -261,6 +265,40 @@ class ReadBeatTest {
         assertTrue("[The player's turn: what you think; nobody else perceives it]\nI text Saga" in ask)
         assertNotEquals(ReadBeat.digest(linden, noon), ReadBeat.digest(thought, noon))
     }
+
+    @Test
+    fun `a beat told part by part is read with who alone perceived each part and who spoke, and speakers were there`() =
+        runTest {
+            val told = Telling(
+                listOf(
+                    Told("Saga stares at you from the doorway."),
+                    Told("You pray she cannot tell.", Hearers.You),
+                    Told("\"Is that you?\" Helga calls from her hedge.", speaker = Speaker.Person(helga.id)),
+                    Told("\"Hi, Mrs Berg,\" the postman says.", speaker = Speaker.Unnamed("the postman")),
+                ),
+            )
+            val whisper = Telling(listOf(Told("I text Saga to come over.", Hearers.Only(setOf(saga.id)))))
+            val voiced = linden.copy(
+                beats = listOf(
+                    linden.beats[0],
+                    linden.beats[1].copy(tellings = listOf(whisper)),
+                    Beat(noon, Beat.Kind.Narration, told.text, tellings = listOf(told)),
+                ),
+            )
+            val generator = ScriptedStructuredGenerator(Outcome.Success(reading.copy(present = emptyList())))
+
+            val ops = assertIs<Outcome.Success<List<LedgerOp>>>(
+                DefaultReadBeat(generator, CountingIds())(voiced, ledger, noon, reader),
+            ).value
+            val ask = (generator.requests.single().messages.last() as ChatMessage.User).text
+
+            assertTrue("[The player's turn: what you say, heard only by Saga (c3)]\nI text Saga" in ask)
+            assertTrue("[Story, told part by part]\nSaga stares at you from the doorway." in ask)
+            assertTrue("\n[only you perceive this] You pray she cannot tell." in ask)
+            assertTrue("\n[Helga Berg (c2) speaks and acts] \"Is that you?\"" in ask)
+            assertTrue("\n[the postman, not in the cast, speaks and acts] " in ask)
+            assertEquals(setOf(helga.id), assertIs<LedgerOp.Scene>(ops.first()).present)
+        }
 
     @Test
     fun `a failed request is a generation failure`() = runTest {

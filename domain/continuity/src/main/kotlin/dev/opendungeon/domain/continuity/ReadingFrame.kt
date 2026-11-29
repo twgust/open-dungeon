@@ -12,7 +12,9 @@ import dev.opendungeon.domain.story.Character
 import dev.opendungeon.domain.story.CharacterId
 import dev.opendungeon.domain.story.LoreCard
 import dev.opendungeon.domain.story.LoreId
+import dev.opendungeon.domain.story.Speaker
 import dev.opendungeon.domain.story.Story
+import dev.opendungeon.domain.story.Telling
 
 /**
  * One beat as a reader sees it: the words to read, the ledger as it stood just before them, and short handles
@@ -34,6 +36,13 @@ internal class ReadingFrame(val story: Story, val ledger: Ledger, val beat: Beat
     val turn: Beat? = story.beats.getOrNull(index - 1)?.takeIf { it.kind == Beat.Kind.Turn }
 
     val narration: String = story.beats[index].text
+
+    /** How the beat was told, part by part, when whatever wrote it recorded that: who perceived each part, who spoke. */
+    val telling: Telling? = story.beats[index].telling
+
+    /** Everyone with a card or met in play who speaks or acts in a part of their own: they were surely there. */
+    val speakers: Set<CharacterId> =
+        telling?.speakers.orEmpty().filterIsInstance<Speaker.Person>().mapTo(HashSet()) { it.id }
 
     val number: Int = story.beats.take(index + 1).count { it.kind != Beat.Kind.Turn }
 

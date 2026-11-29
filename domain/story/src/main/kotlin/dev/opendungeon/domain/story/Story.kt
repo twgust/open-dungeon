@@ -181,16 +181,33 @@ public data class Beat(
      * wrote, or when OpenRouter never said.
      */
     val cost: BigDecimal? = null,
+    /**
+     * How its versions were told, part by part, for each version whatever wrote it recorded that for: who perceived
+     * each part, and whose words it is. A version the player typed as plain text, or edited since, has none; see
+     * [telling].
+     */
+    val tellings: List<Telling> = emptyList(),
 ) {
     init {
         require(takes.isEmpty() || (text in takes && takes.toSet().size == takes.size)) {
             "A beat shows one of its versions, and keeps each version once"
         }
         require(cost == null || cost.signum() >= 0) { "Nothing is earned by writing" }
+        require(tellings.all { it.text in versionTexts }) { "A telling tells one of the beat's versions" }
+        require(tellings.distinctBy(Telling::text).size == tellings.size) { "Each version is told once" }
     }
 
     /** Which version is shown, from 0, of [versions]. */
     val take: Int get() = takes.indexOf(text).coerceAtLeast(0)
+
+    /**
+     * How the version shown was told, when that was recorded and it still reads as told; `null` otherwise, and then
+     * who perceived it is what its [kind] and [mode] say: a thought is the player's character's alone, anything else
+     * was perceived by everyone in the scene.
+     */
+    val telling: Telling? get() = tellings.firstOrNull { it.text == text }
+
+    private val versionTexts: List<String> get() = takes.ifEmpty { listOf(text) }
 
     /** How many versions there are to choose from: 1 for a beat written once. */
     val versions: Int get() = takes.size.coerceAtLeast(1)
@@ -199,20 +216,30 @@ public data class Beat(
      * This beat written again as [again], for [cost]: the new version is shown, every earlier one kept to go back to,
      * and what it cost added to what the others did.
      */
-    public fun rewritten(again: String, cost: BigDecimal? = null): Beat {
+    public fun rewritten(again: String, cost: BigDecimal? = null, telling: Telling? = null): Beat {
+        require(telling == null || telling.text == again) { "A telling tells the version it comes with" }
         val kept = takes.ifEmpty { listOf(text) }
         return copy(
             text = again,
             takes = if (again in kept) kept else kept + again,
             cost = if (cost == null) this.cost else (this.cost ?: BigDecimal.ZERO) + cost,
+            tellings = tellings.filterNot { it.text == again } + listOfNotNull(telling),
         )
     }
 
-    /** This beat with the version shown worded as [edited], in its place among the others. */
+    /**
+     * This beat with the version shown worded as [edited], in its place among the others. Whatever was recorded of
+     * how it was told goes with the old words: nobody knows any more who perceived the new ones.
+     */
     public fun edited(edited: String): Beat {
-        if (takes.isEmpty()) return copy(text = edited)
+        if (takes.isEmpty()) return copy(text = edited, tellings = tellings.filter { it.text == edited })
         val reworded = takes.mapIndexed { index, version -> if (index == take) edited else version }
-        return copy(text = edited, takes = reworded.distinct().takeIf { it.size > 1 }.orEmpty())
+        val versions = reworded.distinct()
+        return copy(
+            text = edited,
+            takes = versions.takeIf { it.size > 1 }.orEmpty(),
+            tellings = tellings.filter { it.text in versions },
+        )
     }
 
     /** This beat showing version [take] instead; unchanged when there is no such version. */

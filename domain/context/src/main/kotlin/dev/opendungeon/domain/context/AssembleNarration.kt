@@ -85,17 +85,22 @@ internal object Window {
 }
 
 /**
- * The facts a narrator is given beside the window: every fact so far that the player's character knows, held now
- * or replaced since, except a property that holds now, which the person's card already shows. When they outgrow
- * [budget] characters, those about the people in the scene or the cards it names are kept first, then the newest;
- * the rest are counted, not shown.
+ * The facts someone is given beside the beats they read: every fact so far that [knower] knows, held now or
+ * replaced since as far as they know, except those [leaveOut] says are shown elsewhere, such as a property on a
+ * card. When they outgrow [budget] characters, those about the people in [scene] or the cards it names are kept
+ * first, then the newest; the rest are counted, not shown.
+ *
+ * The narrator's knower is the player's character, whose cards show every property that holds now.
  */
 internal class Recall(
     private val people: List<Character>,
     private val lore: List<LoreCard>,
     private val ledger: Ledger,
-    private val recent: List<Beat>,
+    private val scene: List<Beat>,
     private val budget: Int = ContextBudget.Default.memory,
+    private val knower: CharacterId = ledger.you,
+    private val includeUnsure: Boolean = true,
+    private val leaveOut: (Entry) -> Boolean = { it.fact.property != null && it.holdsAt(ledger.now) },
 ) {
 
     class Remembered(val kept: List<Memory>, val leftOut: Int)
@@ -103,10 +108,9 @@ internal class Recall(
     fun memory(): Remembered {
         val now = ledger.now
         val candidates = ledger.entries.filter { entry ->
-            !(entry.fact.property != null && entry.holdsAt(now)) &&
-                ledger.knows(ledger.you, entry.id, now, includeUnsure = true)
+            !leaveOut(entry) && ledger.knows(knower, entry.id, now, includeUnsure)
         }
-        val words = recent.flatMapTo(HashSet()) { beat -> beat.text.lowercase().split(NON_LETTER) }
+        val words = scene.flatMapTo(HashSet()) { beat -> beat.text.lowercase().split(NON_LETTER) }
         val involved = involved(words)
         val named = lore.filter { it.name.namedIn(words) }.mapTo(HashSet()) { it.id }
         val chosen = HashSet<Entry>()
@@ -128,27 +132,29 @@ internal class Recall(
         return Remembered(kept, candidates.size - kept.size)
     }
 
-    /** Who is in the scene: present in a beat of the window, or named in it. */
+    /** Who is in the scene: present in one of its beats, or named in it, and always the knower. */
     private fun involved(words: Set<String>): Set<CharacterId> {
-        val window = recent.mapTo(HashSet()) { it.id }
+        val beats = scene.mapTo(HashSet()) { it.id }
         val present = ledger.points
-            .filter { (it.moment as? Moment.At)?.beat in window }
+            .filter { (it.moment as? Moment.At)?.beat in beats }
             .flatMapTo(HashSet()) { ledger.present(it) }
         val named = people.filter { it.name.orEmpty().namedIn(words) }.mapTo(HashSet()) { it.id }
-        return present + named + ledger.you
+        return present + named + ledger.you + knower
     }
 
     /** Whether a part of this name is among [words]. */
     private fun String.namedIn(words: Set<String>): Boolean =
         lowercase().split(NON_LETTER).any { it.length > 1 && it in words }
 
+    /** As the knower holds it: replaced only once they learned what replaced it. */
     private fun Entry.memory(now: Point) = Memory(
         text = fact.text,
         about = fact.about,
         property = fact.property,
         since = since.toWhen(now),
-        until = until?.toWhen(now),
+        until = ledger.endFor(knower, this, now)?.toWhen(now),
         public = fact.audience == Audience.Public,
+        concerns = fact.concerns,
     )
 
     private fun Point.toWhen(now: Point): When = when (moment) {

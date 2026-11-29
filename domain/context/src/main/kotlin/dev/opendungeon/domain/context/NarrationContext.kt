@@ -3,6 +3,7 @@ package dev.opendungeon.domain.context
 import dev.opendungeon.domain.ledger.StoryTime
 import dev.opendungeon.domain.story.Beat
 import dev.opendungeon.domain.story.CharacterId
+import dev.opendungeon.domain.story.LoreId
 import dev.opendungeon.domain.story.StorySetup
 
 /**
@@ -42,6 +43,8 @@ public data class Memory(
     val until: When?,
     /** Everyone in the setting knows it, whether or not they were there. */
     val public: Boolean,
+    /** The lore cards it is about, besides any people. */
+    val concerns: Set<LoreId> = emptySet(),
 )
 
 /** When a fact began or stopped holding. */

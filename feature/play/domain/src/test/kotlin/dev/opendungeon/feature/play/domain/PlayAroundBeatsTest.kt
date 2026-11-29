@@ -11,8 +11,11 @@ import dev.opendungeon.domain.story.LoreId
 import dev.opendungeon.domain.story.LoreKind
 import dev.opendungeon.domain.story.Phrase
 import dev.opendungeon.domain.story.SetupRevision
+import dev.opendungeon.domain.story.Speaker
 import dev.opendungeon.domain.story.Story
 import dev.opendungeon.domain.story.StoryId
+import dev.opendungeon.domain.story.Telling
+import dev.opendungeon.domain.story.Told
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -24,7 +27,7 @@ import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.time.Duration.Companion.days
 
-/** Play around the beats: the model that writes, what writing costs, revising the setup, and the recap on return. */
+/** Play around the beats: the model that writes, what writing costs, how a beat was told, revising the setup, and the recap on return. */
 @OptIn(ExperimentalCoroutinesApi::class)
 class PlayAroundBeatsTest {
 
@@ -217,5 +220,27 @@ class PlayAroundBeatsTest {
         assertEquals(EditResult.Busy, session.rewriteBeat(turn.id, turn.text, "You wait."))
         beats.last.written("The tide turns.")
         assertEquals(EditResult.Made, session.rewriteBeat(turn.id, turn.text, "You wait."))
+    }
+
+    @Test
+    fun `a beat keeps how it was told, part by part, written to the end or stopped partway`() = test {
+        session,
+        repository,
+        ->
+        val told = Telling(
+            listOf(
+                Told("Ilse looks up."),
+                Told("\"Late again,\" she says.", speaker = Speaker.Person(CharacterId("ilse"))),
+            ),
+        )
+        session.advance()
+        beats.last.written(told.text, telling = told)
+        assertEquals(told, repository.stored().beats.last().telling)
+
+        val partway = Telling(listOf(Told("Ilse sighs.")))
+        session.advance()
+        beats.last.writing(partway.text, partway)
+        session.stop()
+        assertEquals(partway, repository.stored().beats.last().telling)
     }
 }

@@ -3,6 +3,7 @@ package dev.opendungeon.tools.continuity.di
 import dev.opendungeon.core.credentials.ApiKeyStore
 import dev.opendungeon.core.network.AppAttribution
 import dev.opendungeon.domain.generation.ToolGenerator
+import dev.opendungeon.tools.continuity.beats.BeatsRun
 import dev.opendungeon.tools.continuity.model.ModelResolver
 import dev.opendungeon.tools.continuity.pad.PadScenario
 import dev.opendungeon.tools.continuity.run.ContinuityRun
@@ -22,6 +23,7 @@ import dev.zacsweers.metro.Provides
 internal interface HarnessGraph {
     val run: ContinuityRun
     val rejudge: RejudgeRun
+    val beats: BeatsRun
     val pad: PadScenario
     val verify: VerifyFacts
     val models: ModelResolver

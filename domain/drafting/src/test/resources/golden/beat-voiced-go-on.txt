@@ -1,0 +1,7 @@
+## assistant
+Helga squints at you. [[Helga]]
+
+## user
+Helga Berg, as they said and did it: "Hm," says Helga.
+
+Go on with the beat from exactly there: what happens next, another cue, or an end at a moment the player can answer. Write only what comes next.

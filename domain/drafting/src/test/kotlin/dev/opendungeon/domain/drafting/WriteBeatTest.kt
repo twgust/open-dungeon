@@ -2,6 +2,7 @@ package dev.opendungeon.domain.drafting
 
 import dev.opendungeon.core.model.DataError
 import dev.opendungeon.domain.context.DefaultAssembleNarration
+import dev.opendungeon.domain.context.DefaultAssemblePerspective
 import dev.opendungeon.domain.generation.GenerationError
 import dev.opendungeon.domain.generation.TextEvent
 import dev.opendungeon.domain.generation.Usage
@@ -48,11 +49,15 @@ import kotlin.test.assertTrue
 class WriteBeatTest {
 
     private fun writer(vararg events: TextEvent) = ScriptedTextGenerator(events.toList()).let { generator ->
+        val ledgers = InMemoryLedgers()
         generator to DefaultWriteBeat(
             generator,
-            DefaultAssembleNarration(InMemoryLedgers()),
+            DefaultAssembleNarration(ledgers),
+            DefaultAssemblePerspective(ledgers),
+            DefaultSpeakInCharacter(generator),
             BundledNamingGuide(),
             DefaultSentenceBuilder(),
+            Voicing.Narrator,
         )
     }
 

@@ -24,6 +24,7 @@ dependencies {
     implementation(projects.domain.generation)
     implementation(projects.data.generation)
     implementation(projects.data.openrouter)
+    implementation(projects.domain.drafting)
     implementation(libs.clikt)
     implementation(libs.kotlinx.coroutines.core)
     implementation(libs.kotlinx.serialization.json)

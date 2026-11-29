@@ -1,0 +1,337 @@
+package dev.opendungeon.domain.drafting
+
+import dev.opendungeon.domain.context.DefaultAssembleNarration
+import dev.opendungeon.domain.context.DefaultAssemblePerspective
+import dev.opendungeon.domain.generation.ChatMessage
+import dev.opendungeon.domain.generation.GenerationError
+import dev.opendungeon.domain.generation.TextEvent
+import dev.opendungeon.domain.generation.TextGenerator
+import dev.opendungeon.domain.generation.TextRequest
+import dev.opendungeon.domain.generation.Usage
+import dev.opendungeon.domain.ledger.Fact
+import dev.opendungeon.domain.ledger.FactId
+import dev.opendungeon.domain.ledger.How
+import dev.opendungeon.domain.ledger.LedgerOp
+import dev.opendungeon.domain.ledger.Moment
+import dev.opendungeon.domain.ledger.OpId
+import dev.opendungeon.domain.ledger.Perception
+import dev.opendungeon.domain.ledger.PerceptionId
+import dev.opendungeon.domain.ledger.Source
+import dev.opendungeon.domain.ledger.StoryTime
+import dev.opendungeon.domain.ledger.testing.InMemoryLedgers
+import dev.opendungeon.domain.story.Beat
+import dev.opendungeon.domain.story.BeatId
+import dev.opendungeon.domain.story.Character
+import dev.opendungeon.domain.story.CharacterId
+import dev.opendungeon.domain.story.DefaultSentenceBuilder
+import dev.opendungeon.domain.story.Hearers
+import dev.opendungeon.domain.story.Phrase
+import dev.opendungeon.domain.story.Secret
+import dev.opendungeon.domain.story.Speaker
+import dev.opendungeon.domain.story.Story
+import dev.opendungeon.domain.story.StoryId
+import dev.opendungeon.domain.story.StorySetup
+import dev.opendungeon.domain.story.Telling
+import dev.opendungeon.domain.story.Told
+import dev.opendungeon.domain.story.TurnMode
+import dev.opendungeon.domain.story.Voice
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.asFlow
+import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.test.runTest
+import java.math.BigDecimal
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertIs
+import kotlin.test.assertTrue
+
+class VoicedWriteBeatTest {
+
+    /**
+     * Answers the narrator from [narrator], one stretch per request in order, and each voice from [voices] by the name
+     * it plays. Keeps every request.
+     */
+    private class Stage(narrator: List<List<TextEvent>>, private val voices: Map<String, List<TextEvent>>) :
+        TextGenerator {
+        private val stretches = ArrayDeque(narrator)
+        val narrated = mutableListOf<TextRequest>()
+        val voiced = mutableMapOf<String, MutableList<TextRequest>>()
+
+        override fun stream(request: TextRequest): Flow<TextEvent> {
+            val system = request.messages.first().text
+            val playing = PLAYS.find(system)?.groupValues?.get(1)
+            if (playing == null) {
+                narrated += request
+                return checkNotNull(stretches.removeFirstOrNull()) { "The narrator was asked once too often" }.asFlow()
+            }
+            voiced.getOrPut(playing) { mutableListOf() } += request
+            return checkNotNull(voices[playing]) { "Nobody scripted $playing" }.asFlow()
+        }
+
+        private companion object {
+            val PLAYS = Regex("""^You play (.+?) in an interactive story""")
+        }
+    }
+
+    private fun said(vararg texts: String, cost: String? = null): List<TextEvent> =
+        texts.map { TextEvent.Delta(it) } + TextEvent.Completed(cost?.let { Usage(1, 1, cost = BigDecimal(it)) }, false)
+
+    private val you = Character(CharacterId("alex"), name = "Alex")
+    private val helga = Character(
+        CharacterId("helga"),
+        role = "the neighbour",
+        name = "Helga Berg",
+        wants = "to know everything on Linden Row",
+        voice = Voice(style = "clipped"),
+        secret = Secret.Sealed("She reads the post before she delivers it"),
+    )
+    private val pip = Character(CharacterId("pip"), name = "Pip", secret = Secret.Sealed("Pip broke the fence"))
+    private val id = StoryId("linden")
+
+    private val story = Story(
+        id = id,
+        setup = StorySetup(
+            genres = listOf(Phrase.Offered("Slice of life")),
+            protagonist = you,
+            premise = Phrase.Own("Alex woke up a girl after stealing from a fortune-teller"),
+            setting = Phrase.Own("a quiet street"),
+            cast = listOf(helga, pip),
+        ),
+        beats = listOf(
+            Beat(BeatId("b1"), Beat.Kind.Opening, "Sunday. Helga is watering her roses by the fence."),
+            Beat(BeatId("b2"), Beat.Kind.Turn, "I can't let her see the ring.", TurnMode.Think),
+            Beat(BeatId("b3"), Beat.Kind.Narration, "You slip your hand into your pocket."),
+            Beat(BeatId("b4"), Beat.Kind.Turn, "Morning, Helga!", TurnMode.Say),
+        ),
+    )
+
+    private val ledgers = InMemoryLedgers(
+        mapOf(
+            id to listOf(
+                LedgerOp.Scene(
+                    OpId("s1"),
+                    Source.Scraper(BeatId("b1")),
+                    BeatId("b1"),
+                    StoryTime("Sunday"),
+                    setOf(helga.id),
+                ),
+                LedgerOp.Scene(
+                    OpId("s3"),
+                    Source.Scraper(BeatId("b3")),
+                    BeatId("b3"),
+                    StoryTime("Sunday"),
+                    setOf(helga.id),
+                ),
+                LedgerOp.Establish(
+                    OpId("ring"),
+                    Source.Scraper(BeatId("b1")),
+                    Fact(
+                        FactId("ring"),
+                        "Alex stole a ring from the fortune-teller",
+                        setOf(you.id),
+                        since = Moment.At(BeatId("b1")),
+                    ),
+                ),
+                LedgerOp.Perceive(
+                    OpId("ring-you"),
+                    Source.Scraper(BeatId("b1")),
+                    Perception(
+                        PerceptionId("ring-you"),
+                        FactId("ring"),
+                        you.id,
+                        Moment.At(BeatId("b1")),
+                        How.Witnessed,
+                    ),
+                ),
+            ),
+        ),
+    )
+
+    private fun writer(stage: Stage) = DefaultWriteBeat(
+        stage,
+        DefaultAssembleNarration(ledgers),
+        DefaultAssemblePerspective(ledgers),
+        DefaultSpeakInCharacter(stage),
+        BundledNamingGuide(),
+        DefaultSentenceBuilder(),
+        Voicing.EachPerson,
+    )
+
+    private suspend fun written(stage: Stage, story: Story = this.story, ask: BeatAsk = BeatAsk.Next()) =
+        writer(stage)(story, ask, drafter).toList()
+
+    private fun List<ChatMessage>.user(): String = filterIsInstance<ChatMessage.User>().first().text
+
+    @Test
+    fun `the narrator stops at a cue, the person speaks for themselves, and the narrator goes on from what they did`() =
+        runTest {
+            val stage = Stage(
+                narrator = listOf(
+                    said(
+                        "Helga looks up from her roses. <you>The ring is heavy in your pocket.</you>\n\n[[Helga]] and more",
+                    ),
+                    said("You wave back."),
+                ),
+                voices = mapOf("Helga Berg" to said("\"Morning,\" she says. \"You look different.\"", cost = "0.002")),
+            )
+
+            val progress = written(stage)
+            val done = assertIs<WritingProgress.Written>(progress.last())
+
+            val telling = Telling(
+                listOf(
+                    Told("Helga looks up from her roses."),
+                    Told("The ring is heavy in your pocket.", Hearers.You),
+                    Told(
+                        "\"Morning,\" she says. \"You look different.\"",
+                        speaker = Speaker.Person(helga.id),
+                        opensParagraph = true,
+                    ),
+                    Told("You wave back.", opensParagraph = true),
+                ),
+            )
+            assertEquals(WritingProgress.Written(telling.text, BigDecimal("0.002"), telling), done)
+            assertFalse(
+                progress.any {
+                    it is WritingProgress.Writing &&
+                        ("<you>" in it.text || "[[" in it.text || "and more" in it.text)
+                },
+            )
+            val goOn = stage.narrated.last().messages
+            assertEquals(
+                "Helga looks up from her roses. <you>The ring is heavy in your pocket.</you>\n\n[[Helga]]",
+                (goOn[2] as ChatMessage.Assistant).text,
+            )
+            assertTrue("Helga Berg, as they said and did it: \"Morning,\" she says." in goOn[3].text)
+        }
+
+    @Test
+    fun `a person speaks from only what they perceived, with their own secret and nobody else's`() = runTest {
+        val stage = Stage(
+            narrator = listOf(said("Helga squints at you. [[Helga]]"), said("")),
+            voices = mapOf("Helga Berg" to said("\"Hm,\" says Helga.")),
+        )
+
+        written(stage)
+        val prompt = stage.voiced.getValue("Helga Berg").single().messages.user()
+
+        assertTrue("She reads the post before she delivers it" in prompt, "her secret is hers to use")
+        assertTrue("[You say aloud] Morning, Helga!" in prompt)
+        assertTrue("Helga squints at you." in prompt)
+        listOf("stole a ring", "fortune-teller", "Pip broke the fence", "woke up a girl", "can't let her see").forEach {
+            assertFalse(it in prompt, "Helga was never told: $it")
+        }
+    }
+
+    @Test
+    fun `a cue carries the name alone, so nothing the narrator knows rides along with it`() = runTest {
+        val stage = Stage(
+            narrator = listOf(said("You smile. [[Helga: you hide the stolen ring]]"), said("")),
+            voices = mapOf("Helga Berg" to said("Helga waves.")),
+        )
+
+        written(stage)
+
+        assertFalse("stolen" in stage.voiced.getValue("Helga Berg").single().messages.user())
+    }
+
+    @Test
+    fun `the narrator is told who is in the scene and to leave their words to them`() = runTest {
+        val stage = Stage(narrator = listOf(said("The street is quiet.")), voices = emptyMap())
+
+        val done = assertIs<WritingProgress.Written>(written(stage).last())
+
+        val prompt = stage.narrated.single().messages
+        assertEquals(BeatPrompt.VOICED, prompt.first().text)
+        assertTrue("In the scene with you now: Helga Berg." in prompt.user())
+        assertEquals(Telling(listOf(Told("The street is quiet."))), done.telling)
+    }
+
+    @Test
+    fun `someone who walks in joins the scene, and someone the story never met knows only what everyone does`() =
+        runTest {
+            val stage = Stage(
+                narrator = listOf(
+                    said("Pip vaults the hedge. [[Pip]]"),
+                    said("The postman stops at the gate. [[the postman]]"),
+                    said(""),
+                ),
+                voices = mapOf("Pip" to said("\"Hiya!\" Pip says."), "the postman" to said("\"Letter for Berg.\"")),
+            )
+
+            val done = assertIs<WritingProgress.Written>(written(stage).last())
+
+            assertEquals(
+                listOf(Speaker.Person(pip.id), Speaker.Unnamed("the postman")),
+                done.telling?.speakers,
+            )
+            val postman = stage.voiced.getValue("the postman").single().messages.user()
+            assertTrue("Pip vaults the hedge." in postman && "Hiya!" in postman)
+            assertFalse("Helga squints" in postman || "Sunday. Helga is watering" in postman)
+            assertFalse("Pip broke the fence" in postman)
+        }
+
+    @Test
+    fun `a cue for the player's character ends the beat there, since their words are the player's own`() = runTest {
+        val stage = Stage(narrator = listOf(said("Helga waits for an answer. [[Alex]] You say")), voices = emptyMap())
+
+        val done = assertIs<WritingProgress.Written>(written(stage).last())
+
+        assertEquals("Helga waits for an answer.", done.text)
+        assertEquals(1, stage.narrated.size)
+    }
+
+    @Test
+    fun `after the most voices a beat holds, the narrator is asked to finish without cues`() = runTest {
+        val stage = Stage(
+            narrator = List(7) { said("Helga goes on. [[Helga]]") },
+            voices = mapOf("Helga Berg" to said("\"And another thing,\" says Helga.")),
+        )
+
+        val done = assertIs<WritingProgress.Written>(written(stage).last())
+
+        assertEquals(6, done.telling?.parts?.count { it.speaker != null })
+        assertTrue(BeatPrompt.FINISH in stage.narrated.last().messages.last().text)
+    }
+
+    @Test
+    fun `a voice that fails fails the beat, and nothing after it is asked`() = runTest {
+        val failure = GenerationError.Interrupted
+        val stage = Stage(
+            narrator = listOf(said("Helga turns. [[Helga]]")),
+            voices = mapOf("Helga Berg" to listOf(TextEvent.Failed(failure))),
+        )
+
+        assertEquals(WritingProgress.Failed(DraftingError.Generation(failure)), written(stage).last())
+        assertEquals(1, stage.narrated.size)
+    }
+
+    @Test
+    fun `a beat written again is voiced from before the version turned down`() = runTest {
+        val turnedDown = story.copy(beats = story.beats + Beat(BeatId("b5"), Beat.Kind.Narration, "Pip sneezes."))
+        val stage =
+            Stage(
+                narrator = listOf(said("Helga nods. [[Helga]]"), said("")),
+                voices = mapOf("Helga Berg" to said("Helga nods.")),
+            )
+
+        written(stage, turnedDown, BeatAsk.Again(reason = "Pip is not here"))
+
+        assertFalse("Pip sneezes" in stage.voiced.getValue("Helga Berg").single().messages.user())
+    }
+
+    @Test
+    fun `the voiced prompts read as they should`() = runTest {
+        val stage = Stage(
+            narrator = listOf(said("Helga squints at you. [[Helga]]"), said("")),
+            voices = mapOf("Helga Berg" to said("\"Hm,\" says Helga.")),
+        )
+
+        written(stage)
+
+        assertGolden("beat-voiced", stage.narrated.first().messages.transcript())
+        assertGolden("beat-voiced-go-on", stage.narrated.last().messages.drop(2).transcript())
+        assertGolden("voice", stage.voiced.getValue("Helga Berg").single().messages.transcript())
+    }
+}

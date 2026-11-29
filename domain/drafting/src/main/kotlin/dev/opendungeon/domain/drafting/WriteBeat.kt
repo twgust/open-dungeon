@@ -1,26 +1,32 @@
 package dev.opendungeon.domain.drafting
 
 import dev.opendungeon.domain.context.AssembleNarration
+import dev.opendungeon.domain.context.AssemblePerspective
 import dev.opendungeon.domain.context.ContextBudget
-import dev.opendungeon.domain.context.NarrationContext
-import dev.opendungeon.domain.context.When
+import dev.opendungeon.domain.context.Witness.Companion.perceivedBy
 import dev.opendungeon.domain.generation.ChatMessage
 import dev.opendungeon.domain.generation.TextEvent
 import dev.opendungeon.domain.generation.TextGenerator
 import dev.opendungeon.domain.generation.TextRequest
 import dev.opendungeon.domain.story.Beat
-import dev.opendungeon.domain.story.BeatId
-import dev.opendungeon.domain.story.LoreCard
-import dev.opendungeon.domain.story.LoreKind
+import dev.opendungeon.domain.story.Character
+import dev.opendungeon.domain.story.CharacterId
+import dev.opendungeon.domain.story.Hearers
 import dev.opendungeon.domain.story.SentenceBuilder
+import dev.opendungeon.domain.story.Speaker
 import dev.opendungeon.domain.story.Story
-import dev.opendungeon.domain.story.StoryStyle
-import dev.opendungeon.domain.story.TurnMode
+import dev.opendungeon.domain.story.Telling
+import dev.opendungeon.domain.story.Told
 import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.BindingContainer
 import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.ContributesTo
 import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.Provides
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.FlowCollector
 import kotlinx.coroutines.flow.flow
+import java.math.BigDecimal
 
 /** What the player asked a model to write in play. */
 public sealed interface BeatAsk {
@@ -47,13 +53,39 @@ public interface WriteBeat {
     public operator fun invoke(story: Story, ask: BeatAsk, model: DraftingModel): Flow<WritingProgress>
 }
 
+/** Who writes what the people in a beat say and do. */
+public enum class Voicing {
+    /**
+     * Each person speaks in a call of their own, from only what they perceived, and the narrator writes the scene
+     * around them. What one person knows cannot reach another's lines through a prompt they share.
+     */
+    EachPerson,
+
+    /**
+     * The narrator writes everyone's words, from what the player's character knows: one call a beat, and no wall
+     * between the people in it.
+     */
+    Narrator,
+}
+
+/** How beats are voiced in play: by each person. [Voicing.Narrator] is the way back if voices fail us. */
+@BindingContainer
+@ContributesTo(AppScope::class)
+public object VoicingBindings {
+    @Provides
+    public fun provideVoicing(): Voicing = Voicing.EachPerson
+}
+
 @Inject
 @ContributesBinding(AppScope::class)
 public class DefaultWriteBeat(
     private val generator: TextGenerator,
     private val assemble: AssembleNarration,
+    private val perspectives: AssemblePerspective,
+    private val speak: SpeakInCharacter,
     guide: NamingGuide,
     sentences: SentenceBuilder,
+    private val voicing: Voicing,
 ) : WriteBeat {
 
     private val prompt = BeatPrompt(StoryBrief(sentences), guide)
@@ -71,15 +103,27 @@ public class DefaultWriteBeat(
             maxOutput = model.model.maxCompletionTokens,
             tunedOutput = model.tuning.maxTokens,
         )
-        val request = TextRequest(
-            model = model.model,
-            messages = prompt.messages(assemble(story, upTo, budget), story, ask),
-            tuning = model.tuning,
-            sessionId = story.id.value,
-        )
+        val context = assemble(story, upTo, budget)
+        when (voicing) {
+            Voicing.Narrator -> whole(prompt.messages(context, story, ask), story, model)
+            Voicing.EachPerson -> {
+                val present = perspectives.present(story, upTo)
+                val people = context.setup.people.filter { it.id != story.setup.protagonist?.id }
+                val inScene = people.filter { it.id in present }.mapNotNull { it.name ?: it.role }
+                Voiced(story, upTo, model, people, present).write(this, prompt.messages(context, story, ask, inScene))
+            }
+        }
+    }
+
+    /** A beat the narrator writes whole, everyone's words included. */
+    private suspend fun FlowCollector<WritingProgress>.whole(
+        messages: List<ChatMessage>,
+        story: Story,
+        model: DraftingModel,
+    ) {
         val written = StringBuilder()
         var shown = ""
-        generator.stream(request).collect { event ->
+        generator.stream(request(messages, story, model)).collect { event ->
             when (event) {
                 is TextEvent.Delta -> {
                     written.append(event.text)
@@ -95,9 +139,7 @@ public class DefaultWriteBeat(
                     val beat = written.toString().cleaned()
                     emit(
                         if (beat.isEmpty()) {
-                            WritingProgress.Failed(
-                                DraftingError.Unusable,
-                            )
+                            WritingProgress.Failed(DraftingError.Unusable)
                         } else {
                             WritingProgress.Written(beat, event.usage?.cost)
                         },
@@ -107,6 +149,163 @@ public class DefaultWriteBeat(
             }
         }
     }
+
+    private fun request(messages: List<ChatMessage>, story: Story, model: DraftingModel) = TextRequest(
+        model = model.model,
+        messages = messages,
+        tuning = model.tuning,
+        sessionId = story.id.value,
+    )
+
+    /**
+     * One beat narrated in voices: the narrator writes until it cues someone, that person speaks from their own
+     * perspective, and the narrator goes on from what they did, until it ends the beat or [MOST_VOICES] have spoken.
+     * Everyone the narrator cues joins the scene, so later voices perceive them.
+     */
+    private inner class Voiced(
+        private val story: Story,
+        private val upTo: Int,
+        private val model: DraftingModel,
+        private val people: List<Character>,
+        present: Set<CharacterId>,
+    ) {
+        private val present = present.toMutableSet()
+        private val parts = mutableListOf<Told>()
+        private var cost: BigDecimal? = null
+
+        suspend fun write(out: FlowCollector<WritingProgress>, first: List<ChatMessage>) {
+            var asked: List<ChatMessage>? = first
+            var voices = 0
+            var afterLine = false
+            while (asked != null) {
+                val narrated = narrate(out, asked, afterLine) ?: return
+                parts += narrated.text.parts
+                val speaker = narrated.text.cue?.takeUnless { voices == MOST_VOICES }?.let(::speakerFor)
+                asked = if (speaker == null) {
+                    null
+                } else {
+                    val line = speakAs(out, speaker, narrated.text.cueOnOwnLine) ?: return
+                    parts += line
+                    voices++
+                    afterLine = line.opensParagraph
+                    prompt.goOn(
+                        asked,
+                        narrated.raw.upToCue(),
+                        nameOf(speaker) ?: narrated.text.cue.orEmpty(),
+                        line.text,
+                        last =
+                            voices == MOST_VOICES,
+                    )
+                }
+            }
+            finish(out)
+        }
+
+        /** What the narrator is told the person it cued is called: their name, else their role. */
+        private fun nameOf(speaker: Speaker): String? = when (speaker) {
+            is Speaker.Person -> people.first { it.id == speaker.id }.let { it.name ?: it.role }
+            is Speaker.Unnamed -> speaker.name
+        }
+
+        /** The narrator's next stretch, streamed as it comes; `null` once it failed and said so. */
+        private suspend fun narrate(
+            out: FlowCollector<WritingProgress>,
+            messages: List<ChatMessage>,
+            afterLine: Boolean,
+        ): Narrated? {
+            val raw = StringBuilder()
+            var shown = ""
+            var failed = false
+            generator.stream(request(messages, story, model)).collect { event ->
+                when (event) {
+                    is TextEvent.Delta -> {
+                        raw.append(event.text)
+                        val partial = NarratorText.read(raw.toString(), finished = false, opensParagraph = afterLine)
+                        // Nothing after a cue is shown: it was written without hearing what the person said.
+                        val text = told(parts + partial.parts)
+                        if (text != null && text.text != shown) {
+                            shown = text.text
+                            out.emit(WritingProgress.Writing(text.text, text))
+                        }
+                    }
+                    is TextEvent.Reasoning -> Unit
+                    is TextEvent.Completed -> spend(event.usage?.cost)
+                    is TextEvent.Failed -> {
+                        failed = true
+                        out.emit(WritingProgress.Failed(DraftingError.Generation(event.error)))
+                    }
+                }
+            }
+            if (failed) return null
+            val text = raw.toString()
+            return Narrated(text, NarratorText.read(text, finished = true, opensParagraph = afterLine))
+        }
+
+        /** What [speaker] says and does, streamed into the beat as it comes; `null` once it failed and said so. */
+        private suspend fun speakAs(out: FlowCollector<WritingProgress>, speaker: Speaker, ownLine: Boolean): Told? {
+            (speaker as? Speaker.Person)?.let { present += it.id }
+            val perspective = perspectives(story, speaker, present, upTo)
+            // Someone the story has not met perceives only what is done in the open.
+            val moment = parts.filter { part ->
+                when (speaker) {
+                    is Speaker.Person -> part.perceivedBy(speaker.id, present)
+                    is Speaker.Unnamed -> part.heardBy == Hearers.Present
+                }
+            }
+            var line: Told? = null
+            var failed = false
+            speak(story.id, Cue(perspective, moment, story.style), model).collect { progress ->
+                when (progress) {
+                    is WritingProgress.Writing -> {
+                        val told = told(parts + Told(progress.text, speaker = speaker, opensParagraph = ownLine))
+                        if (told != null) out.emit(WritingProgress.Writing(told.text, told))
+                    }
+                    is WritingProgress.Written -> {
+                        spend(progress.cost)
+                        line = Told(progress.text, speaker = speaker, opensParagraph = ownLine)
+                    }
+                    is WritingProgress.Failed -> {
+                        failed = true
+                        out.emit(progress)
+                    }
+                }
+            }
+            return line.takeUnless { failed }
+        }
+
+        private suspend fun finish(out: FlowCollector<WritingProgress>) {
+            val telling = told(parts)
+            out.emit(
+                if (telling == null) {
+                    WritingProgress.Failed(DraftingError.Unusable)
+                } else {
+                    WritingProgress.Written(telling.text, cost, telling)
+                },
+            )
+        }
+
+        /**
+         * Whom a cue names: someone in the story by their name, a part of it or their role; someone the story has not
+         * met, by the name the cue gave them. `null` for the player's character, whose words are the player's own.
+         */
+        private fun speakerFor(name: String): Speaker? {
+            val wanted = name.trim().lowercase()
+            val you = story.setup.protagonist
+            if (you != null && you.answersTo(wanted)) return null
+            if (wanted == YOU) return null
+            val person = people.firstOrNull { it.name?.lowercase() == wanted || it.role?.lowercase() == wanted }
+                ?: people.firstOrNull { it.answersTo(wanted) }
+            return person?.let { Speaker.Person(it.id) } ?: Speaker.Unnamed(name.trim())
+        }
+
+        /** Two calls' costs together: what OpenRouter priced, counting a call it did not price as nothing. */
+        private fun spend(more: BigDecimal?) {
+            if (more != null) cost = (cost ?: BigDecimal.ZERO) + more
+        }
+    }
+
+    /** One stretch of narration: its words as written, and as read into parts. */
+    private class Narrated(val raw: String, val text: NarratorText)
 
     /**
      * Trimmed, and cut at the longest beat. Models asked for bare prose still wrap it in quotes now and then;
@@ -121,173 +320,40 @@ public class DefaultWriteBeat(
 
     private companion object {
         const val QUOTE = "\""
-    }
-}
+        const val YOU = "you"
 
-/**
- * The instructions and the ask for a beat. The model reads the story's choices, the people in it as they are now,
- * what the story established, dated, and the latest beats word for word, so a long story never becomes one giant
- * prompt and its past is never retold as if it had always been as things are now.
- */
-internal class BeatPrompt(private val brief: StoryBrief, private val guide: NamingGuide) {
+        /** Enough for a conversation among several people in one beat; a longer one goes on in the next. */
+        const val MOST_VOICES = 6
 
-    fun messages(context: NarrationContext, story: Story, ask: BeatAsk): List<ChatMessage> = listOf(
-        ChatMessage.System(SYSTEM),
-        ChatMessage.User(
-            buildString {
-                append(brief.of(context.setup, withPremise = true))
-                val people = context.setup.cast
-                if (people.isNotEmpty()) {
-                    append("\n\nPeople in the story:")
-                    people.forEach { append("\n- ${it.sheet()}") }
-                }
-                lore(context.setup.lore)
-                append("\n\n")
-                append(guide.notes(context.setup, heading = NEWCOMERS))
-                memory(context)
-                append("\n\n")
-                transcript(context, story.revisedAfter)
-                if (ask is BeatAsk.Again) {
-                    append("\n\nThe player turned down this version of the next beat:\n")
-                    append(story.beats.last().text)
-                    append("\n\n")
-                    append(ask.reason?.let { "What was wrong with it, in the player's words: $it" } ?: DIFFERENT)
-                }
-                style(story.style)
-                ask.guide?.let {
-                    append("\n\nThe player's direction for the next beat, not part of the story: $it")
-                }
-                append("\n\n$WRITE")
-            },
-        ),
-    )
-
-    /** The places, things, groups and lore the player keeps cards for, as they wrote them. Left out while none. */
-    private fun StringBuilder.lore(cards: List<LoreCard>) {
-        if (cards.isEmpty()) return
-        append("\n\nPlaces, things and lore in the story:")
-        cards.forEach { card ->
-            append("\n- ").append(card.name).append(" (").append(card.kind.word).append(')')
-            card.description?.let { append(": ").append(it) }
-        }
-    }
-
-    private val LoreKind.word: String
-        get() = when (this) {
-            LoreKind.Place -> "a place"
-            LoreKind.Thing -> "a thing"
-            LoreKind.Group -> "a group"
-            LoreKind.Lore -> "lore"
+        /** The narrator's words up to and including its cue: what it is reminded it wrote. */
+        fun String.upToCue(): String {
+            val end = indexOf("]]")
+            return if (end < 0) this else substring(0, end + 2)
         }
 
-    /**
-     * What the story established, each fact dated: since when it holds, or from when until when it held. Left out
-     * while the story has established nothing beyond what the cards show.
-     */
-    private fun StringBuilder.memory(context: NarrationContext) {
-        if (context.memory.isEmpty()) return
-        val names = context.setup.people.associate { it.id to (it.name ?: it.role ?: SOMEONE) }
-        append("\n\nWhat the story has established, oldest first")
-        if (context.memoryLeftOut > 0) append(", leaving out what bears least on this scene")
-        append(':')
-        context.memory.forEach { memory ->
-            val span = memory.until?.let { "from ${memory.since.label()} until ${it.label()}, no longer true" }
-                ?: "since ${memory.since.label()}"
-            val mark = if (memory.public) "; everyone knows" else ""
-            append("\n- ($span$mark) ")
-            val label = memory.property
-            if (label == null) {
-                append(memory.text)
-            } else {
-                append(memory.about.mapNotNull(names::get).joinToString(" and ").ifEmpty { SOMEONE })
-                append(" — ").append(label).append(": ").append(memory.text)
+        /**
+         * [parts] as a telling, cut to the longest beat: parts that would run past it are left out, and the first is
+         * shortened if it alone does. `null` while there is nothing to tell.
+         */
+        fun told(parts: List<Told>): Telling? {
+            if (parts.isEmpty()) return null
+            val kept = mutableListOf<Told>()
+            for (part in parts) {
+                if (Telling(kept + part).text.length > Story.MAX_BEAT_LENGTH) {
+                    if (kept.isEmpty()) kept += part.copy(text = part.text.take(Story.MAX_BEAT_LENGTH).trimEnd())
+                    break
+                }
+                kept += part
             }
+            return Telling(kept)
         }
-        context.now?.let { append("\n\nNow: ").append(it.label).append('.') }
-    }
 
-    /**
-     * The latest beats, oldest first, each under a mark saying who wrote it, saying so when older ones are left out.
-     * Where the player revised the setup after a beat, a mark says so, or a line before them when that beat is
-     * left out.
-     */
-    private fun StringBuilder.transcript(context: NarrationContext, revisedAfter: BeatId?) {
-        val revisedInView = revisedAfter != null && context.recent.any { it.id == revisedAfter }
-        if (revisedAfter != null && !revisedInView && context.earlierLeftOut) append(REVISED_EARLIER).append("\n\n")
-        append("The story so far")
-        if (context.earlierLeftOut) append(", its earlier beats left out")
-        append(':')
-        context.recent.forEach { beat ->
-            append("\n\n")
-            append(if (beat.kind == Beat.Kind.Turn) turnMark(beat.mode) else STORY_MARK)
-            append('\n')
-            append(beat.text)
-            if (beat.id == revisedAfter) append("\n\n").append(REVISED_HERE)
+        /** Whether [wanted] means this person: their whole name, one of its words, or their role. */
+        fun Character.answersTo(wanted: String): Boolean {
+            val own = name?.lowercase()
+            val words = own?.split(' ').orEmpty().filter { it.length > 1 }
+            return wanted == own || wanted in words || wanted == role?.lowercase() ||
+                (own != null && own.length > 1 && own in wanted)
         }
-    }
-
-    /** How the player wants the story written: always its length, and its talk, pace and note when they chose them. */
-    private fun StringBuilder.style(style: StoryStyle) {
-        append("\n\nHow to write it: ")
-        append(
-            when (style.length) {
-                StoryStyle.Length.Short -> "each beat is one short paragraph."
-                StoryStyle.Length.Medium -> "each beat is one or two short paragraphs."
-                StoryStyle.Length.Long -> "each beat is three or four paragraphs."
-            },
-        )
-        when (style.dialogue) {
-            StoryStyle.Dialogue.Sparse -> append(" Tell more than people say: they speak when it matters.")
-            StoryStyle.Dialogue.Balanced -> Unit
-            StoryStyle.Dialogue.Rich -> append(" Let people talk a lot, each in their own voice.")
-        }
-        when (style.pace) {
-            StoryStyle.Pace.Slow -> append(" Take it slowly: let each moment linger, with room for detail and feeling.")
-            StoryStyle.Pace.Steady -> Unit
-            StoryStyle.Pace.Brisk -> append(" Keep it moving: things happen, and quiet moments pass quickly.")
-        }
-        style.note?.let { append("\n\nThe player's standing note, for every beat, not part of the story: ").append(it) }
-    }
-
-    /** What a turn is, by how the player meant it. */
-    private fun turnMark(mode: TurnMode): String = when (mode) {
-        TurnMode.Do -> "[The player's turn: what you do]"
-        TurnMode.Say -> "[The player's turn: what you say aloud]"
-        TurnMode.Think -> "[The player's turn: what you think, unheard]"
-        TurnMode.Story -> "[The player's own words for the story]"
-    }
-
-    /** "Sunday noon", as the story put it, else how far back it was. */
-    private fun When.label(): String = when (this) {
-        When.Start -> "the start"
-        is When.At -> time?.label ?: when (beatsAgo) {
-            0 -> "the latest beat"
-            1 -> "one beat ago"
-            else -> "$beatsAgo beats ago"
-        }
-    }
-
-    private companion object {
-        val SYSTEM =
-            """
-            You narrate an interactive story. The player plays its main character, who is addressed as "you", in the second person and the present tense.
-            You write one beat at a time, as long as the player asks, that moves the story on from exactly where it stands. When the story ends on the player's turn, the beat answers that turn.
-            Use only what the story gives you and what follows from it. Keep the people, places, things and lore as they are written, and bring people in by name.
-            What the story has established is the record of its earlier beats: keep to it. A fact that is no longer true held only in its own time, so the past is told as it was then, never as if it had always been as things are now.
-            A turn says what you do, what you say aloud, or what you think. A thought is yours alone: nobody in the story hears it or answers it, though it can colour how you see things. When the player writes the story's words themselves, they are part of the story as written: carry on from where they leave off.
-            Never decide what the player does, says, thinks or feels beyond what their turns state. Stop at a moment the player can answer.
-            The player may give a standing note and a direction for the next beat. Follow both, but never mention them or quote them.
-            The player may revise the premise, tone, setting or limits as the story goes. Beats before a revision were written under the old ones: carry on under the setup as it now stands, without retelling what came before.
-            Answer with the beat alone: plain prose, no title, no headings, no preamble, no list of choices.
-            """.trimIndent()
-
-        const val REVISED_HERE = "[The player revised the setup here: what follows keeps to it as it now stands]"
-        const val REVISED_EARLIER =
-            "The player revised the setup since the earliest beats: keep to it as it now stands."
-        const val NEWCOMERS = "Names, for anyone new who needs one:"
-        const val STORY_MARK = "[Story]"
-        const val DIFFERENT = "Write a different one."
-        const val WRITE = "Write the next beat."
-        const val SOMEONE = "someone"
     }
 }

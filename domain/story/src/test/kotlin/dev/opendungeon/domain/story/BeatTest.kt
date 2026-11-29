@@ -58,4 +58,44 @@ class BeatTest {
         assertEquals(BigDecimal("0.003"), once.rewritten("The key is warm.", BigDecimal("0.003")).cost)
         assertFailsWith<IllegalArgumentException> { once.copy(cost = BigDecimal("-1")) }
     }
+
+    private val voiced = Telling(
+        listOf(
+            Told("You hold out the key."),
+            Told("You wonder if she knows.", Hearers.You),
+            Told("\"Keep it,\" Saga says.", speaker = Speaker.Person(CharacterId("saga")), opensParagraph = true),
+        ),
+    )
+
+    @Test
+    fun `a telling reads as the version it tells, each part joined as it was told`() {
+        assertEquals("You hold out the key. You wonder if she knows.\n\n\"Keep it,\" Saga says.", voiced.text)
+        assertEquals(listOf(Speaker.Person(CharacterId("saga"))), voiced.speakers)
+    }
+
+    @Test
+    fun `each version keeps how it was told, and showing another shows its own`() {
+        val first = once.copy(text = voiced.text, tellings = listOf(voiced))
+        val again = first.rewritten("The key is warm.")
+
+        assertEquals(null, again.telling, "a version written whole was told by nobody")
+        assertEquals(voiced, again.showing(0).telling)
+        val toldAgain = Telling(listOf(Told("The key is warm.")))
+        assertEquals(toldAgain, first.rewritten("The key is warm.", telling = toldAgain).telling)
+    }
+
+    @Test
+    fun `an edit forgets how the old words were told, since nobody knows who perceived the new ones`() {
+        val told = once.copy(text = voiced.text, tellings = listOf(voiced))
+
+        assertEquals(null, told.edited("You hold out the key.").telling)
+        assertEquals(emptyList(), told.edited("You hold out the key.").tellings)
+    }
+
+    @Test
+    fun `a telling only ever tells one of the beat's own versions`() {
+        assertFailsWith<IllegalArgumentException> { once.copy(tellings = listOf(voiced)) }
+        assertFailsWith<IllegalArgumentException> { once.rewritten("Other words.", telling = voiced) }
+        assertFailsWith<IllegalArgumentException> { Told(" padded ") }
+    }
 }
