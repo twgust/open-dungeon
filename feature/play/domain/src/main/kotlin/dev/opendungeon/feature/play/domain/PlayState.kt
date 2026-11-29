@@ -1,8 +1,11 @@
 package dev.opendungeon.feature.play.domain
 
+import dev.opendungeon.domain.context.Recap
 import dev.opendungeon.domain.drafting.DraftingError
 import dev.opendungeon.domain.story.Beat
 import dev.opendungeon.domain.story.BeatId
+import dev.opendungeon.domain.story.ContentLimits
+import dev.opendungeon.domain.story.SetupRevision
 import dev.opendungeon.domain.story.StorageError
 import dev.opendungeon.domain.story.StoryId
 import dev.opendungeon.domain.story.StoryStyle
@@ -51,6 +54,10 @@ public data class PlayState(
     val model: ModelLine? = null,
     /** What writing has cost, once anything did. */
     val cost: Cost? = null,
+    /** The story's revisable choices as they stand, to revise from. */
+    val setup: SetupRevision = SetupRevision("", "", "", ContentLimits()),
+    /** Where the story stood when the player left it, on return after a break, until put away or the story moves. */
+    val recap: Recap? = null,
     /** Back was pressed while a model writes: leaving stops it, so the player is asked first. */
     val confirmingLeave: Boolean = false,
 )

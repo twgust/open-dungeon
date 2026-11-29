@@ -2,6 +2,8 @@ package dev.opendungeon.feature.play.ui
 
 import app.cash.turbine.test
 import dev.opendungeon.domain.story.BeatId
+import dev.opendungeon.domain.story.ContentLimits
+import dev.opendungeon.domain.story.SetupRevision
 import dev.opendungeon.domain.story.StorageError
 import dev.opendungeon.domain.story.StoryId
 import dev.opendungeon.domain.story.StoryStyle
@@ -69,6 +71,10 @@ class PlayViewModelTest {
         override fun redo() = record("redo")
 
         override fun setStyle(style: StoryStyle) = record("setStyle(${style.length})")
+
+        override fun reviseSetup(revision: SetupRevision) = record("reviseSetup(${revision.premise})")
+
+        override fun dismissRecap() = record("dismissRecap")
 
         override fun previousVersion() = record("previousVersion")
 
@@ -180,6 +186,16 @@ class PlayViewModelTest {
             session.outcomeChannel.send(PlayOutcome.Refused(Refusal.StopFirst))
             assertEquals(PlayEffect.ShowRefusal(Refusal.StopFirst), awaitItem())
         }
+    }
+
+    @Test
+    fun `revising the setup and putting the recap away reach their verbs`() {
+        val viewModel = PlayViewModel(factory)
+
+        viewModel.onIntent(PlayIntent.ReviseSetup(SetupRevision("Salt.", "", "", ContentLimits())))
+        viewModel.onIntent(PlayIntent.DismissRecap)
+
+        assertEquals(listOf("reviseSetup(Salt.)", "dismissRecap"), session.calls)
     }
 
     @Test

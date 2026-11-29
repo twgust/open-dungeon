@@ -80,8 +80,10 @@ public class InMemoryStories(vararg stories: Story) : StoryRepository {
 
     override suspend fun save(story: Story): Outcome<Unit, StorageError> = write("save ${story.id.value}") {
         val before = stored.value[story.id] ?: return@write
-        stored.value += story.id to
-            Entry(story.copy(title = before.story.title, model = before.story.model), ++clock)
+        // As the database does: a save writes play and the revisable choices, never the people, title or model.
+        val people = before.story.setup.let { story.setup.copy(protagonist = it.protagonist, cast = it.cast) }
+        val kept = story.copy(setup = people, title = before.story.title, model = before.story.model)
+        stored.value += story.id to Entry(kept, ++clock)
     }
 
     override suspend fun setModel(id: StoryId, model: ModelId?): Outcome<Unit, StorageError> =

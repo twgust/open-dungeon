@@ -1,6 +1,7 @@
 package dev.opendungeon.feature.play.domain
 
 import dev.opendungeon.domain.story.BeatId
+import dev.opendungeon.domain.story.SetupRevision
 import dev.opendungeon.domain.story.StoryId
 import dev.opendungeon.domain.story.StoryStyle
 import dev.opendungeon.domain.story.TurnMode
@@ -61,6 +62,15 @@ public interface PlaySession {
      * Ignored while a model writes.
      */
     public fun setStyle(style: StoryStyle)
+
+    /**
+     * Revises the story's premise, tone, setting and limits as [revision] has them, for every beat from now on; the
+     * beats before were written under the setup as it was. Ignored while a model writes.
+     */
+    public fun reviseSetup(revision: SetupRevision)
+
+    /** Puts away the recap shown on return. */
+    public fun dismissRecap()
 
     /** Takes back the direction for the next beat. */
     public fun removeGuide()

@@ -8,6 +8,7 @@ import dev.opendungeon.domain.generation.TextEvent
 import dev.opendungeon.domain.generation.TextGenerator
 import dev.opendungeon.domain.generation.TextRequest
 import dev.opendungeon.domain.story.Beat
+import dev.opendungeon.domain.story.BeatId
 import dev.opendungeon.domain.story.SentenceBuilder
 import dev.opendungeon.domain.story.Story
 import dev.opendungeon.domain.story.StoryStyle
@@ -136,7 +137,7 @@ internal class BeatPrompt(private val brief: StoryBrief, private val guide: Nami
                 append(guide.notes(context.setup, heading = NEWCOMERS))
                 memory(context)
                 append("\n\n")
-                transcript(context)
+                transcript(context, story.revisedAfter)
                 if (ask is BeatAsk.Again) {
                     append("\n\nThe player turned down this version of the next beat:\n")
                     append(story.beats.last().text)
@@ -178,8 +179,14 @@ internal class BeatPrompt(private val brief: StoryBrief, private val guide: Nami
         context.now?.let { append("\n\nNow: ").append(it.label).append('.') }
     }
 
-    /** The latest beats, oldest first, each under a mark saying who wrote it, saying so when older ones are left out. */
-    private fun StringBuilder.transcript(context: NarrationContext) {
+    /**
+     * The latest beats, oldest first, each under a mark saying who wrote it, saying so when older ones are left out.
+     * Where the player revised the setup after a beat, a mark says so, or a line before them when that beat is
+     * left out.
+     */
+    private fun StringBuilder.transcript(context: NarrationContext, revisedAfter: BeatId?) {
+        val revisedInView = revisedAfter != null && context.recent.any { it.id == revisedAfter }
+        if (revisedAfter != null && !revisedInView && context.earlierLeftOut) append(REVISED_EARLIER).append("\n\n")
         append("The story so far")
         if (context.earlierLeftOut) append(", its earlier beats left out")
         append(':')
@@ -188,6 +195,7 @@ internal class BeatPrompt(private val brief: StoryBrief, private val guide: Nami
             append(if (beat.kind == Beat.Kind.Turn) turnMark(beat.mode) else STORY_MARK)
             append('\n')
             append(beat.text)
+            if (beat.id == revisedAfter) append("\n\n").append(REVISED_HERE)
         }
     }
 
@@ -242,9 +250,13 @@ internal class BeatPrompt(private val brief: StoryBrief, private val guide: Nami
             A turn says what you do, what you say aloud, or what you think. A thought is yours alone: nobody in the story hears it or answers it, though it can colour how you see things. When the player writes the story's words themselves, they are part of the story as written: carry on from where they leave off.
             Never decide what the player does, says, thinks or feels beyond what their turns state. Stop at a moment the player can answer.
             The player may give a standing note and a direction for the next beat. Follow both, but never mention them or quote them.
+            The player may revise the premise, tone, setting or limits as the story goes. Beats before a revision were written under the old ones: carry on under the setup as it now stands, without retelling what came before.
             Answer with the beat alone: plain prose, no title, no headings, no preamble, no list of choices.
             """.trimIndent()
 
+        const val REVISED_HERE = "[The player revised the setup here: what follows keeps to it as it now stands]"
+        const val REVISED_EARLIER =
+            "The player revised the setup since the earliest beats: keep to it as it now stands."
         const val NEWCOMERS = "Names, for anyone new who needs one:"
         const val STORY_MARK = "[Story]"
         const val DIFFERENT = "Write a different one."

@@ -1,6 +1,7 @@
 package dev.opendungeon.feature.play.ui
 
 import dev.opendungeon.domain.story.BeatId
+import dev.opendungeon.domain.story.SetupRevision
 import dev.opendungeon.domain.story.StoryId
 import dev.opendungeon.domain.story.StoryStyle
 import dev.opendungeon.domain.story.TurnMode
@@ -43,6 +44,11 @@ sealed interface PlayIntent {
 
     /** Every beat from now on is written in [style]. */
     data class SetStyle(val style: StoryStyle) : PlayIntent
+
+    /** Every beat from now on is written under the setup as [revision] has it. */
+    data class ReviseSetup(val revision: SetupRevision) : PlayIntent
+
+    data object DismissRecap : PlayIntent
 
     /** By the Stop button or by tapping the text being written. */
     data object Stop : PlayIntent

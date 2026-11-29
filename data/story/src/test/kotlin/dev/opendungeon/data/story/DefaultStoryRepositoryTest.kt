@@ -19,6 +19,7 @@ import dev.opendungeon.domain.story.Habit
 import dev.opendungeon.domain.story.Phrase
 import dev.opendungeon.domain.story.Property
 import dev.opendungeon.domain.story.Secret
+import dev.opendungeon.domain.story.SetupRevision
 import dev.opendungeon.domain.story.StorageError
 import dev.opendungeon.domain.story.Story
 import dev.opendungeon.domain.story.StoryDraft
@@ -164,6 +165,25 @@ class DefaultStoryRepositoryTest {
         val stored = repository.story(salt.id).value()
         assertEquals("Brine", stored?.title)
         assertEquals("Maren lies.", stored?.guide)
+    }
+
+    @Test
+    fun `a revised setup is saved with play, and its mark is dropped once its beat is gone`() = runTest {
+        repository.begin(salt, from = DraftId("none"))
+        val revision = SetupRevision(
+            premise = "The key was never Maren's.",
+            tone = "told in a hush",
+            setting = "",
+            limits = ContentLimits(ContentLimits.Desire.Unspoken, ContentLimits.Violence.Offstage, "no gore"),
+        )
+        val revised = salt.revised(revision)
+
+        repository.save(revised)
+        assertEquals(revised, repository.story(salt.id).value())
+
+        val shorter = revised.copy(beats = revised.beats.dropLast(1))
+        repository.save(shorter)
+        assertNull(repository.story(salt.id).value()?.revisedAfter)
     }
 
     @Test

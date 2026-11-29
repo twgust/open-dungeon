@@ -319,4 +319,22 @@ class WriteBeatTest {
             write(story, BeatAsk.Next(), drafter).toList().last(),
         )
     }
+
+    @Test
+    fun `a revision of the setup is marked after the beat it followed`() = runTest {
+        val transcript = prompted(story.copy(revisedAfter = BeatId("b2")), BeatAsk.Next())
+
+        val mark = "You lay your hand over hers, on the key.\n\n[The player revised the setup here"
+        assertTrue(mark in transcript)
+        assertFalse("since the earliest beats" in transcript)
+    }
+
+    @Test
+    fun `a revision before the beats in view is said before them`() = runTest {
+        val long = story.copy(
+            beats = (1..40).map { Beat(BeatId("b$it"), Beat.Kind.Narration, "Beat $it. " + "x".repeat(500)) },
+            revisedAfter = BeatId("b1"),
+        )
+        assertTrue("The player revised the setup since the earliest beats" in prompted(long, BeatAsk.Next()))
+    }
 }

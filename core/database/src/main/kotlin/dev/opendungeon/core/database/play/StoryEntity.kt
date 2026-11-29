@@ -8,8 +8,7 @@ import androidx.room.PrimaryKey
 import dev.opendungeon.core.database.story.PhraseColumns
 
 /**
- * A begun story's choices, fixed once written, and what the player is writing on it. Its people and its
- * beats live in their own tables.
+ * A begun story's choices and what the player is writing on it. Its people and its beats live in their own tables.
  */
 @Entity(tableName = "story", indices = [Index("updated_at")])
 public data class StoryEntity(
@@ -38,6 +37,8 @@ public data class StoryEntity(
     @ColumnInfo(name = "author_note", defaultValue = "NULL") val authorNote: String? = null,
     /** What writing in play has cost in USD, as a plain decimal; `null` before anything did. */
     @ColumnInfo(defaultValue = "NULL") val spent: String? = null,
+    /** The beat after which the premise, tone, setting or limits were last revised; `null` while never. */
+    @ColumnInfo(name = "revised_after", defaultValue = "NULL") val revisedAfter: String? = null,
     /** The open composer's kind, or `null` when none is open; its text and beat go with it. */
     @ColumnInfo(name = "composer_kind") val composerKind: String?,
     @ColumnInfo(name = "composer_text") val composerText: String?,
@@ -49,11 +50,22 @@ public data class StoryEntity(
 )
 
 /**
- * What a save writes of a story's row: everything that changes in play, and nothing else. Its choices are
- * fixed once begun and its title is written apart, so a save can never undo a rename made meanwhile.
+ * What a save writes of a story's row: everything that changes in play, and nothing else. Its genres and twist are
+ * fixed once begun, and its title and model are written apart, so a save can never undo a rename made meanwhile.
+ * The premise, tone and setting are written column by column, as their phrases are embedded in the row.
  */
 public data class StoryProgress(
     val id: String,
+    @ColumnInfo(name = "premise_text") val premiseText: String?,
+    @ColumnInfo(name = "premise_own") val premiseOwn: Boolean?,
+    @ColumnInfo(name = "tone_text") val toneText: String?,
+    @ColumnInfo(name = "tone_own") val toneOwn: Boolean?,
+    @ColumnInfo(name = "setting_text") val settingText: String?,
+    @ColumnInfo(name = "setting_own") val settingOwn: Boolean?,
+    @ColumnInfo(name = "limit_desire") val limitDesire: String,
+    @ColumnInfo(name = "limit_violence") val limitViolence: String,
+    @ColumnInfo(name = "limit_note") val limitNote: String?,
+    @ColumnInfo(name = "revised_after") val revisedAfter: String?,
     val guide: String?,
     @ColumnInfo(name = "unsent_turn") val unsentTurn: String,
     @ColumnInfo(name = "unsent_mode") val unsentMode: String?,

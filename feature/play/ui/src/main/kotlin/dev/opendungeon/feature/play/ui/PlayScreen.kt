@@ -116,6 +116,7 @@ internal fun PlayScreen(
 ) {
     BackHandler { onIntent(PlayIntent.Back) }
     var styling by rememberSaveable { mutableStateOf(false) }
+    var revising by rememberSaveable { mutableStateOf(false) }
     val playing = (state.play as? Play.Playing)?.state
     Box(
         modifier = modifier
@@ -129,6 +130,7 @@ internal fun PlayScreen(
                 onBack = { onIntent(PlayIntent.Back) },
                 onPeople = { onIntent(PlayIntent.OpenPeople) },
                 onStyle = if (playing != null && playing.writing == null) ({ styling = true }) else null,
+                onSetup = if (playing != null && playing.writing == null) ({ revising = true }) else null,
             )
             when (val play = state.play) {
                 // Reading a story takes a moment; an empty page is calmer than a flash of a spinner.
@@ -158,17 +160,28 @@ internal fun PlayScreen(
             onDismiss = { styling = false },
         )
     }
+    if (revising && playing != null) {
+        SetupSheet(
+            setup = playing.setup,
+            onKeep = { revision ->
+                revising = false
+                onIntent(PlayIntent.ReviseSetup(revision))
+            },
+            onDismiss = { revising = false },
+        )
+    }
 }
 
-/** Back, then the story's style when it can be changed, and its people. */
+/** Back, then the story's setup and style when they can be changed, and its people. */
 @Composable
-private fun Header(onBack: () -> Unit, onPeople: () -> Unit, onStyle: (() -> Unit)?) {
+private fun Header(onBack: () -> Unit, onPeople: () -> Unit, onStyle: (() -> Unit)?, onSetup: (() -> Unit)?) {
     Row(
         Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         GhostIconButton(PaperIcons.Back, stringResource(R.string.play_back), onClick = onBack)
         Spacer(Modifier.weight(1f))
+        onSetup?.let { GhostTextButton(stringResource(R.string.play_setup), onClick = it) }
         onStyle?.let { GhostTextButton(stringResource(R.string.play_style), onClick = it) }
         GhostIconButton(PaperIcons.People, stringResource(R.string.play_people), onClick = onPeople)
     }

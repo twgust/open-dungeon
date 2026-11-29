@@ -13,6 +13,7 @@ import dev.opendungeon.domain.story.Character
 import dev.opendungeon.domain.story.CharacterId
 import dev.opendungeon.domain.story.Composer
 import dev.opendungeon.domain.story.ContentLimits
+import dev.opendungeon.domain.story.Phrase
 import dev.opendungeon.domain.story.Secret
 import dev.opendungeon.domain.story.Story
 import dev.opendungeon.domain.story.StoryId
@@ -59,6 +60,7 @@ internal fun Story.toEntity(updatedAt: Long): StoryEntity {
         stylePace = progress.stylePace,
         authorNote = progress.authorNote,
         spent = progress.spent,
+        revisedAfter = progress.revisedAfter,
         composerKind = progress.composerKind,
         composerText = progress.composerText,
         composerBeatId = progress.composerBeatId,
@@ -71,6 +73,16 @@ internal fun Story.toProgress(updatedAt: Long): StoryProgress {
     val composer = unsent.composer
     return StoryProgress(
         id = id.value,
+        premiseText = setup.premise?.text,
+        premiseOwn = setup.premise?.let { it is Phrase.Own },
+        toneText = setup.tone?.text,
+        toneOwn = setup.tone?.let { it is Phrase.Own },
+        settingText = setup.setting?.text,
+        settingOwn = setup.setting?.let { it is Phrase.Own },
+        limitDesire = setup.limits.desire.storageName,
+        limitViolence = setup.limits.violence.storageName,
+        limitNote = setup.limits.note,
+        revisedAfter = revisedAfter?.value,
         guide = guide,
         unsentTurn = unsent.turn,
         unsentMode = unsent.mode.storageName,
@@ -143,6 +155,8 @@ internal fun StoredStory.toDomain(): Story? {
         ),
         model = story.modelId?.let(::ModelId),
         spent = amountOf(story.spent) ?: BigDecimal.ZERO,
+        // The mark goes with the beat it follows: once that beat is gone, nothing marks where the revision was.
+        revisedAfter = story.revisedAfter?.let(::BeatId)?.takeIf { id -> beats.any { it.id == id } },
     )
 }
 

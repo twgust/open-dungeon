@@ -1,6 +1,8 @@
 package dev.opendungeon.feature.play.domain
 
 import dev.opendungeon.core.model.Outcome
+import dev.opendungeon.domain.context.Recap
+import dev.opendungeon.domain.context.RecapStory
 import dev.opendungeon.domain.continuity.KeepLedger
 import dev.opendungeon.domain.drafting.BeatAsk
 import dev.opendungeon.domain.drafting.DraftingError
@@ -14,6 +16,7 @@ import dev.opendungeon.domain.story.Beat
 import dev.opendungeon.domain.story.BeatId
 import dev.opendungeon.domain.story.Composer
 import dev.opendungeon.domain.story.IdGenerator
+import dev.opendungeon.domain.story.SetupRevision
 import dev.opendungeon.domain.story.StorageError
 import dev.opendungeon.domain.story.Story
 import dev.opendungeon.domain.story.StoryId
@@ -67,6 +70,7 @@ internal class DefaultPlaySession(
     private val ids: IdGenerator,
     private val models: ResolveStoryModels,
     private val keepLedger: KeepLedger,
+    private val recapStory: RecapStory,
     private val typingSettles: Duration = TYPING_SETTLES,
 ) : PlaySession {
 
@@ -106,6 +110,9 @@ internal class DefaultPlaySession(
 
     private var confirmingLeave = false
 
+    /** Where the story stood when the player left it, shown on return until put away or the story moves on. */
+    private var recap: Recap? = null
+
     init {
         scope.launch {
             try {
@@ -127,6 +134,7 @@ internal class DefaultPlaySession(
                     mutableState.value = Play.Missing
                 } else {
                     stored = opened
+                    recap = recapStory(opened)
                     show(opened)
                     follow(opened.id)
                     keep(opened.id)
@@ -265,6 +273,18 @@ internal class DefaultPlaySession(
             val after = run.shown.withBeat(run.ask, kept, cost = null)
             keptBy(run, after, Status.Change.Stopped)
         }
+    }
+
+    override fun reviseSetup(revision: SetupRevision) = enqueue {
+        val current = idle() ?: return@enqueue
+        val after = current.revised(revision).takeIf { it != current } ?: return@enqueue
+        commit(before = current, after = after)
+    }
+
+    override fun dismissRecap() = enqueue {
+        if (recap == null) return@enqueue
+        recap = null
+        render()
     }
 
     override fun undo() = enqueue {
@@ -443,6 +463,7 @@ internal class DefaultPlaySession(
      * [aftermath], which is nothing unless the change can be taken back.
      */
     private suspend fun commit(before: Story, after: Story, aftermath: Aftermath? = null): Boolean {
+        if (after.beats != before.beats) recap = null
         val aftermathBefore = this.aftermath
         this.aftermath = aftermath
         show(after)
@@ -626,6 +647,8 @@ internal class DefaultPlaySession(
             style = story.style,
             model = drafting?.let { ModelLine(name = it.drafting.model.name, own = it.own) },
             cost = costOf(story),
+            setup = SetupRevision.of(story.setup),
+            recap = recap?.takeIf { run == null },
             confirmingLeave = confirmingLeave,
         )
     }
@@ -770,7 +793,8 @@ public class DefaultPlaySessionFactory(
     private val ids: IdGenerator,
     private val models: ResolveStoryModels,
     private val keepLedger: KeepLedger,
+    private val recapStory: RecapStory,
 ) : PlaySession.Factory {
     override fun create(scope: CoroutineScope): PlaySession =
-        DefaultPlaySession(scope, repository, writeBeat, ids, models, keepLedger)
+        DefaultPlaySession(scope, repository, writeBeat, ids, models, keepLedger, recapStory)
 }

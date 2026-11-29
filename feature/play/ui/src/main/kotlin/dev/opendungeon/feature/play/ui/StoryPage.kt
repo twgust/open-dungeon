@@ -31,6 +31,7 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.InlineTextContent
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.appendInlineContent
@@ -56,6 +57,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.Placeholder
@@ -74,6 +76,7 @@ import dev.opendungeon.core.designsystem.component.GhostIconButton
 import dev.opendungeon.core.designsystem.component.GhostTextButton
 import dev.opendungeon.core.designsystem.component.PaperField
 import dev.opendungeon.core.ui.rememberEditedText
+import dev.opendungeon.domain.context.Recap
 import dev.opendungeon.domain.story.Beat
 import dev.opendungeon.domain.story.TurnMode
 import dev.opendungeon.feature.play.domain.ComposerState
@@ -87,6 +90,7 @@ import java.math.BigDecimal
 import java.math.MathContext
 import java.math.RoundingMode
 import kotlin.math.abs
+import kotlin.time.Duration
 
 /**
  * The story, straight on the page: beats separated by hairlines, the newest at the bottom, then the
@@ -112,6 +116,11 @@ internal fun StoryPage(state: PlayState, onIntent: (PlayIntent) -> Unit, modifie
             Column(Modifier.fillMaxWidth()) {
                 Rule()
                 TurnInput(state.turn, onIntent)
+            }
+        }
+        state.recap?.let { recap ->
+            item(key = RECAP_KEY, contentType = RECAP_KEY) {
+                RecapCard(recap, onDismiss = { onIntent(PlayIntent.DismissRecap) })
             }
         }
         val writing = state.writing
@@ -323,6 +332,53 @@ private fun RetryRow(versions: Versions?, onIntent: (PlayIntent) -> Unit) {
     }
 }
 
+/** Where the story stood when the player left it: when, with whom, and what lately came to hold. */
+@Composable
+private fun RecapCard(recap: Recap, onDismiss: () -> Unit) {
+    val colors = Paper.colors
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .padding(top = 18.dp)
+            .clip(RoundedCornerShape(18.dp))
+            .background(colors.card)
+            .padding(start = 18.dp, end = 4.dp, top = 6.dp, bottom = 14.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                stringResource(R.string.play_recap_title),
+                style = Paper.type.label,
+                color = colors.muted,
+                modifier = Modifier.weight(1f),
+            )
+            GhostIconButton(PaperIcons.Close, stringResource(R.string.play_recap_dismiss), onClick = onDismiss)
+        }
+        val lines = listOfNotNull(
+            listOfNotNull(recap.time, stringResource(R.string.play_recap_when, awayLabel(recap.awayFor)))
+                .joinToString(" · "),
+            recap.present.takeIf { it.isNotEmpty() }?.let {
+                stringResource(R.string.play_recap_with, it.joinToString(", "))
+            },
+        )
+        Column(Modifier.padding(end = 14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            lines.forEach { Text(it, style = Paper.type.body, color = colors.ink) }
+            recap.lately.forEach { Text("· $it", style = Paper.type.caption, color = colors.muted) }
+        }
+    }
+}
+
+/** "2 days" or "7 hours": how long the story went unplayed, roughly. */
+@Composable
+private fun awayLabel(away: Duration): String {
+    val days = away.inWholeDays.toInt()
+    return if (days > 0) {
+        pluralStringResource(R.plurals.play_recap_days, days, days)
+    } else {
+        val hours = away.inWholeHours.toInt()
+        pluralStringResource(R.plurals.play_recap_hours, hours, hours)
+    }
+}
+
 /** What writing cost: the last beat, every version of it, when a model wrote it, and the story in all. */
 @Composable
 private fun CostLine(cost: Cost) {
@@ -476,6 +532,7 @@ private fun Modifier.fadingTop(): Modifier = this
     }
 
 private const val TURN_KEY = "turn"
+private const val RECAP_KEY = "recap"
 private const val WRITING_KEY = "writing"
 private const val BEAT_KEY = "beat"
 private const val CARET = "caret"

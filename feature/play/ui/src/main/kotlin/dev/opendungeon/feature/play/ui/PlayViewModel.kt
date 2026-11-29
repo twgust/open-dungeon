@@ -46,6 +46,8 @@ class PlayViewModel(sessionFactory: PlaySession.Factory) :
         PlayIntent.RemoveGuide -> session.removeGuide()
         PlayIntent.Stop -> session.stop()
         is PlayIntent.SetStyle -> session.setStyle(intent.style)
+        is PlayIntent.ReviseSetup -> session.reviseSetup(intent.revision)
+        PlayIntent.DismissRecap -> session.dismissRecap()
         PlayIntent.Undo -> session.undo()
         PlayIntent.Redo -> session.redo()
         PlayIntent.PreviousVersion -> session.previousVersion()

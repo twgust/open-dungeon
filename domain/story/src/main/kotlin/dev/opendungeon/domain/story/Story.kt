@@ -32,10 +32,39 @@ public data class Story(
      * again still count: the money was spent. Writes OpenRouter put no price on add nothing.
      */
     val spent: BigDecimal = BigDecimal.ZERO,
+    /**
+     * The beat after which the player last revised the story's premise, tone, setting or limits; `null` while they
+     * never did, or that beat is gone. Beats up to it were written under the setup as it was then.
+     */
+    val revisedAfter: BeatId? = null,
 ) {
     init {
         require(beats.isNotEmpty()) { "A story begins with its opening, so it always has a beat" }
         require(spent.signum() >= 0) { "Nothing is earned by writing" }
+    }
+
+    /**
+     * This story with its premise, tone, setting and limits as [revision] has them, marked as revised after its last
+     * beat; unchanged when the revision changes nothing. Blank words leave a choice out.
+     */
+    public fun revised(revision: SetupRevision): Story {
+        val after = setup.copy(
+            premise = revision.premise.asPhrase(setup.premise),
+            tone = revision.tone.asPhrase(setup.tone),
+            setting = revision.setting.asPhrase(setup.setting),
+            limits = revision.limits.copy(note = revision.limits.note?.trim()?.takeIf(String::isNotEmpty)),
+        )
+        return if (after == setup) this else copy(setup = after, revisedAfter = beats.last().id)
+    }
+
+    /** These words as a phrase: [before] when they are its words, the player's own otherwise, none when blank. */
+    private fun String.asPhrase(before: Phrase?): Phrase? {
+        val words = trim().take(MAX_SETUP_LENGTH)
+        return when {
+            words.isEmpty() -> null
+            words == before?.text -> before
+            else -> Phrase.Own(words)
+        }
     }
 
     /** This story having spent [cost] more, when OpenRouter said what it cost. */
@@ -51,12 +80,39 @@ public data class Story(
         /** Longest direction, or reason for a retry: pointers, not a script. */
         public const val MAX_NOTE_LENGTH: Int = 1_000
 
+        /** Longest premise, tone or setting as the player revises it: a paragraph, not a treatment. */
+        public const val MAX_SETUP_LENGTH: Int = 1_000
+
         /** Longest title: one line in the library, with room for a long name. */
         public const val MAX_TITLE_LENGTH: Int = 60
     }
 }
 
-/** What the player chose for a story, fixed when it begins. Only the people in the story are kept. */
+/**
+ * The choices the player can revise once a story is under way, as they typed them: blank words leave a choice out.
+ * Its people are changed on their cards instead.
+ */
+public data class SetupRevision(
+    val premise: String,
+    val tone: String,
+    val setting: String,
+    val limits: ContentLimits,
+) {
+    public companion object {
+        /** [setup]'s revisable choices as they stand, to revise from. */
+        public fun of(setup: StorySetup): SetupRevision = SetupRevision(
+            premise = setup.premise?.text.orEmpty(),
+            tone = setup.tone?.text.orEmpty(),
+            setting = setup.setting?.text.orEmpty(),
+            limits = setup.limits,
+        )
+    }
+}
+
+/**
+ * What the player chose for a story when it began; its premise, tone, setting and limits can be revised since. Only
+ * the people in the story are kept.
+ */
 public data class StorySetup(
     override val genres: List<Phrase> = emptyList(),
     override val twist: Phrase? = null,

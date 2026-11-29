@@ -143,7 +143,7 @@ private fun ModelChoice(model: ModelLine?, onModel: () -> Unit) {
 
 /** One knob: its name, then a pill per setting, the one in use picked. */
 @Composable
-private fun <T> Choices(
+internal fun <T> Choices(
     @StringRes title: Int,
     options: List<T>,
     picked: T,

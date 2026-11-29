@@ -3,6 +3,8 @@ package dev.opendungeon.feature.play.domain
 import dev.opendungeon.core.model.ModelId
 import dev.opendungeon.core.model.Outcome
 import dev.opendungeon.core.model.Tuning
+import dev.opendungeon.domain.context.Recap
+import dev.opendungeon.domain.context.RecapStory
 import dev.opendungeon.domain.continuity.KeepLedger
 import dev.opendungeon.domain.drafting.BeatAsk
 import dev.opendungeon.domain.drafting.DraftingError
@@ -137,6 +139,16 @@ internal class FakeDrafter(model: DraftingModel? = storyteller, own: Boolean = f
     }
 
     override fun reader(story: StoryId): Flow<DraftingModel?> = error("Play never reads")
+}
+
+/** The recap a test sets, for every story it is asked about, recording which. */
+internal class FakeRecap(var recap: Recap? = null) : RecapStory {
+    val asked = mutableListOf<StoryId>()
+
+    override suspend fun invoke(story: Story): Recap? {
+        asked += story.id
+        return recap
+    }
 }
 
 /** Beats the test writes by hand: every run waits for what the test sends it. */
