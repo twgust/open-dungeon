@@ -222,10 +222,7 @@ class CastBookTest {
     }
 
     @Test
-    fun `knowledge is edited by never knew, knew all along and learns it now, and checks settle`() = runTest {
-        book.neverKnew(story.id, PerceptionId("p-plan-saga"))
-        assertTrue(sheet(saga).knows.none { it.fact == plan.id })
-
+    fun `knowledge is edited by knew all along and learns it now, and checks settle`() = runTest {
         book.knewAllAlong(story.id, helga.id, plan.id)
         assertEquals(Learning.Witnessed, sheet(helga).knows.single { it.fact == plan.id }.how)
         assertEquals(2, sheet(helga).knows.single { it.fact == plan.id }.since.order)
@@ -255,13 +252,6 @@ class CastBookTest {
 
         assertEquals(emptyList(), sheet(saga).checks)
         assertEquals(1, checkNotNull(book.people(story.id).first()).checks)
-    }
-
-    @Test
-    fun `retracting a change brings back what it replaced`() = runTest {
-        book.retract(story.id, girl.id)
-
-        assertEquals("a boy", sheet(alex).now.single { it.label == "Body" }.value)
     }
 
     @Test

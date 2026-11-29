@@ -61,6 +61,7 @@ fun PersonRoute(
     val notices = remember { SnackbarHostState() }
     val failed = stringResource(R.string.cast_failed)
     val full = stringResource(R.string.cast_failed_full)
+    val undoFailed = stringResource(R.string.cast_undo_failed)
     LaunchedEffect(viewModel, story, person) { viewModel.onIntent(PersonIntent.Open(story, person)) }
     CollectEffects(viewModel.effects) { effect ->
         when (effect) {
@@ -68,6 +69,10 @@ fun PersonRoute(
             is PersonEffect.ShowFailure -> {
                 notices.currentSnackbarData?.dismiss()
                 notices.showSnackbar(if (effect.error == StorageError.Full) full else failed)
+            }
+            is PersonEffect.ShowUndoFailure -> {
+                notices.currentSnackbarData?.dismiss()
+                notices.showSnackbar(if (effect.error == StorageError.Full) full else undoFailed)
             }
         }
     }
@@ -109,7 +114,10 @@ internal fun PersonScreen(
                 sheet != null -> PersonPage(sheet, state.tab, onIntent)
             }
         }
-        PaperNotices(notices, Modifier.align(Alignment.BottomCenter))
+        Column(Modifier.align(Alignment.BottomCenter)) {
+            PaperNotices(notices)
+            UndoBar(state.removed, onUndo = { onIntent(PersonIntent.Undo) })
+        }
     }
 }
 

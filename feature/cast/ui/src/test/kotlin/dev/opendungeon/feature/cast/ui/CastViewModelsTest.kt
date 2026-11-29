@@ -16,13 +16,18 @@ import dev.opendungeon.feature.cast.domain.CastBook
 import dev.opendungeon.feature.cast.domain.LoreBook
 import dev.opendungeon.feature.cast.domain.PeopleSheet
 import dev.opendungeon.feature.cast.domain.PersonSheet
+import dev.opendungeon.feature.cast.domain.RemovalFailure
+import dev.opendungeon.feature.cast.domain.Removals
+import dev.opendungeon.feature.cast.domain.Removed
 import dev.opendungeon.feature.cast.domain.ShownSecret
 import dev.opendungeon.feature.cast.domain.StoryClock
 import dev.opendungeon.feature.cast.domain.TimeMark
 import dev.opendungeon.feature.cast.domain.Verb
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -67,11 +72,6 @@ class CastViewModelsTest {
             verb: Verb,
         ) = record("setProperty(${person.value}, $label, $value, $verb)")
 
-        override suspend fun retract(story: StoryId, fact: FactId) = record("retract(${fact.value})")
-
-        override suspend fun neverKnew(story: StoryId, perception: PerceptionId) =
-            record("neverKnew(${perception.value})")
-
         override suspend fun knewAllAlong(story: StoryId, person: CharacterId, fact: FactId) =
             record("knewAllAlong(${person.value}, ${fact.value})")
 
@@ -108,8 +108,6 @@ class CastViewModelsTest {
             }
         }
 
-        override suspend fun removeLore(story: StoryId, lore: LoreId) = record("removeLore(${lore.value})")
-
         override suspend fun noteLore(story: StoryId, lore: LoreId, text: String, verb: Verb) =
             record("noteLore(${lore.value}, $text, $verb)")
 
@@ -119,7 +117,34 @@ class CastViewModelsTest {
         }
     }
 
+    /** Records each removal and undo in [changes], and offers back what a test sets. */
+    private class RecordingRemovals(private val changes: MutableList<String>) :
+        Removals,
+        Removals.Factory {
+        override val offered = MutableStateFlow<Removed?>(null)
+        override val failures = MutableSharedFlow<RemovalFailure>(extraBufferCapacity = 4)
+
+        override fun create(scope: CoroutineScope): Removals = this
+
+        override fun neverSo(story: StoryId, fact: FactId) {
+            changes += "neverSo(${story.value}, ${fact.value})"
+        }
+
+        override fun neverKnew(story: StoryId, fact: FactId, perception: PerceptionId) {
+            changes += "neverKnew(${story.value}, ${fact.value}, ${perception.value})"
+        }
+
+        override fun takeOff(story: StoryId, lore: LoreId) {
+            changes += "takeOff(${story.value}, ${lore.value})"
+        }
+
+        override fun undo() {
+            changes += "undo"
+        }
+    }
+
     private val book = RecordingBook()
+    private val removals = RecordingRemovals(book.changes)
     private val story = StoryId("salt")
     private val pip = CharacterId("pip")
 
@@ -131,7 +156,7 @@ class CastViewModelsTest {
 
     @Test
     fun `opening asks for the person now, as the player, and only once`() {
-        val viewModel = PersonViewModel(book)
+        val viewModel = PersonViewModel(book, removals)
 
         viewModel.onIntent(PersonIntent.Open(story, pip))
         viewModel.onIntent(PersonIntent.Open(story, pip))
@@ -141,7 +166,7 @@ class CastViewModelsTest {
 
     @Test
     fun `scrubbing and the author's view ask the book again, and the sheet follows`() {
-        val viewModel = PersonViewModel(book)
+        val viewModel = PersonViewModel(book, removals)
         viewModel.onIntent(PersonIntent.Open(story, pip))
         book.shown.value = sheet()
 
@@ -160,7 +185,7 @@ class CastViewModelsTest {
 
     @Test
     fun `a tab is the screen's own choice and asks nothing`() {
-        val viewModel = PersonViewModel(book)
+        val viewModel = PersonViewModel(book, removals)
         viewModel.onIntent(PersonIntent.Open(story, pip))
 
         viewModel.onIntent(PersonIntent.SelectTab(PersonTab.Knows))
@@ -171,7 +196,7 @@ class CastViewModelsTest {
 
     @Test
     fun `a person who is gone shows as missing`() {
-        val viewModel = PersonViewModel(book)
+        val viewModel = PersonViewModel(book, removals)
         viewModel.onIntent(PersonIntent.Open(story, pip))
 
         assertTrue(viewModel.state.value.missing)
@@ -180,14 +205,14 @@ class CastViewModelsTest {
 
     @Test
     fun `changes reach the book for the open person, one each`() {
-        val viewModel = PersonViewModel(book)
+        val viewModel = PersonViewModel(book, removals)
         viewModel.onIntent(PersonIntent.Open(story, pip))
 
         listOf(
             PersonIntent.SaveCard(CardText(name = "Pip")),
             PersonIntent.SetProperty("Species", "a cat", Verb.FromNowOn),
-            PersonIntent.Retract(FactId("f1")),
-            PersonIntent.NeverKnew(PerceptionId("p1")),
+            PersonIntent.NeverSo(FactId("f1")),
+            PersonIntent.NeverKnew(FactId("f4"), PerceptionId("p1")),
             PersonIntent.KnewAllAlong(FactId("f2")),
             PersonIntent.LearnsNow(FactId("f3")),
             PersonIntent.Confirm(PerceptionId("p2")),
@@ -198,8 +223,8 @@ class CastViewModelsTest {
             listOf(
                 "editCard(pip, Pip)",
                 "setProperty(pip, Species, a cat, FromNowOn)",
-                "retract(f1)",
-                "neverKnew(p1)",
+                "neverSo(salt, f1)",
+                "neverKnew(salt, f4, p1)",
                 "knewAllAlong(pip, f2)",
                 "learnsNow(pip, f3)",
                 "confirm(p2)",
@@ -211,21 +236,22 @@ class CastViewModelsTest {
 
     @Test
     fun `a change before anyone is open does nothing`() {
-        val viewModel = PersonViewModel(book)
+        val viewModel = PersonViewModel(book, removals)
 
-        viewModel.onIntent(PersonIntent.Retract(FactId("f1")))
+        viewModel.onIntent(PersonIntent.NeverSo(FactId("f1")))
+        viewModel.onIntent(PersonIntent.SetProperty("Species", "a cat", Verb.FromNowOn))
 
         assertTrue(book.changes.isEmpty())
     }
 
     @Test
     fun `a change that is not kept says so, and whether the phone is full`() = runTest {
-        val viewModel = PersonViewModel(book)
+        val viewModel = PersonViewModel(book, removals)
         viewModel.onIntent(PersonIntent.Open(story, pip))
 
         viewModel.effects.test {
             book.outcome = Outcome.Failure(StorageError.Full)
-            viewModel.onIntent(PersonIntent.Retract(FactId("f1")))
+            viewModel.onIntent(PersonIntent.KnewAllAlong(FactId("f1")))
             assertEquals(PersonEffect.ShowFailure(StorageError.Full), awaitItem())
 
             val broken = StorageError.Failed(IllegalStateException("disk"))
@@ -240,7 +266,7 @@ class CastViewModelsTest {
 
     @Test
     fun `the people list follows one story and opens a person`() = runTest {
-        val viewModel = PeopleViewModel(book, book)
+        val viewModel = PeopleViewModel(book, book, removals)
 
         viewModel.onIntent(PeopleIntent.Open(story))
         viewModel.onIntent(PeopleIntent.Open(story))
@@ -260,7 +286,7 @@ class CastViewModelsTest {
 
     @Test
     fun `adding someone goes to the book and opens them, and a failure is shown`() = runTest {
-        val viewModel = PeopleViewModel(book, book)
+        val viewModel = PeopleViewModel(book, book, removals)
         viewModel.onIntent(PeopleIntent.Open(story))
 
         viewModel.effects.test {
@@ -276,31 +302,57 @@ class CastViewModelsTest {
     }
 
     @Test
-    fun `lore cards are written, noted and taken off through the book, and a failure is shown`() = runTest {
-        val viewModel = PeopleViewModel(book, book)
+    fun `lore cards are written and noted through the book, taken off through the removals`() = runTest {
+        val viewModel = PeopleViewModel(book, book, removals)
         val mill = LoreId("mill")
+        viewModel.onIntent(PeopleIntent.TakeOff(mill))
         viewModel.onIntent(PeopleIntent.Open(story))
 
         viewModel.effects.test {
             viewModel.onIntent(PeopleIntent.PutLore(null, LoreKind.Place, "The Old Mill", ""))
             viewModel.onIntent(PeopleIntent.NoteLore(mill, "It burned", Verb.FromNowOn))
-            viewModel.onIntent(PeopleIntent.Retract(FactId("burned")))
-            viewModel.onIntent(PeopleIntent.RemoveLore(mill))
+            viewModel.onIntent(PeopleIntent.NeverSo(FactId("burned")))
+            viewModel.onIntent(PeopleIntent.TakeOff(mill))
+            viewModel.onIntent(PeopleIntent.Undo)
             expectNoEvents()
             book.outcome = Outcome.Failure(StorageError.Full)
-            viewModel.onIntent(PeopleIntent.RemoveLore(mill))
+            viewModel.onIntent(PeopleIntent.NoteLore(mill, "It burned", Verb.FromNowOn))
             assertEquals(PeopleEffect.ShowFailure(StorageError.Full), awaitItem())
         }
         assertEquals(
             listOf(
                 "putLore(null, Place, The Old Mill, )",
                 "noteLore(mill, It burned, FromNowOn)",
-                "retract(burned)",
-                "removeLore(mill)",
-                "removeLore(mill)",
+                "neverSo(salt, burned)",
+                "takeOff(salt, mill)",
+                "undo",
+                "noteLore(mill, It burned, FromNowOn)",
             ),
             book.changes,
+            "nothing is taken off before a story is open",
         )
+    }
+
+    @Test
+    fun `what was just removed is offered back on both screens, and a failure says which kind`() = runTest {
+        val person = PersonViewModel(book, removals)
+        val people = PeopleViewModel(book, book, removals)
+
+        removals.offered.value = Removed.Knowing("Pip")
+        assertEquals(Removed.Knowing("Pip"), person.state.value.removed)
+        assertEquals(Removed.Knowing("Pip"), people.state.value.removed)
+
+        person.effects.test {
+            removals.failures.emit(RemovalFailure.Remove(StorageError.Full))
+            assertEquals(PersonEffect.ShowFailure(StorageError.Full), awaitItem())
+            removals.failures.emit(RemovalFailure.Undo(StorageError.Full))
+            assertEquals(PersonEffect.ShowUndoFailure(StorageError.Full), awaitItem())
+        }
+        person.onIntent(PersonIntent.Undo)
+        assertEquals(listOf("undo"), book.changes)
+
+        removals.offered.value = null
+        assertNull(person.state.value.removed)
     }
 
     private fun sheet() = PersonSheet(

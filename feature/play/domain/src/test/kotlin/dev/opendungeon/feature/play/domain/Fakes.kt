@@ -98,7 +98,7 @@ internal class InMemoryStories(vararg stories: Story) : StoryRepository {
     override suspend fun overwrite(story: Story, playedAt: Instant): Outcome<Unit, StorageError> =
         error("Play never overwrites a story")
 
-    override suspend fun putLore(story: StoryId, card: LoreCard): Outcome<Unit, StorageError> =
+    override suspend fun putLore(story: StoryId, card: LoreCard, before: LoreId?): Outcome<Unit, StorageError> =
         error("Play never writes lore")
 
     override suspend fun removeLore(story: StoryId, lore: LoreId): Outcome<Unit, StorageError> =

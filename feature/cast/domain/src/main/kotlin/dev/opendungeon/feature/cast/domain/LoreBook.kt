@@ -29,7 +29,7 @@ import kotlinx.coroutines.flow.first
 /**
  * The places, things, groups and lore a story keeps cards for, to change. The cards are the player's, written in
  * place; what is true of them goes into the ledger, where the story's own reading of them goes too. The people
- * sheet lists them, see [CastBook.people]; a fact of theirs is taken back with [CastBook.retract]. Changes do
+ * sheet lists them, see [CastBook.people]; a card, or a fact of one, is taken out with [Removals]. Changes do
  * nothing when what they name is gone.
  */
 public interface LoreBook {
@@ -44,9 +44,6 @@ public interface LoreBook {
         name: String,
         description: String,
     ): Outcome<LoreId?, StorageError>
-
-    /** Takes the card [lore] off the story. What the ledger holds of it stays the story's record. */
-    public suspend fun removeLore(story: StoryId, lore: LoreId): Outcome<Unit, StorageError>
 
     /**
      * Records [text] as true of the card [lore], known to the player's character. Fixing the record makes it so from
@@ -76,9 +73,6 @@ public class DefaultLoreBook(
         val card = LoreCard.of(lore ?: LoreId(ids.next()), kind, name, description) ?: return Outcome.Success(null)
         return stories.putLore(story, card).map { card.id }
     }
-
-    override suspend fun removeLore(story: StoryId, lore: LoreId): Outcome<Unit, StorageError> =
-        stories.removeLore(story, lore)
 
     override suspend fun noteLore(story: StoryId, lore: LoreId, text: String, verb: Verb): Outcome<Unit, StorageError> {
         val claim = text.trim().takeIf(String::isNotEmpty) ?: return done

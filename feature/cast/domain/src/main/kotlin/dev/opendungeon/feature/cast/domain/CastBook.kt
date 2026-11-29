@@ -41,8 +41,9 @@ public enum class Verb {
 
 /**
  * The people of a story, to look at and to change, and the places, things and lore it keeps cards for, to look at;
- * [LoreBook] changes those. Sheets follow the story and its ledger as both change, play included. Every change is the player's and goes into the ledger log or the card; nothing is overwritten that
- * the story could still need. Changes do nothing when what they name is gone.
+ * [LoreBook] changes those, and [Removals] takes facts, knowings and cards out. Sheets follow the story and its ledger
+ * as both change, play included. Every change is the player's and goes into the ledger log or the card; nothing is
+ * overwritten that the story could still need. Changes do nothing when what they name is gone.
  */
 public interface CastBook {
     public fun people(story: StoryId): Flow<PeopleSheet?>
@@ -77,12 +78,6 @@ public interface CastBook {
         value: String,
         verb: Verb,
     ): Outcome<Unit, StorageError>
-
-    /** Takes [fact] out of the record: it was never so, and whatever it replaced holds again. */
-    public suspend fun retract(story: StoryId, fact: FactId): Outcome<Unit, StorageError>
-
-    /** They never learned it that way: that one perception goes, a later telling still stands. */
-    public suspend fun neverKnew(story: StoryId, perception: PerceptionId): Outcome<Unit, StorageError>
 
     /** [person] knew [fact] from when it began to hold. */
     public suspend fun knewAllAlong(story: StoryId, person: CharacterId, fact: FactId): Outcome<Unit, StorageError>
@@ -168,12 +163,6 @@ public class DefaultCastBook(
         }
         return logs.append(story, ops)
     }
-
-    override suspend fun retract(story: StoryId, fact: FactId): Outcome<Unit, StorageError> =
-        logs.append(story, listOf(LedgerOp.Retract(op(), Source.Player, fact)))
-
-    override suspend fun neverKnew(story: StoryId, perception: PerceptionId): Outcome<Unit, StorageError> =
-        logs.append(story, listOf(LedgerOp.Unperceive(op(), Source.Player, perception)))
 
     override suspend fun knewAllAlong(story: StoryId, person: CharacterId, fact: FactId): Outcome<Unit, StorageError> {
         val entry = current(story)?.ledger?.entry(fact) ?: return done
