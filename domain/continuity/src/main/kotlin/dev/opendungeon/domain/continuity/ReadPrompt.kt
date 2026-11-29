@@ -157,7 +157,7 @@ internal object ReadPrompt {
     private val SYSTEM =
         """
         You keep the ledger of an interactive story: the facts that matter later, who knows each one, and since when. The story is told to the player in the second person; "you" is the player's character, who perceives everything told to the player.
-        After each beat you read that beat alone, with the ledger as it stands, and say what it changed. Report only what the beat says or makes unmistakable, never guesses. People are named by their handles: you, c1, c2 and so on.
+        After each beat you read that beat alone, with the ledger as it stands, and say what it changed. Report only what the beat says or makes unmistakable, never guesses. People are named by their handles: you, c1, c2 and so on, everywhere but in a fact's text, which is read by the story's writers and uses people's names and the names of places and things, never a handle.
         Nobody has to be human: a person may be a starship's mind, a galactic emperor or a talking cat.
         The beat comes after the player's turn it answers. What you say aloud is heard by those present; what you think is perceived by you alone, and never makes a fact anyone else knows. Words the player wrote for the story itself are part of the beat: read them as you read the story.
         A beat told part by part marks its parts that only some perceived, and whose words and actions a part is. Those marks are certain: a part only you perceive is known by no one else, a part only some perceive is known by them alone, and whoever speaks or acts in a part was there and knows what they said and did.
