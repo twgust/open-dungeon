@@ -2,11 +2,11 @@ package dev.opendungeon.feature.play.ui
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
+import dev.opendungeon.core.model.StorageError
 import dev.opendungeon.core.ui.ErrorMessages
 import dev.opendungeon.core.ui.errorMessages
 import dev.opendungeon.domain.drafting.DraftingError
 import dev.opendungeon.domain.generation.GenerationError
-import dev.opendungeon.domain.story.StorageError
 import dev.opendungeon.feature.play.domain.PlayFailure
 
 /** The words for each failure, read while composing so effects can show them later. */

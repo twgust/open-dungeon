@@ -1,13 +1,13 @@
 package dev.opendungeon.feature.newstory.domain
 
 import app.cash.turbine.test
+import dev.opendungeon.core.model.StorageError
 import dev.opendungeon.domain.story.CharacterLine
 import dev.opendungeon.domain.story.ContentLimits
 import dev.opendungeon.domain.story.CreationStep
 import dev.opendungeon.domain.story.DefaultSentenceBuilder
 import dev.opendungeon.domain.story.DraftId
 import dev.opendungeon.domain.story.Phrase
-import dev.opendungeon.domain.story.StorageError
 import dev.opendungeon.domain.story.StoryDraft
 import dev.opendungeon.feature.newstory.domain.policy.GenrePolicy
 import dev.opendungeon.feature.newstory.domain.policy.LimitsPolicy

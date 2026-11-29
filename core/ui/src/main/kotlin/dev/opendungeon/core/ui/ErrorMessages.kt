@@ -3,6 +3,7 @@ package dev.opendungeon.core.ui
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import dev.opendungeon.core.model.DataError
+import dev.opendungeon.core.model.StorageError
 import java.util.Locale
 
 /** The words for each [DataError], read while composing so effects can show them later. */
@@ -13,6 +14,7 @@ public class ErrorMessages internal constructor(
     private val unexpectedResponse: String,
     private val keyStorage: String,
     private val storage: String,
+    private val storageFull: String,
     private val unauthorized: String,
     private val insufficientCredits: String,
     private val rateLimited: String,
@@ -24,7 +26,7 @@ public class ErrorMessages internal constructor(
         DataError.Network -> network
         DataError.UnexpectedResponse -> unexpectedResponse
         DataError.KeyStorage -> keyStorage
-        DataError.Storage -> storage
+        is DataError.Storage -> if (error.error == StorageError.Full) storageFull else storage
         is DataError.Unauthorized -> unauthorized
         is DataError.InsufficientCredits -> insufficientCredits
         is DataError.RateLimited -> rateLimited
@@ -40,6 +42,7 @@ public fun errorMessages(): ErrorMessages = ErrorMessages(
     unexpectedResponse = stringResource(R.string.error_unexpected_response),
     keyStorage = stringResource(R.string.error_key_storage),
     storage = stringResource(R.string.error_storage),
+    storageFull = stringResource(R.string.error_storage_full),
     unauthorized = stringResource(R.string.error_unauthorized),
     insufficientCredits = stringResource(R.string.error_insufficient_credits),
     rateLimited = stringResource(R.string.error_rate_limited),

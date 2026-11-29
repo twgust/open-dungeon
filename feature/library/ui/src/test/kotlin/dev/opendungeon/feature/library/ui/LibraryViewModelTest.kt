@@ -2,7 +2,7 @@ package dev.opendungeon.feature.library.ui
 
 import app.cash.turbine.test
 import dev.opendungeon.core.model.AccountCredential
-import dev.opendungeon.domain.story.StorageError
+import dev.opendungeon.core.model.StorageError
 import dev.opendungeon.domain.story.StoryId
 import dev.opendungeon.domain.sync.CloudUser
 import dev.opendungeon.domain.sync.SyncAccount

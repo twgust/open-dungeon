@@ -2,6 +2,7 @@ package dev.opendungeon.feature.cast.ui
 
 import app.cash.turbine.test
 import dev.opendungeon.core.model.Outcome
+import dev.opendungeon.core.model.StorageError
 import dev.opendungeon.domain.ledger.FactId
 import dev.opendungeon.domain.ledger.OpId
 import dev.opendungeon.domain.ledger.PerceptionId
@@ -9,7 +10,6 @@ import dev.opendungeon.domain.story.Character
 import dev.opendungeon.domain.story.CharacterId
 import dev.opendungeon.domain.story.LoreId
 import dev.opendungeon.domain.story.LoreKind
-import dev.opendungeon.domain.story.StorageError
 import dev.opendungeon.domain.story.StoryId
 import dev.opendungeon.feature.cast.domain.CardText
 import dev.opendungeon.feature.cast.domain.CastBook

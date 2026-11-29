@@ -2,7 +2,7 @@ package dev.opendungeon.domain.sync
 
 import dev.opendungeon.core.model.AccountCredential
 import dev.opendungeon.core.model.Outcome
-import dev.opendungeon.domain.story.StorageError
+import dev.opendungeon.core.model.StorageError
 import dev.opendungeon.domain.story.StoryId
 import kotlinx.coroutines.flow.Flow
 

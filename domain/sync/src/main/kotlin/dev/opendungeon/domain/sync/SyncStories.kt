@@ -2,12 +2,12 @@ package dev.opendungeon.domain.sync
 
 import dev.opendungeon.core.model.AccountCredential
 import dev.opendungeon.core.model.Outcome
+import dev.opendungeon.core.model.StorageError
 import dev.opendungeon.core.model.flatMap
 import dev.opendungeon.core.model.map
 import dev.opendungeon.domain.backup.ArchiveCodec
 import dev.opendungeon.domain.backup.ArchivedStory
 import dev.opendungeon.domain.ledger.LedgerRepository
-import dev.opendungeon.domain.story.StorageError
 import dev.opendungeon.domain.story.StoryId
 import dev.opendungeon.domain.story.StoryRepository
 import dev.zacsweers.metro.AppScope

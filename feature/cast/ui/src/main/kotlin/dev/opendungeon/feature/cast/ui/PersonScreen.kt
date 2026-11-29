@@ -40,9 +40,9 @@ import dev.opendungeon.core.designsystem.PaperIcons
 import dev.opendungeon.core.designsystem.component.ChoicePill
 import dev.opendungeon.core.designsystem.component.GhostIconButton
 import dev.opendungeon.core.designsystem.component.PaperNotices
+import dev.opendungeon.core.model.StorageError
 import dev.opendungeon.core.ui.CollectEffects
 import dev.opendungeon.domain.story.CharacterId
-import dev.opendungeon.domain.story.StorageError
 import dev.opendungeon.domain.story.StoryId
 import dev.opendungeon.feature.cast.domain.PersonSheet
 import dev.opendungeon.feature.cast.domain.StoryClock

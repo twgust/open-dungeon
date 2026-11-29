@@ -70,7 +70,7 @@ core/auth                AccountPicker: asking the system for the account to sig
 core/credentials         ApiKeyStore, the contract core/datastore implements           (JVM)
 core/network             OpenRouter REST client and DTOs                                   (JVM)
 core/mvi                 MviViewModel base                                                 (JVM)
-core/model               Domain types: ApiKey, AccountCredential, AiModel, ModelParameter, Tuning, Outcome, DataError (JVM)
+core/model               Domain types: ApiKey, AccountCredential, AiModel, ModelParameter, Tuning, Outcome, DataError, StorageError (JVM)
 tools/continuity         Continuity harness: replays scripted stories through context policies and scores recall,
                          leaks and contradictions against OpenRouter; never shipped, see its README (JVM)
 tools/drift              Schema drift check: reads OpenRouter's live catalog through the app's DTOs, run weekly by
@@ -92,7 +92,7 @@ caller:
 - Expected failures are values: each contract returns `Outcome<T, E>` with a typed error the UI can say something
   about, and none throws one. Exceptions are for bugs; cancellation is always rethrown.
 - Wire and platform details stay below the contract that hides them. HTTP status codes are read in `core/network`
-  (`dataErrorOf`), SQLite's exceptions in each Room repository, Firebase's in `data/sync`, Credential Manager's in
+  (`dataErrorOf`), SQLite's in `core/database` (`roomStorage`), Firebase's in `data/sync`, Credential Manager's in
   `core/auth`. Above them there are only domain types.
 - How the player signs in is a pair: `AccountPicker` gives an opaque `AccountCredential`, and the `CloudAccount` it pairs
   with reads it. Nothing between them knows it is a Google ID token.

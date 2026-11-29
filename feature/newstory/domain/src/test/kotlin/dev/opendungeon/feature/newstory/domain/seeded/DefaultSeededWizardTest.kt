@@ -2,6 +2,7 @@ package dev.opendungeon.feature.newstory.domain.seeded
 
 import app.cash.turbine.test
 import dev.opendungeon.core.model.Outcome
+import dev.opendungeon.core.model.StorageError
 import dev.opendungeon.domain.drafting.DraftingError
 import dev.opendungeon.domain.drafting.Seed
 import dev.opendungeon.domain.generation.GenerationError
@@ -9,7 +10,6 @@ import dev.opendungeon.domain.story.CastMember
 import dev.opendungeon.domain.story.ContentLimits
 import dev.opendungeon.domain.story.Phrase
 import dev.opendungeon.domain.story.Register
-import dev.opendungeon.domain.story.StorageError
 import dev.opendungeon.domain.story.StoryId
 import dev.opendungeon.feature.newstory.domain.Choice
 import dev.opendungeon.feature.newstory.domain.CountingIds

@@ -52,9 +52,9 @@ import dev.opendungeon.core.designsystem.component.OwnPill
 import dev.opendungeon.core.designsystem.component.PaperField
 import dev.opendungeon.core.designsystem.component.PaperNotices
 import dev.opendungeon.core.designsystem.component.SheetButton
+import dev.opendungeon.core.model.StorageError
 import dev.opendungeon.core.ui.CollectEffects
 import dev.opendungeon.domain.story.CharacterId
-import dev.opendungeon.domain.story.StorageError
 import dev.opendungeon.domain.story.StoryId
 import dev.opendungeon.feature.cast.domain.LoreRow
 import dev.opendungeon.feature.cast.domain.PersonRow

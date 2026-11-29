@@ -1,11 +1,11 @@
 package dev.opendungeon.data.sync
 
-import android.database.sqlite.SQLiteException
-import android.database.sqlite.SQLiteFullException
+import dev.opendungeon.core.database.orWhenUnreadable
+import dev.opendungeon.core.database.roomStorage
 import dev.opendungeon.core.database.sync.SyncMarkDao
 import dev.opendungeon.core.database.sync.SyncMarkEntity
 import dev.opendungeon.core.model.Outcome
-import dev.opendungeon.domain.story.StorageError
+import dev.opendungeon.core.model.StorageError
 import dev.opendungeon.domain.story.StoryId
 import dev.opendungeon.domain.sync.SyncMarks
 import dev.zacsweers.metro.AppScope
@@ -16,27 +16,15 @@ import dev.zacsweers.metro.Inject
 @Inject
 @ContributesBinding(AppScope::class)
 public class RoomSyncMarks(private val dao: SyncMarkDao) : SyncMarks {
-    override suspend fun all(): Outcome<Map<StoryId, String>, StorageError> = storage {
+    override suspend fun all(): Outcome<Map<StoryId, String>, StorageError> = roomStorage {
         dao.all().associate { StoryId(it.storyId) to it.hash }
     }
 
-    override suspend fun mark(story: StoryId, hash: String): Outcome<Unit, StorageError> = storage {
+    override suspend fun mark(story: StoryId, hash: String): Outcome<Unit, StorageError> = roomStorage {
         dao.put(SyncMarkEntity(story.value, hash))
     }
 
-    override suspend fun forget(story: StoryId): Outcome<Unit, StorageError> = storage { dao.forget(story.value) }
+    override suspend fun forget(story: StoryId): Outcome<Unit, StorageError> = roomStorage { dao.forget(story.value) }
 
-    override suspend fun clear(): Outcome<Unit, StorageError> = storage { dao.clear() }
-
-    /**
-     * Runs one database call and folds SQLite's failures into a [StorageError]. Only SQLite's own exceptions are
-     * caught: anything else Room throws, such as a missing migration, is a bug.
-     */
-    private inline fun <T> storage(block: () -> T): Outcome<T, StorageError> = try {
-        Outcome.Success(block())
-    } catch (_: SQLiteFullException) {
-        Outcome.Failure(StorageError.Full)
-    } catch (e: SQLiteException) {
-        Outcome.Failure(StorageError.Failed(e))
-    }
+    override suspend fun clear(): Outcome<Unit, StorageError> = roomStorage { dao.clear() }
 }

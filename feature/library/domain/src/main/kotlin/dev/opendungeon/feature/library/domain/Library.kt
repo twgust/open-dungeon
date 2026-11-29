@@ -1,6 +1,6 @@
 package dev.opendungeon.feature.library.domain
 
-import dev.opendungeon.domain.story.StorageError
+import dev.opendungeon.core.model.StorageError
 import dev.opendungeon.domain.story.StoryId
 import dev.opendungeon.domain.story.StorySummary
 import kotlinx.coroutines.CoroutineScope

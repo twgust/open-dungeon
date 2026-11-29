@@ -1,11 +1,11 @@
 package dev.opendungeon.domain.ledger.testing
 
 import dev.opendungeon.core.model.Outcome
+import dev.opendungeon.core.model.StorageError
 import dev.opendungeon.domain.ledger.LedgerOp
 import dev.opendungeon.domain.ledger.LedgerRepository
 import dev.opendungeon.domain.ledger.Source
 import dev.opendungeon.domain.story.BeatId
-import dev.opendungeon.domain.story.StorageError
 import dev.opendungeon.domain.story.StoryId
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow

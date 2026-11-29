@@ -3,10 +3,10 @@ package dev.opendungeon.feature.library.domain
 import app.cash.turbine.test
 import dev.opendungeon.core.model.AccountCredential
 import dev.opendungeon.core.model.Outcome
+import dev.opendungeon.core.model.StorageError
 import dev.opendungeon.domain.backup.BackUpStories
 import dev.opendungeon.domain.backup.BackupError
 import dev.opendungeon.domain.backup.Restored
-import dev.opendungeon.domain.story.StorageError
 import dev.opendungeon.domain.sync.CloudUser
 import dev.opendungeon.domain.sync.SyncAccount
 import dev.opendungeon.domain.sync.SyncError

@@ -1,6 +1,7 @@
 package dev.opendungeon.feature.newstory.domain
 
 import dev.opendungeon.core.model.Outcome
+import dev.opendungeon.core.model.StorageError
 import dev.opendungeon.domain.drafting.DraftingError
 import dev.opendungeon.domain.drafting.DraftingModel
 import dev.opendungeon.domain.drafting.ResolveDraftingModel
@@ -11,7 +12,6 @@ import dev.opendungeon.domain.story.DraftId
 import dev.opendungeon.domain.story.IdGenerator
 import dev.opendungeon.domain.story.Sentence
 import dev.opendungeon.domain.story.SentenceBuilder
-import dev.opendungeon.domain.story.StorageError
 import dev.opendungeon.domain.story.StoryDraft
 import dev.opendungeon.domain.story.StoryDraftRepository
 import dev.zacsweers.metro.AppScope

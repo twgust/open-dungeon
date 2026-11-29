@@ -6,6 +6,7 @@ import dev.opendungeon.core.model.ModelEndpoint
 import dev.opendungeon.core.model.ModelId
 import dev.opendungeon.core.model.ModelPricing
 import dev.opendungeon.core.model.Outcome
+import dev.opendungeon.core.model.StorageError
 import dev.opendungeon.core.model.Tuning
 import dev.opendungeon.domain.openrouter.Catalog
 import dev.opendungeon.domain.openrouter.testing.FETCHED_AT
@@ -93,12 +94,12 @@ class DefaultModelTunerTest {
     fun `an edit the device cannot store is taken back and reported`() = runTest(UnconfinedTestDispatcher()) {
         val setup = FakeModelSetup(chosen = model.id).apply { storeTuning(model.id, Tuning(topP = 0.9)) }
         val tuner = tuner(setup = setup)
-        setup.failure = DataError.Storage
+        setup.failure = DataError.Storage(StorageError.Full)
 
         tuner.failures.test {
             tuner.edit(TuningEdit.Slide(Setting.Temperature, 0.2))
 
-            assertEquals(DataError.Storage, awaitItem())
+            assertEquals(DataError.Storage(StorageError.Full), awaitItem())
         }
         assertEquals(ParameterSheet.of(model, Tuning(topP = 0.9)), tuner.ready().sheet)
     }
