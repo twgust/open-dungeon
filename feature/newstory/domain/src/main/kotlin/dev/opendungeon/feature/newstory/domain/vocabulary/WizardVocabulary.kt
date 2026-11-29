@@ -18,7 +18,7 @@ public interface WizardVocabulary {
     public operator fun get(list: VocabularyList): List<String> = groups(list).flatMap(WordGroup::words)
 }
 
-public enum class VocabularyList { Genres, Twists, Roles, Tones, Settings, Wants, Flaws, GoodAt }
+public enum class VocabularyList { Genres, Twists, Roles, Tones, Settings, Ages, Wants, Flaws, GoodAt }
 
 /** Words that belong together under one [label], offered first to stories in any of its [registers]. */
 public data class WordGroup(val label: String, val registers: Set<Register>, val words: List<String>) {
@@ -54,6 +54,7 @@ public class BundledWizardVocabulary : WizardVocabulary {
         val roles: List<GroupEntry>,
         val tones: List<GroupEntry>,
         val settings: List<GroupEntry>,
+        val ages: List<GroupEntry>,
         val wants: List<GroupEntry>,
         val flaws: List<GroupEntry>,
         val goodAt: List<GroupEntry>,
@@ -64,6 +65,7 @@ public class BundledWizardVocabulary : WizardVocabulary {
             VocabularyList.Roles to roles,
             VocabularyList.Tones to tones,
             VocabularyList.Settings to settings,
+            VocabularyList.Ages to ages,
             VocabularyList.Wants to wants,
             VocabularyList.Flaws to flaws,
             VocabularyList.GoodAt to goodAt,
