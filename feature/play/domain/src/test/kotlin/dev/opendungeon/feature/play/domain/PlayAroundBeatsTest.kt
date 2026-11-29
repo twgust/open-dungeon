@@ -4,6 +4,8 @@ import dev.opendungeon.domain.assistant.EditResult
 import dev.opendungeon.domain.context.Recap
 import dev.opendungeon.domain.context.Scene
 import dev.opendungeon.domain.context.ScenePerson
+import dev.opendungeon.domain.drafting.BeatAsk
+import dev.opendungeon.domain.drafting.BeatLead
 import dev.opendungeon.domain.drafting.StoryModel
 import dev.opendungeon.domain.story.Beat
 import dev.opendungeon.domain.story.BeatId
@@ -324,5 +326,19 @@ class PlayAroundBeatsTest {
             scenes.scene.value = square
             assertEquals(listOf("Ilse", "Oren"), session.playing.beats.last().to)
         }
+    }
+
+    @Test
+    fun `continue leaves the beat to the people, and narrating opens it as asked, again too`() = test { session, _ ->
+        session.advance()
+        assertEquals(BeatLead.People, beats.last.ask.lead)
+        beats.last.written("\"Out.\"")
+
+        session.narrate(BeatLead.DescribeScene)
+        assertEquals(BeatAsk.Next(guide = null, lead = BeatLead.DescribeScene), beats.last.ask)
+        beats.last.written("The lamp gutters.")
+
+        session.retry()
+        assertEquals(BeatAsk.Again(guide = null, reason = null, lead = BeatLead.DescribeScene), beats.last.ask)
     }
 }
