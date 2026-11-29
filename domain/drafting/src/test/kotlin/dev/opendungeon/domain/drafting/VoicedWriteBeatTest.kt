@@ -357,6 +357,15 @@ class VoicedWriteBeatTest {
     }
 
     @Test
+    fun `a beat whose narration stops short ends on its last whole sentence`() = runTest {
+        val stage = Stage(narrator = listOf(said("The tank hums. You turn")), voices = emptyMap())
+
+        val done = assertIs<WritingProgress.Written>(written(stage).last())
+
+        assertEquals("The tank hums.", done.text)
+    }
+
+    @Test
     fun `a narrator that repeats itself later in a stretch keeps only what is new`() = runTest {
         val stage = Stage(
             narrator = listOf(

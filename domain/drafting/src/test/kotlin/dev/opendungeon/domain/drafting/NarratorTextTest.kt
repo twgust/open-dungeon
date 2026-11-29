@@ -50,6 +50,14 @@ class NarratorTextTest {
     }
 
     @Test
+    fun `a cue with its brackets escaped is still a cue`() {
+        val text = NarratorText.read("Pip looks up. \\[\\[Ingrid Harrow\\]\\]", finished = true)
+
+        assertEquals("Ingrid Harrow", text.cue)
+        assertEquals(listOf(Told("Pip looks up.")), text.parts)
+    }
+
+    @Test
     fun `a private mark written loosely still marks the passage`() {
         val text = NarratorText.read("The door opens. <You>You hope.</ you > It is.", finished = true)
 
