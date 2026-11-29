@@ -4,10 +4,12 @@ import ai.koog.prompt.executor.model.PromptExecutor
 import dev.opendungeon.core.credentials.ApiKeyStore
 import dev.opendungeon.core.model.AiModel
 import dev.opendungeon.core.model.ApiKey
+import dev.opendungeon.core.model.DataError
 import dev.opendungeon.core.model.DefaultParameters
 import dev.opendungeon.core.model.ModelId
 import dev.opendungeon.core.model.ModelParameter
 import dev.opendungeon.core.model.ModelPricing
+import dev.opendungeon.core.model.Outcome
 import dev.opendungeon.core.network.AppAttribution
 import dev.opendungeon.core.network.openRouterBaseClient
 import io.ktor.client.engine.okhttp.OkHttp
@@ -28,12 +30,14 @@ internal val ATTRIBUTION = AppAttribution(title = "Open Dungeon", siteUrl = "htt
 internal class FakeApiKeyStore(initial: ApiKey? = VALID_KEY) : ApiKeyStore {
     override val apiKey = MutableStateFlow(initial)
 
-    override suspend fun write(apiKey: ApiKey) {
+    override suspend fun write(apiKey: ApiKey): Outcome<Unit, DataError.KeyStorage> {
         this.apiKey.value = apiKey
+        return Outcome.Success(Unit)
     }
 
-    override suspend fun clear() {
+    override suspend fun clear(): Outcome<Unit, DataError.KeyStorage> {
         apiKey.value = null
+        return Outcome.Success(Unit)
     }
 }
 

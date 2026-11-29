@@ -9,6 +9,7 @@ import dev.opendungeon.core.model.ModelId
 import dev.opendungeon.core.model.ModelSort
 import dev.opendungeon.core.model.Outcome
 import dev.opendungeon.core.network.OpenRouterApi
+import dev.opendungeon.core.network.toDataError
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.Inject

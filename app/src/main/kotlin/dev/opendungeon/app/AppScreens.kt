@@ -8,6 +8,7 @@ import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
+import dev.opendungeon.core.auth.AccountPicker
 import dev.opendungeon.domain.story.CharacterId
 import dev.opendungeon.domain.story.StoryId
 import dev.opendungeon.feature.cast.ui.PeopleRoute
@@ -71,10 +72,11 @@ private data class Person(val story: String, val person: String) : NavKey
 
 /**
  * One back stack for the whole app. Each entry gets its own ViewModel store, so a screen's work, a
- * streaming reply included, ends when the screen leaves the stack.
+ * streaming reply included, ends when the screen leaves the stack. [accountPicker] asks the system for the
+ * player's account over the screen that signs in.
  */
 @Composable
-internal fun AppScreens() {
+internal fun AppScreens(accountPicker: AccountPicker) {
     val backStack = rememberNavBackStack(Home)
     NavDisplay(
         backStack = backStack,
@@ -91,6 +93,7 @@ internal fun AppScreens() {
                     onNewStory = { backStack.add(NewStory) },
                     library = { modifier ->
                         LibraryRoute(
+                            accountPicker = accountPicker,
                             onOpen = { story -> backStack.add(Play(story.value)) },
                             onNewStory = { backStack.add(NewStory) },
                             modifier = modifier,

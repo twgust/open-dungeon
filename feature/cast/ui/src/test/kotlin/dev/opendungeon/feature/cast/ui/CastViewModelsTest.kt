@@ -226,11 +226,12 @@ class CastViewModelsTest {
         viewModel.effects.test {
             book.outcome = Outcome.Failure(StorageError.Full)
             viewModel.onIntent(PersonIntent.Retract(FactId("f1")))
-            assertEquals(PersonEffect.ShowFailure(full = true), awaitItem())
+            assertEquals(PersonEffect.ShowFailure(StorageError.Full), awaitItem())
 
-            book.outcome = Outcome.Failure(StorageError.Failed(IllegalStateException("disk")))
+            val broken = StorageError.Failed(IllegalStateException("disk"))
+            book.outcome = Outcome.Failure(broken)
             viewModel.onIntent(PersonIntent.Confirm(PerceptionId("p1")))
-            assertEquals(PersonEffect.ShowFailure(full = false), awaitItem())
+            assertEquals(PersonEffect.ShowFailure(broken), awaitItem())
 
             viewModel.onIntent(PersonIntent.Back)
             assertEquals(PersonEffect.Leave, awaitItem())
@@ -269,7 +270,7 @@ class CastViewModelsTest {
             viewModel.onIntent(PeopleIntent.AddPerson("", ""))
             book.outcome = Outcome.Failure(StorageError.Full)
             viewModel.onIntent(PeopleIntent.AddPerson("Lina", ""))
-            assertEquals(PeopleEffect.ShowFailure(full = true), awaitItem())
+            assertEquals(PeopleEffect.ShowFailure(StorageError.Full), awaitItem())
         }
         assertEquals(listOf("addPerson(salt, Lina, )", "addPerson(salt, , )", "addPerson(salt, Lina, )"), book.changes)
     }
@@ -288,7 +289,7 @@ class CastViewModelsTest {
             expectNoEvents()
             book.outcome = Outcome.Failure(StorageError.Full)
             viewModel.onIntent(PeopleIntent.RemoveLore(mill))
-            assertEquals(PeopleEffect.ShowFailure(full = true), awaitItem())
+            assertEquals(PeopleEffect.ShowFailure(StorageError.Full), awaitItem())
         }
         assertEquals(
             listOf(

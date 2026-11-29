@@ -2,6 +2,7 @@ package dev.opendungeon.core.datastore
 
 import android.content.Context
 import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
@@ -10,6 +11,8 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStoreFile
 import dev.opendungeon.core.credentials.ApiKeyStore
 import dev.opendungeon.core.model.ApiKey
+import dev.opendungeon.core.model.DataError
+import dev.opendungeon.core.model.Outcome
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.Inject
@@ -47,20 +50,24 @@ public class EncryptedApiKeyStore(context: Context) : ApiKeyStore {
         .distinctUntilChanged()
         .flowOn(Dispatchers.IO)
 
-    override suspend fun write(apiKey: ApiKey) {
-        val encrypted = withContext(Dispatchers.IO) {
-            try {
-                cipher.encrypt(apiKey.value)
-            } catch (e: GeneralSecurityException) {
-                // The Keystore refused: the key cannot be stored safely, so it is not stored at all.
-                throw IOException("Could not encrypt the key", e)
-            }
+    override suspend fun write(apiKey: ApiKey): Outcome<Unit, DataError.KeyStorage> {
+        val encrypted = try {
+            withContext(Dispatchers.IO) { cipher.encrypt(apiKey.value) }
+        } catch (_: GeneralSecurityException) {
+            // The Keystore refused: the key cannot be stored safely, so it is not stored at all.
+            return Outcome.Failure(DataError.KeyStorage)
         }
-        dataStore.edit { it[ENCRYPTED_KEY] = encrypted }
+        return edited { it[ENCRYPTED_KEY] = encrypted }
     }
 
-    override suspend fun clear() {
-        dataStore.edit { it.remove(ENCRYPTED_KEY) }
+    override suspend fun clear(): Outcome<Unit, DataError.KeyStorage> = edited { it.remove(ENCRYPTED_KEY) }
+
+    /** Applies [change] to the file; a file the device cannot write fails it. */
+    private suspend fun edited(change: (MutablePreferences) -> Unit): Outcome<Unit, DataError.KeyStorage> = try {
+        dataStore.edit(change)
+        Outcome.Success(Unit)
+    } catch (_: IOException) {
+        Outcome.Failure(DataError.KeyStorage)
     }
 
     private companion object {

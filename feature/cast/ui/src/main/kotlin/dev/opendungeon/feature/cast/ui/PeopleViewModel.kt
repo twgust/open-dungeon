@@ -49,7 +49,7 @@ class PeopleViewModel(private val book: CastBook, private val cards: LoreBook) :
         viewModelScope.launch {
             val outcome = write(story)
             if (outcome is Outcome.Failure) {
-                sendEffect(PeopleEffect.ShowFailure(full = outcome.error == StorageError.Full))
+                sendEffect(PeopleEffect.ShowFailure(outcome.error))
             }
         }
     }
@@ -59,7 +59,7 @@ class PeopleViewModel(private val book: CastBook, private val cards: LoreBook) :
         viewModelScope.launch {
             when (val outcome = book.addPerson(story, name, role)) {
                 is Outcome.Success -> outcome.value?.let { sendEffect(PeopleEffect.OpenPerson(it)) }
-                is Outcome.Failure -> sendEffect(PeopleEffect.ShowFailure(full = outcome.error == StorageError.Full))
+                is Outcome.Failure -> sendEffect(PeopleEffect.ShowFailure(outcome.error))
             }
         }
     }

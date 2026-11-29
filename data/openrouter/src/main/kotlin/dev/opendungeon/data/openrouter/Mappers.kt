@@ -13,12 +13,12 @@ import dev.opendungeon.core.model.ModelPricing
 import dev.opendungeon.core.model.Outcome
 import dev.opendungeon.core.model.ReasoningEffort
 import dev.opendungeon.core.model.ReasoningSupport
-import dev.opendungeon.core.network.NetworkError
 import dev.opendungeon.core.network.NetworkResult
 import dev.opendungeon.core.network.dto.CurrentKeyDto
 import dev.opendungeon.core.network.dto.EndpointDto
 import dev.opendungeon.core.network.dto.ModelDto
 import dev.opendungeon.core.network.dto.PricingDto
+import dev.opendungeon.core.network.toDataError
 import kotlinx.coroutines.flow.first
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -34,12 +34,6 @@ internal suspend fun <T> ApiKeyStore.withApiKey(
 internal inline fun <T, R> NetworkResult<T>.toDataOutcome(transform: (T) -> R): Outcome<R, DataError> = when (this) {
     is Outcome.Success -> Outcome.Success(transform(value))
     is Outcome.Failure -> Outcome.Failure(error.toDataError())
-}
-
-internal fun NetworkError.toDataError(): DataError = when (this) {
-    is NetworkError.Transport -> DataError.Network
-    is NetworkError.Decoding -> DataError.UnexpectedResponse
-    is NetworkError.Http -> DataError.fromHttpStatus(status, body?.message.orEmpty())
 }
 
 internal fun CurrentKeyDto.toKeyInfo() = KeyInfo(

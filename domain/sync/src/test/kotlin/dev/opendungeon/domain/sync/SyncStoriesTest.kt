@@ -1,5 +1,6 @@
 package dev.opendungeon.domain.sync
 
+import dev.opendungeon.core.model.AccountCredential
 import dev.opendungeon.core.model.Outcome
 import dev.opendungeon.domain.backup.Archive
 import dev.opendungeon.domain.backup.ArchiveCodec
@@ -12,6 +13,7 @@ import dev.opendungeon.domain.ledger.StoryTime
 import dev.opendungeon.domain.ledger.testing.InMemoryLedgers
 import dev.opendungeon.domain.story.Beat
 import dev.opendungeon.domain.story.BeatId
+import dev.opendungeon.domain.story.StorageError
 import dev.opendungeon.domain.story.Story
 import dev.opendungeon.domain.story.StoryId
 import dev.opendungeon.domain.story.StorySetup
@@ -37,7 +39,8 @@ class SyncStoriesTest {
         val stories = InMemoryStories(*stories)
         val ledgers = InMemoryLedgers(logs)
         val account = Account()
-        val sync = DefaultSyncStories(account, cloud, Marks(), this.stories, ledgers, codec)
+        val marks = Marks()
+        val sync = DefaultSyncStories(account, cloud, marks, this.stories, ledgers, codec)
 
         suspend fun synced(): Synced = (sync.sync() as Outcome.Success).value
     }
@@ -115,18 +118,45 @@ class SyncStoriesTest {
 
         phone.account.user.value = CloudUser("me", null)
         phone.synced()
-        phone.sync.signOut()
+        assertEquals(Outcome.Success(Unit), phone.sync.signOut())
         assertEquals(null, phone.account.user.value)
+        assertTrue(phone.marks.marks.isEmpty())
 
         phone.account.configured = false
         assertEquals(Outcome.Failure(SyncError.NotSetUp), phone.sync.sync())
+    }
+
+    @Test
+    fun `marks that cannot be forgotten keep an account from signing in, and fail a sign out`() = runTest {
+        val phone = Phone(salt)
+        phone.synced()
+        phone.marks.broken = true
+
+        assertEquals(Outcome.Failure(SyncError.Storage(StorageError.Full)), phone.sync.signOut())
+        assertEquals(null, phone.account.user.value, "Signed out all the same")
+        assertEquals(
+            Outcome.Failure(SyncError.Storage(StorageError.Full)),
+            phone.sync.signIn(AccountCredential("token")),
+        )
+        assertEquals(null, phone.account.user.value, "Never signed in over another account's marks")
+
+        phone.marks.broken = false
+        assertEquals(Outcome.Success(CloudUser("me", null)), phone.sync.signIn(AccountCredential("token")))
+        assertTrue(phone.marks.marks.isEmpty())
+    }
+
+    @Test
+    fun `marks that cannot be read or written fail the sync`() = runTest {
+        val phone = Phone(salt)
+        phone.marks.broken = true
+        assertEquals(Outcome.Failure(SyncError.Storage(StorageError.Full)), phone.sync.sync())
     }
 
     private class Account : CloudAccount {
         override var configured = true
         override val user = MutableStateFlow<CloudUser?>(CloudUser("me", "me@example.com"))
 
-        override suspend fun signIn(googleIdToken: String): Outcome<CloudUser, SyncError> =
+        override suspend fun signIn(credential: AccountCredential): Outcome<CloudUser, SyncError> =
             Outcome.Success(CloudUser("me", null).also { user.value = it })
 
         override suspend fun signOut() {
@@ -160,20 +190,23 @@ class SyncStoriesTest {
         }
     }
 
+    /** [broken] makes every read and write fail the way a full or locked database does. */
     private class Marks : SyncMarks {
         val marks = mutableMapOf<StoryId, String>()
+        var broken = false
 
-        override suspend fun all(): Map<StoryId, String> = marks.toMap()
+        override suspend fun all(): Outcome<Map<StoryId, String>, StorageError> = stored { marks.toMap() }
 
-        override suspend fun mark(story: StoryId, hash: String) {
+        override suspend fun mark(story: StoryId, hash: String): Outcome<Unit, StorageError> = stored {
             marks[story] = hash
         }
 
-        override suspend fun forget(story: StoryId) {
-            marks -= story
-        }
+        override suspend fun forget(story: StoryId): Outcome<Unit, StorageError> = stored { marks -= story }
 
-        override suspend fun clear() = marks.clear()
+        override suspend fun clear(): Outcome<Unit, StorageError> = stored { marks.clear() }
+
+        private inline fun <T> stored(block: () -> T): Outcome<T, StorageError> =
+            if (broken) Outcome.Failure(StorageError.Full) else Outcome.Success(block())
     }
 
     /** Stories as their own text, so the same story is always the same text, without a format. */

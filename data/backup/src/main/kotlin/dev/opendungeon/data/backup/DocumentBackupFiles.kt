@@ -2,6 +2,8 @@ package dev.opendungeon.data.backup
 
 import android.content.Context
 import android.net.Uri
+import dev.opendungeon.core.model.Outcome
+import dev.opendungeon.domain.backup.BackupError
 import dev.opendungeon.domain.backup.BackupFiles
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
@@ -19,28 +21,28 @@ import java.io.IOException
 @ContributesBinding(AppScope::class)
 public class DocumentBackupFiles(private val context: Context) : BackupFiles {
 
-    override suspend fun write(location: String, text: String): Result<Unit> = io {
+    override suspend fun write(location: String, text: String): Outcome<Unit, BackupError.File> = io {
         val stream = context.contentResolver.openOutputStream(Uri.parse(location), "wt")
             ?: throw IOException("No document at $location")
         stream.bufferedWriter(Charsets.UTF_8).use { it.write(text) }
     }
 
-    override suspend fun read(location: String): Result<String> = io {
+    override suspend fun read(location: String): Outcome<String, BackupError.File> = io {
         val stream = context.contentResolver.openInputStream(Uri.parse(location))
             ?: throw IOException("No document at $location")
         stream.bufferedReader(Charsets.UTF_8).use { it.readText() }
     }
 
     /** Runs [block] off the main thread; what the provider throws, for a missing or revoked file, fails it. */
-    private suspend fun <T> io(block: () -> T): Result<T> = withContext(Dispatchers.IO) {
+    private suspend fun <T> io(block: () -> T): Outcome<T, BackupError.File> = withContext(Dispatchers.IO) {
         try {
-            Result.success(block())
+            Outcome.Success(block())
         } catch (e: IOException) {
-            Result.failure(e)
+            Outcome.Failure(BackupError.File(e))
         } catch (e: SecurityException) {
-            Result.failure(e)
+            Outcome.Failure(BackupError.File(e))
         } catch (e: IllegalArgumentException) {
-            Result.failure(e)
+            Outcome.Failure(BackupError.File(e))
         }
     }
 }

@@ -5,10 +5,10 @@ plugins {
     alias(libs.plugins.opendungeon.metro)
 }
 
-// The cloud the stories sync with: Firebase Auth for the player's own Google account, Firestore for one record per
-// story, and the marks of what was last in step, in the app's database. The Firebase project comes from
-// local.properties (firebase.projectId, firebase.applicationId, firebase.apiKey), never from the repository; a build
-// without them has no cloud, and the library says sync is not set up.
+// The cloud the stories sync with: Firebase Auth for the player's own Google account, as core:auth's picker gives it,
+// Firestore for one record per story, and the marks of what was last in step, in the app's database. The Firebase
+// project comes from local.properties (firebase.projectId, firebase.applicationId, firebase.apiKey), never from the
+// repository; a build without them has no cloud, and the library says sync is not set up.
 val firebase = Properties().apply {
     rootProject.file("local.properties").takeIf { it.isFile }?.inputStream()?.use(::load)
 }
@@ -26,6 +26,7 @@ android {
 
 dependencies {
     api(projects.domain.sync)
+    implementation(projects.core.auth)
     implementation(projects.core.database)
     implementation(platform(libs.firebase.bom))
     implementation(libs.firebase.auth)

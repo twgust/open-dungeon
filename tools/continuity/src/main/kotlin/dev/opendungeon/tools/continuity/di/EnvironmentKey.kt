@@ -2,9 +2,10 @@ package dev.opendungeon.tools.continuity.di
 
 import dev.opendungeon.core.credentials.ApiKeyStore
 import dev.opendungeon.core.model.ApiKey
+import dev.opendungeon.core.model.DataError
+import dev.opendungeon.core.model.Outcome
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
-import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.Path
 
@@ -42,7 +43,8 @@ internal object EnvironmentKey {
 internal class FixedApiKeyStore(key: ApiKey) : ApiKeyStore {
     override val apiKey: Flow<ApiKey?> = flowOf(key)
 
-    override suspend fun write(apiKey: ApiKey): Unit = throw IOException("The harness does not store keys")
+    override suspend fun write(apiKey: ApiKey): Outcome<Unit, DataError.KeyStorage> =
+        Outcome.Failure(DataError.KeyStorage)
 
-    override suspend fun clear(): Unit = throw IOException("The harness does not store keys")
+    override suspend fun clear(): Outcome<Unit, DataError.KeyStorage> = Outcome.Failure(DataError.KeyStorage)
 }

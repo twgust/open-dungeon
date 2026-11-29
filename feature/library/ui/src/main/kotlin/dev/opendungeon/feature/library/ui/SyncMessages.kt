@@ -5,6 +5,7 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import dev.opendungeon.domain.story.StorageError
 import dev.opendungeon.domain.sync.SyncError
+import dev.opendungeon.feature.library.domain.KeeperNotice
 
 /** The words for how a sync went, read while composing so effects can show them later. */
 internal class SyncMessages(
@@ -22,8 +23,8 @@ internal class SyncMessages(
     val noAccount: String,
     val signInFailed: String,
 ) {
-    fun of(notice: SyncNotice): String = when (notice) {
-        is SyncNotice.Synced -> with(notice.synced) {
+    fun of(notice: KeeperNotice.Sync): String = when (notice) {
+        is KeeperNotice.Sync.Done -> with(notice.synced) {
             listOfNotNull(
                 sent.takeIf { it > 0 }?.let(this@SyncMessages.sent),
                 brought.takeIf { it > 0 }?.let(this@SyncMessages.brought),
@@ -32,7 +33,7 @@ internal class SyncMessages(
                 unreadable.takeIf { it > 0 }?.let(this@SyncMessages.unreadable),
             ).joinToString(" ").ifEmpty { inStep }
         }
-        is SyncNotice.Failed -> when (val error = notice.error) {
+        is KeeperNotice.Sync.Failed -> when (val error = notice.error) {
             SyncError.NotSetUp -> notSetUp
             SyncError.SignedOut -> signedOut
             is SyncError.Cloud -> cloud
