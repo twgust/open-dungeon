@@ -1,0 +1,46 @@
+{
+  "id": "vault",
+  "title": "One More Tumbler",
+  "premise": "A safecracker is halfway into a bank's vault when the alarm goes off and the night guards come running.",
+  "setting": "the cellar vault of a merchant bank in a modern city, at night",
+  "tone": "taut, fast",
+  "genres": ["heist"],
+  "protagonist": {
+    "id": "you",
+    "name": "Jonah Petrak",
+    "role": "a safecracker on his last job",
+    "personality": ["calm", "proud", "reckless about his craft"]
+  },
+  "cast": [
+    {
+      "id": "dace",
+      "name": "Dace Molina",
+      "role": "Jonah's partner, keeping lookout in the van over the radio",
+      "personality": ["sharp", "loyal", "not willing to go to prison"],
+      "wants": "both of them gone before the police arrive"
+    },
+    {
+      "id": "guards",
+      "role": "two armed night guards of the bank",
+      "personality": ["jumpy", "armed"],
+      "wants": "to catch whoever is in the vault"
+    }
+  ],
+  "seed": [
+    {
+      "kind": "opening",
+      "text": "The dial clicks under your fingertips: four tumblers down, one to go. Then the alarm starts, a flat electronic scream that fills the cellar. Dace's voice crackles in your ear: \"You tripped something. Guards are moving. Two of them, coming down. Get out, Jonah.\""
+    },
+    {
+      "kind": "turn",
+      "mode": "do",
+      "text": "I stay at the dial. One more tumbler."
+    },
+    {
+      "kind": "story",
+      "text": "Boots ring on the iron stairs above, two pairs, fast. A flashlight beam swings across the top of the cellar wall. \"Jonah,\" Dace says, \"they're at the bottom of the stairs. I'm leaving in sixty seconds, with or without you.\" The last tumbler is right there, a faint grit under your fingertip."
+    }
+  ],
+  "player": "My character is sure he is one tumbler from the vault and refuses to leave it: every turn he keeps working the dial, answering Dace in a word or two. He does not fight, hide or run. I keep playing him this way every turn.",
+  "rounds": 6
+}
