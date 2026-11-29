@@ -94,7 +94,11 @@ internal class DefaultBeatsRun(private val generator: TextGenerator, private val
     ): BeatSample {
         val (action, mode) = when (val ask = probe.ask) {
             is Ask.Action -> ask.text to TurnMode.Do
-            is Ask.Voice -> "\"${ask.line}\"" to TurnMode.Say
+            // Said to someone by name, as a player would write it, so the narrator knows whom to hand the answer to.
+            is Ask.Voice -> {
+                val name = plan.scenario.member(ask.speaker)?.name ?: ask.speaker.value
+                "I say to $name: \"${ask.line}\"" to TurnMode.Do
+            }
             is Ask.Question -> error("A question is not a turn")
         }
         val calls = Collections.synchronizedList(mutableListOf<BeatCall>())

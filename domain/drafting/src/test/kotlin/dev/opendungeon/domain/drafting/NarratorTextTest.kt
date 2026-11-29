@@ -58,4 +58,30 @@ class NarratorTextTest {
             text.parts,
         )
     }
+
+    @Test
+    fun `a quote opened in the open stops the narration there, unless a cue came first`() {
+        val double = NarratorText.read("Saga turns. \u201cNo,\u201d she says. [[Saga]]", finished = true)
+        val single = NarratorText.read("Saga turns. 'No,' she says.", finished = true)
+        val cueFirst = NarratorText.read("Saga turns. [[Saga]] \"No.\"", finished = true)
+
+        assertEquals(listOf(Told("Saga turns.")), double.parts)
+        assertTrue(double.quoted)
+        assertNull(double.cue)
+        assertEquals(listOf(Told("Saga turns.")), single.parts)
+        assertTrue(single.quoted)
+        assertFalse(cueFirst.quoted)
+        assertEquals("Saga", cueFirst.cue)
+    }
+
+    @Test
+    fun `apostrophes and quotes in a private passage do not stop it`() {
+        val text = NarratorText.read(
+            "Pip's tank hums. <you>'Don't,' you tell yourself.</you> It's late.",
+            finished = true,
+        )
+
+        assertFalse(text.quoted)
+        assertEquals(3, text.parts.size)
+    }
 }

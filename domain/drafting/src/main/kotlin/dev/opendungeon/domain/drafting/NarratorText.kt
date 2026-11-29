@@ -17,11 +17,19 @@ internal data class NarratorText(
     val cue: String?,
     /** Whether a blank line or a line break came right before the cue: the line it stands for is its own paragraph. */
     val cueOnOwnLine: Boolean,
+    /**
+     * Whether it stopped where it began to quote someone in the open, with no cue before that: words that are not the
+     * narrator's to write. What follows is not part of the beat. Quotes inside a private passage are thoughts, and stay.
+     */
+    val quoted: Boolean = false,
 ) {
     companion object {
         private const val OPEN = "<you>"
         private const val CLOSE = "</you>"
         private const val CUE_OPEN = "[["
+
+        /** What can stand right before a quote that opens, or right after one: a dash, an ellipsis, a bracket. */
+        private const val OPENERS = "\u2014\u2013-(\u2026"
         private val CUE = Regex("""\[\[\s*([^\]\n]{1,80}?)\s*]]""")
         private val PARAGRAPH = Regex("""\n\s*\n""")
         private val SPACES = Regex("""[ \t]*\n[ \t]*|[ \t]{2,}""")
@@ -35,6 +43,15 @@ internal data class NarratorText(
          */
         fun read(raw: String, finished: Boolean, opensParagraph: Boolean = false): NarratorText {
             val cue = CUE.find(raw)
+            val quote = firstQuote(raw)
+            if (quote != null && (cue == null || quote < cue.range.first)) {
+                return NarratorText(
+                    parts(raw.substring(0, quote), opensParagraph),
+                    cue = null,
+                    cueOnOwnLine = false,
+                    quoted = true,
+                )
+            }
             val prose = when {
                 cue != null -> raw.substring(0, cue.range.first)
                 finished -> raw.substringBefore(CUE_OPEN)
@@ -43,6 +60,34 @@ internal data class NarratorText(
             val name = cue?.groupValues?.get(1)?.substringBefore(':')?.trim()?.takeIf(String::isNotEmpty)
             val onOwnLine = prose.trimEnd(' ', '\t').let { it.isEmpty() || it.endsWith('\n') }
             return NarratorText(parts(prose, opensParagraph), name, onOwnLine)
+        }
+
+        /**
+         * Where [raw] first opens a quotation outside a private passage: a double quote, a curly one, or a single quote
+         * that starts a word, as `'Course you do,'` does. An apostrophe inside a word, as in "don't", is not one.
+         */
+        fun firstQuote(raw: String): Int? {
+            var private = false
+            var at = 0
+            while (at < raw.length) {
+                when {
+                    raw.startsWith(OPEN, at) -> private = true.also { at += OPEN.length - 1 }
+                    raw.startsWith(CLOSE, at) -> private = false.also { at += CLOSE.length - 1 }
+                    !private && raw.opensQuote(at) -> return at
+                }
+                at++
+            }
+            return null
+        }
+
+        private fun String.opensQuote(at: Int): Boolean {
+            val char = this[at]
+            if (char == '"' || char == '\u201C' || char == '\u00AB') return true
+            if (char != '\'' && char != '\u2018') return false
+            val before = getOrNull(at - 1)
+            val after = getOrNull(at + 1)
+            return (before == null || before.isWhitespace() || before in OPENERS) && after != null &&
+                (after.isLetter() || after in OPENERS)
         }
 
         /** [this] without a mark it ends partway through: an unclosed cue, or the start of a tag. */

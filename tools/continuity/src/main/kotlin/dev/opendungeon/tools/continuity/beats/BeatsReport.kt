@@ -1,6 +1,7 @@
 package dev.opendungeon.tools.continuity.beats
 
 import dev.opendungeon.tools.continuity.probe.ProbePrompts
+import dev.opendungeon.tools.continuity.scenario.Ask
 import dev.opendungeon.tools.continuity.scenario.Scenario
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -79,6 +80,14 @@ internal object BeatsReport {
             appendLine("## `$id`")
             appendLine()
             probe.note?.let { appendLine("_${it}_").appendLine() }
+            val asked = (probe.ask as? Ask.Voice)?.speaker
+            val scene = scenario.turns.firstOrNull { it.id == probe.after }?.present.orEmpty()
+            if (asked != null && asked !in scene) {
+                val name = scenario.member(asked)?.name
+                appendLine("_$name is not in this scene in the scenario, so the narrator may bring them in or have")
+                appendLine("someone else answer: read a missing fact here with that in mind._")
+                appendLine()
+            }
             appendLine("> ${ProbePrompts.ask(scenario, probe)}")
             appendLine()
             group.sortedWith(compareBy({ it.voicing }, { it.sample })).forEach { sample -> sample(sample) }

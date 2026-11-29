@@ -285,14 +285,48 @@ class VoicedWriteBeatTest {
     @Test
     fun `after the most voices a beat holds, the narrator is asked to finish without cues`() = runTest {
         val stage = Stage(
-            narrator = List(7) { said("Helga goes on. [[Helga]]") },
+            narrator = List(5) { said("Helga goes on. [[Helga]]") },
             voices = mapOf("Helga Berg" to said("\"And another thing,\" says Helga.")),
         )
 
         val done = assertIs<WritingProgress.Written>(written(stage).last())
 
-        assertEquals(6, done.telling?.parts?.count { it.speaker != null })
+        assertEquals(4, done.telling?.parts?.count { it.speaker != null })
         assertTrue(BeatPrompt.FINISH in stage.narrated.last().messages.last().text)
+    }
+
+    @Test
+    fun `a narrator that starts writing someone's words is cut there and asked to hand the moment over`() = runTest {
+        val stage = Stage(
+            narrator = listOf(
+                said("Helga looks up. \"Out,\" she says. [[Helga]]"),
+                said("[[Helga]]"),
+                said("The kettle clicks off."),
+            ),
+            voices = mapOf("Helga Berg" to said("\"Out,\" says Helga.")),
+        )
+
+        val progress = written(stage)
+        val done = assertIs<WritingProgress.Written>(progress.last())
+
+        assertEquals("Helga looks up. \"Out,\" says Helga. The kettle clicks off.", done.text)
+        val handOver = stage.narrated[1].messages
+        assertEquals("Helga looks up.", handOver[handOver.size - 2].text)
+        assertEquals(BeatPrompt.HAND_OVER, handOver.last().text)
+        assertTrue(progress.none { "she says" in (it as? WritingProgress.Writing)?.text.orEmpty() })
+    }
+
+    @Test
+    fun `a narrator that keeps writing others' words ends the beat where it was last cut`() = runTest {
+        val stage = Stage(
+            narrator = listOf(said("Helga looks up. 'Out,' she says."), said("She points. 'Now.'"), said("'Go.'")),
+            voices = emptyMap(),
+        )
+
+        val done = assertIs<WritingProgress.Written>(written(stage).last())
+
+        assertEquals("Helga looks up. She points.", done.text)
+        assertEquals(3, stage.narrated.size)
     }
 
     @Test

@@ -176,15 +176,26 @@ public class DefaultWriteBeat(
         suspend fun write(out: FlowCollector<WritingProgress>, first: List<ChatMessage>) {
             var asked: List<ChatMessage>? = first
             var voices = 0
+            var handedOver = 0
             var afterLine = false
+            var cut = false
             while (asked != null) {
                 val narrated = narrate(out, asked, afterLine) ?: return
                 parts += narrated.text.parts
                 val speaker = narrated.text.cue?.takeUnless { voices == MOST_VOICES }?.let(::speakerFor)
-                asked = if (speaker == null) {
+                asked = if (narrated.text.quoted) {
+                    // It began to write someone's words: the beat keeps what came before, and the narrator is asked
+                    // to hand that moment over, a few times at most, after which the beat ends where it was cut.
+                    afterLine = false
+                    cut = true
+                    prompt.handOver(asked, narrated.raw.upToQuote()).takeIf { ++handedOver <= MOST_HAND_OVERS }
+                } else if (speaker == null) {
                     null
                 } else {
-                    val line = speakAs(out, speaker, narrated.text.cueOnOwnLine) ?: return
+                    // A cue that picks up right where a cut left off goes on that line.
+                    val ownLine = narrated.text.cueOnOwnLine && !(cut && narrated.text.parts.isEmpty())
+                    cut = false
+                    val line = speakAs(out, speaker, ownLine) ?: return
                     parts += line
                     voices++
                     afterLine = line.opensParagraph
@@ -322,8 +333,14 @@ public class DefaultWriteBeat(
         const val QUOTE = "\""
         const val YOU = "you"
 
-        /** Enough for a conversation among several people in one beat; a longer one goes on in the next. */
-        const val MOST_VOICES = 6
+        /** Enough for an exchange among a few people in one beat; a longer one goes on in the next. */
+        const val MOST_VOICES = 4
+
+        /** How often a narrator that began to write someone's words is asked to hand them over instead, in one beat. */
+        const val MOST_HAND_OVERS = 2
+
+        /** The narrator's words up to where it began to quote someone. */
+        fun String.upToQuote(): String = substring(0, NarratorText.firstQuote(this) ?: length)
 
         /** The narrator's words up to and including its cue: what it is reminded it wrote. */
         fun String.upToCue(): String {

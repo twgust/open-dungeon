@@ -79,6 +79,13 @@ internal class BeatPrompt(private val brief: StoryBrief, private val guide: Nami
             },
         )
 
+    /**
+     * [asked] with the narrator's words up to where it began to quote someone ([written]), and a reminder that those
+     * words are not its to write.
+     */
+    fun handOver(asked: List<ChatMessage>, written: String): List<ChatMessage> =
+        asked + ChatMessage.Assistant(written.trimEnd()) + ChatMessage.User(HAND_OVER)
+
     /** The places, things, groups and lore the player keeps cards for, as they wrote them. Left out while none. */
     private fun StringBuilder.lore(cards: List<LoreCard>) {
         if (cards.isEmpty()) return
@@ -195,7 +202,13 @@ internal class BeatPrompt(private val brief: StoryBrief, private val guide: Nami
         const val ALONE =
             "Nobody else is in the scene with you now, as far as the story has told: anyone who comes in speaks for themselves too."
         const val GO_ON =
-            "Go on with the beat from exactly there: what happens next, another cue, or an end at a moment the player can answer. Write only what comes next."
+            "Go on with the beat from exactly there, briefly: end it as soon as the player has something to answer, " +
+                "which is often right away, or cue whoever acts next. Never write what you say or do. " +
+                "Write only what comes next."
+        const val HAND_OVER =
+            "Your answer was cut there, where you began to write someone's words. Nobody's words are yours to write. " +
+                "Go on from exactly there: if someone speaks or reacts, write only their name as [[Name]] and stop. " +
+                "Write only what comes next."
         const val FINISH =
             "Nobody else speaks in this beat: finish it from exactly there, without cues, at a moment the player can answer. Write only what comes next."
 
