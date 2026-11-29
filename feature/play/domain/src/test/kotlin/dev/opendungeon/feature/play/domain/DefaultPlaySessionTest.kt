@@ -151,19 +151,18 @@ class DefaultPlaySessionTest {
     }
 
     @Test
-    fun `continue leaves the beat to the people, and narrating opens it as asked, again too`() =
-        test { session, _ ->
-            session.advance()
-            assertEquals(BeatLead.People, beats.last.ask.lead)
-            beats.last.written("\"Out.\"")
+    fun `continue leaves the beat to the people, and narrating opens it as asked, again too`() = test { session, _ ->
+        session.advance()
+        assertEquals(BeatLead.People, beats.last.ask.lead)
+        beats.last.written("\"Out.\"")
 
-            session.narrate(BeatLead.DescribeScene)
-            assertEquals(BeatAsk.Next(guide = null, lead = BeatLead.DescribeScene), beats.last.ask)
-            beats.last.written("The lamp gutters.")
+        session.narrate(BeatLead.DescribeScene)
+        assertEquals(BeatAsk.Next(guide = null, lead = BeatLead.DescribeScene), beats.last.ask)
+        beats.last.written("The lamp gutters.")
 
-            session.retry()
-            assertEquals(BeatAsk.Again(guide = null, reason = null, lead = BeatLead.DescribeScene), beats.last.ask)
-        }
+        session.retry()
+        assertEquals(BeatAsk.Again(guide = null, reason = null, lead = BeatLead.DescribeScene), beats.last.ask)
+    }
 
     @Test
     fun `send puts the turn in the story at once and clears the field`() = test { session, repository ->
