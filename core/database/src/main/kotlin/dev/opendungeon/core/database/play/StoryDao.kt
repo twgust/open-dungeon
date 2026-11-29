@@ -42,6 +42,20 @@ public interface StoryDao {
     }
 
     /**
+     * Writes [stored] whole, people, lore and beats, unless a story with its id is stored, in the trash or not, in one
+     * transaction. Returns whether it was written.
+     */
+    @Transaction
+    public suspend fun bring(stored: StoredStory): Boolean {
+        if (exists(stored.story.id)) return false
+        upsertStory(stored.story)
+        insertCharacters(stored.characters)
+        upsertLore(stored.lore)
+        upsertBeats(stored.beats)
+        return true
+    }
+
+    /**
      * Writes a story's row and only the beats that changed, in one transaction, leaving its people as they
      * are: [changed] are upserted and [removed] deleted by id, so a long story is never written whole again.
      */

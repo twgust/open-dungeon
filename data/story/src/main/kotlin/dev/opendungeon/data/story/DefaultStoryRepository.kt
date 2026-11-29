@@ -27,6 +27,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlin.time.Clock
+import kotlin.time.Instant
 
 /**
  * Keeps stories in the app database.
@@ -67,6 +68,11 @@ public class DefaultStoryRepository(private val dao: StoryDao, private val clock
         val stored = story.toStored(updatedAt = now())
         storage { dao.begin(stored, draftId = from.value) }
             .also { if (it is Outcome.Success) written[story.id] = stored.beats }
+    }
+
+    override suspend fun bring(story: Story, playedAt: Instant): Outcome<Boolean, StorageError> = lock.withLock {
+        val stored = story.toStored(updatedAt = playedAt.toEpochMilliseconds())
+        storage { dao.bring(stored) }.also { if (it is Outcome.Success && it.value) written[story.id] = stored.beats }
     }
 
     override suspend fun save(story: Story): Outcome<Unit, StorageError> = lock.withLock {

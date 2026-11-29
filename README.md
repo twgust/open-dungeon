@@ -48,6 +48,7 @@ data/openrouter          Remote catalog and account repository over the REST cli
 data/models              Catalog cache, chosen model and tunings over Room (Android)
 data/story               StoryDraftRepository and StoryRepository over Room (Android)
 data/ledger              LedgerRepository over Room (Android)
+data/backup              The backup file's JSON format, and the document the player picked (Android)
 data/generation          Text and structured generation on Koog, OpenRouterChatClient   (JVM)
 domain/openrouter        Catalog, setup and account repositories; test fixtures        (JVM)
 domain/story             Drafts, stories and beats, characters, the sentence builder, repositories; test fixtures (JVM)
@@ -55,6 +56,7 @@ domain/drafting          Drafting model; seeds; premise, cast, opening, beat, ti
 domain/context           The context engine: what a narrator is given, a short window of beats plus the ledger's dated facts (JVM)
 domain/ledger            The story ledger: dated facts, who knows them and since when, folded from an op log (JVM)
 domain/continuity        Keeping the ledger while a story is played: each model beat read into it (JVM)
+domain/backup            Backing every story up to one file and bringing stories back from it (JVM)
 domain/generation        TextGenerator, StructuredGenerator, usage, typed errors        (JVM)
 core/designsystem        Paper theme, bundled fonts, pills, dice, cards (Android)
 core/ui                  Compose helpers, error messages

@@ -96,6 +96,20 @@ public class InMemoryStories(vararg stories: Story) : StoryRepository {
             stored.value += story.id to Entry(story, ++clock)
         }
 
+    override suspend fun bring(story: Story, playedAt: Instant): Outcome<Boolean, StorageError> {
+        var brought = false
+        val outcome = write("bring ${story.id.value}") {
+            if (story.id !in stored.value) {
+                stored.value += story.id to Entry(story, playedAt.toEpochMilliseconds())
+                brought = true
+            }
+        }
+        return when (outcome) {
+            is Outcome.Success -> Outcome.Success(brought)
+            is Outcome.Failure -> outcome
+        }
+    }
+
     override suspend fun save(story: Story): Outcome<Unit, StorageError> = write("save ${story.id.value}") {
         val before = stored.value[story.id] ?: return@write
         // As the database does: a save writes play and the revisable choices, never the people, lore, title or model.

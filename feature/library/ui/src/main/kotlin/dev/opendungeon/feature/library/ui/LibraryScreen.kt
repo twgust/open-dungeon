@@ -1,6 +1,8 @@
 package dev.opendungeon.feature.library.ui
 
 import android.text.format.DateUtils
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.fadeIn
@@ -83,6 +85,13 @@ fun LibraryRoute(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val notices = remember { SnackbarHostState() }
     val failures = failureMessages()
+    val backups = backupMessages()
+    val backUp = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(BACKUP_TYPE)) { uri ->
+        uri?.let { viewModel.onIntent(LibraryIntent.BackUpTo(it.toString())) }
+    }
+    val restore = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        uri?.let { viewModel.onIntent(LibraryIntent.RestoreFrom(it.toString())) }
+    }
     CollectEffects(viewModel.effects) { effect ->
         when (effect) {
             is LibraryEffect.OpenStory -> onOpen(effect.story)
@@ -91,6 +100,13 @@ fun LibraryRoute(
                 notices.currentSnackbarData?.dismiss()
                 notices.showSnackbar(failures.of(effect.failure))
             }
+            is LibraryEffect.ChooseBackupFile -> backUp.launch(effect.name)
+            // Some file managers label a JSON document as text, or as anything at all.
+            LibraryEffect.ChooseBackupToRestore -> restore.launch(arrayOf(BACKUP_TYPE, "text/plain", "*/*"))
+            is LibraryEffect.ShowBackup -> {
+                notices.currentSnackbarData?.dismiss()
+                notices.showSnackbar(backups.of(effect.outcome))
+            }
         }
     }
     LibraryScreen(state.library, notices, viewModel::onIntent, modifier)
@@ -98,7 +114,8 @@ fun LibraryRoute(
 
 /**
  * Stateless: the stories straight on the page, the one played last first, a hairline between them. Each
- * opens on a tap; its pen, or a long press, opens its title. New story sits at the bottom, beside a deleted story's Undo.
+ * opens on a tap; its pen, or a long press, opens its title. Backing up and restoring follow the last story. New
+ * story sits at the bottom, beside a deleted story's Undo.
  */
 @Composable
 internal fun LibraryScreen(
@@ -118,12 +135,28 @@ internal fun LibraryScreen(
                         HorizontalDivider(color = Paper.colors.divider)
                     }
                 }
+                item(key = BACKUP_KEY) { Backups(library.stories.isNotEmpty(), onIntent, Modifier.animateItem()) }
             }
         }
         BottomBar(library.undo != null, onIntent, Modifier.align(Alignment.BottomCenter))
         PaperNotices(notices, Modifier.align(Alignment.BottomCenter).padding(bottom = BAR_ROOM))
     }
     library.editing?.let { TitleSheet(it, onIntent) }
+}
+
+/** Backing every story up to a file the player keeps, and restoring from one, at the foot of the list. */
+@Composable
+private fun Backups(anything: Boolean, onIntent: (LibraryIntent) -> Unit, modifier: Modifier = Modifier) {
+    Row(
+        modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (anything) {
+            GhostTextButton(stringResource(R.string.library_back_up), onClick = { onIntent(LibraryIntent.BackUp) })
+        }
+        GhostTextButton(stringResource(R.string.library_restore), onClick = { onIntent(LibraryIntent.Restore) })
+    }
 }
 
 @Composable
@@ -280,3 +313,8 @@ private fun titleStyle(): TextStyle = Paper.type.cardName.copy(fontSize = 25.sp,
 
 /** Room under the list for the bottom bar, so the last story is never hidden behind New story. */
 private val BAR_ROOM = 84.dp
+
+private const val BACKUP_KEY = "backups"
+
+/** What a backup is written as, and offered first when picking one to restore. */
+private const val BACKUP_TYPE = "application/json"

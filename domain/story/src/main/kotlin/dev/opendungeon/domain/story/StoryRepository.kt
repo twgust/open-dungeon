@@ -3,6 +3,7 @@ package dev.opendungeon.domain.story
 import dev.opendungeon.core.model.ModelId
 import dev.opendungeon.core.model.Outcome
 import kotlinx.coroutines.flow.Flow
+import kotlin.time.Instant
 
 /**
  * Where stories live once they begin.
@@ -32,6 +33,12 @@ public interface StoryRepository {
 
     /** Writes [story] and removes the draft it began from, in one go, so a begun story is never both. */
     public suspend fun begin(story: Story, from: DraftId): Outcome<Unit, StorageError>
+
+    /**
+     * Writes [story] whole, as last played at [playedAt], unless a story with its id is stored, in the trash or not:
+     * a story brought back from a backup never overwrites one the phone still has. Gives whether it was written.
+     */
+    public suspend fun bring(story: Story, playedAt: Instant): Outcome<Boolean, StorageError>
 
     /**
      * Writes [story]'s beats, guide and unsent text. Its setup is fixed once it begins, and its title is

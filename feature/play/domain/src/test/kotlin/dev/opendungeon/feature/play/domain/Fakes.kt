@@ -91,6 +91,9 @@ internal class InMemoryStories(vararg stories: Story) : StoryRepository {
     override suspend fun addPerson(story: StoryId, card: Character): Outcome<Unit, StorageError> =
         error("Play never adds a person")
 
+    override suspend fun bring(story: Story, playedAt: Instant): Outcome<Boolean, StorageError> =
+        error("Play never brings a story back")
+
     override suspend fun putLore(story: StoryId, card: LoreCard): Outcome<Unit, StorageError> =
         error("Play never writes lore")
 

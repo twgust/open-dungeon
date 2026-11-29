@@ -27,16 +27,17 @@ import kotlinx.serialization.json.Json
  * A moment is a beat id, or none for the start. Enum values and kinds are fixed storage names.
  */
 
-internal object LedgerOpJson {
+/** An op as the JSON its row's body holds, which a backup carries as it is, so both keep one format. */
+public object LedgerOpJson {
     private val json = Json {
         ignoreUnknownKeys = true
         classDiscriminator = "kind"
     }
 
-    fun encode(op: LedgerOp): String = json.encodeToString(OpBody.serializer(), op.toBody())
+    public fun encode(op: LedgerOp): String = json.encodeToString(OpBody.serializer(), op.toBody())
 
     /** The op in [body], or `null` when it cannot be read: one unreadable op never takes the whole log with it. */
-    fun decode(id: String, body: String): LedgerOp? = try {
+    public fun decode(id: String, body: String): LedgerOp? = try {
         json.decodeFromString(OpBody.serializer(), body).toOp(OpId(id))
     } catch (_: SerializationException) {
         null
