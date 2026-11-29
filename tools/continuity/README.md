@@ -146,6 +146,18 @@ scenario ──► policy session ──► probe prompt ──► model under t
     `--scrape-model` picks its model (the model under test by default).
   - Each run writes `ledger-scrape.md` and `.json` (or `ledger-scrape-tools`): turn by turn, the
     prompt size, what was scraped beside what the scenario says by hand, and the ledger at the end.
+- **The app's own ledger** (`app/`). Add `@app` to a policy, as in `perceived/recent:3+dated@app`,
+  and the layers read what the app itself keeps during play. Each turn becomes the story's beats,
+  the app's `ReadBeat` (from `domain:continuity`) reads the narration with its own prompt, and the
+  shared ledger (`domain:ledger`) folds the log, exactly as a played story does. The view the layers
+  get keeps each fact's id and words, names whose a property is, and counts only sure perceptions,
+  as play does while an unsure one waits for the player. This is the source to watch when the
+  reader or the fold changes: its numbers are the app's numbers.
+  - The app's reader does not split thoughts out of the player's line, so `perceived/` on `@app`
+    hears the line as typed, like `perceived-raw/`.
+  - It is read once per scenario like the scrapers, with `--scrape-model`, and writes
+    `ledger-app.md` and `.json`. `shown` there is how many facts the reader could pick from: it picks
+    its own slice.
 - **Probe** (`probe/`). A probe is asked right after a turn, in one of three forms:
   - `question`: a reader's question about the story. It tests whether the context still holds the
     fact.

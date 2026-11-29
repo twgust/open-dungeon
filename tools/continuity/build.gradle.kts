@@ -22,6 +22,8 @@ dependencies {
     implementation(projects.core.credentials)
     implementation(projects.core.network)
     implementation(projects.domain.generation)
+    // The app's own beat reader and ledger, for the @app knowledge source.
+    implementation(projects.domain.continuity)
     implementation(projects.data.generation)
     implementation(projects.data.openrouter)
     implementation(projects.domain.drafting)

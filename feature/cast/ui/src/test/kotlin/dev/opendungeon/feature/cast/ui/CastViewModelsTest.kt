@@ -3,6 +3,7 @@ package dev.opendungeon.feature.cast.ui
 import app.cash.turbine.test
 import dev.opendungeon.core.model.Outcome
 import dev.opendungeon.domain.ledger.FactId
+import dev.opendungeon.domain.ledger.OpId
 import dev.opendungeon.domain.ledger.PerceptionId
 import dev.opendungeon.domain.story.Character
 import dev.opendungeon.domain.story.CharacterId
@@ -78,6 +79,8 @@ class CastViewModelsTest {
             record("learnsNow(${person.value}, ${fact.value})")
 
         override suspend fun confirm(story: StoryId, perception: PerceptionId) = record("confirm(${perception.value})")
+
+        override suspend fun dismiss(story: StoryId, op: OpId) = record("dismiss(${op.value})")
 
         override suspend fun addPerson(
             story: StoryId,
@@ -188,6 +191,7 @@ class CastViewModelsTest {
             PersonIntent.KnewAllAlong(FactId("f2")),
             PersonIntent.LearnsNow(FactId("f3")),
             PersonIntent.Confirm(PerceptionId("p2")),
+            PersonIntent.Dismiss(OpId("o1")),
         ).forEach(viewModel::onIntent)
 
         assertEquals(
@@ -199,6 +203,7 @@ class CastViewModelsTest {
                 "knewAllAlong(pip, f2)",
                 "learnsNow(pip, f3)",
                 "confirm(p2)",
+                "dismiss(o1)",
             ),
             book.changes,
         )
@@ -221,11 +226,12 @@ class CastViewModelsTest {
         viewModel.effects.test {
             book.outcome = Outcome.Failure(StorageError.Full)
             viewModel.onIntent(PersonIntent.Retract(FactId("f1")))
-            assertEquals(PersonEffect.ShowFailure(full = true), awaitItem())
+            assertEquals(PersonEffect.ShowFailure(StorageError.Full), awaitItem())
 
-            book.outcome = Outcome.Failure(StorageError.Failed(IllegalStateException("disk")))
+            val broken = StorageError.Failed(IllegalStateException("disk"))
+            book.outcome = Outcome.Failure(broken)
             viewModel.onIntent(PersonIntent.Confirm(PerceptionId("p1")))
-            assertEquals(PersonEffect.ShowFailure(full = false), awaitItem())
+            assertEquals(PersonEffect.ShowFailure(broken), awaitItem())
 
             viewModel.onIntent(PersonIntent.Back)
             assertEquals(PersonEffect.Leave, awaitItem())
@@ -264,7 +270,7 @@ class CastViewModelsTest {
             viewModel.onIntent(PeopleIntent.AddPerson("", ""))
             book.outcome = Outcome.Failure(StorageError.Full)
             viewModel.onIntent(PeopleIntent.AddPerson("Lina", ""))
-            assertEquals(PeopleEffect.ShowFailure(full = true), awaitItem())
+            assertEquals(PeopleEffect.ShowFailure(StorageError.Full), awaitItem())
         }
         assertEquals(listOf("addPerson(salt, Lina, )", "addPerson(salt, , )", "addPerson(salt, Lina, )"), book.changes)
     }
@@ -283,7 +289,7 @@ class CastViewModelsTest {
             expectNoEvents()
             book.outcome = Outcome.Failure(StorageError.Full)
             viewModel.onIntent(PeopleIntent.RemoveLore(mill))
-            assertEquals(PeopleEffect.ShowFailure(full = true), awaitItem())
+            assertEquals(PeopleEffect.ShowFailure(StorageError.Full), awaitItem())
         }
         assertEquals(
             listOf(

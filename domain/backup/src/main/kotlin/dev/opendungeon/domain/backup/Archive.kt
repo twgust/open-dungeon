@@ -1,5 +1,6 @@
 package dev.opendungeon.domain.backup
 
+import dev.opendungeon.core.model.Outcome
 import dev.opendungeon.domain.ledger.LedgerOp
 import dev.opendungeon.domain.story.Story
 import kotlin.time.Instant
@@ -38,10 +39,13 @@ public sealed interface ArchiveReading {
     public data object TooNew : ArchiveReading
 }
 
-/** Where backups are kept: a file the player chose, named by its location, such as a content URI. */
+/**
+ * Where backups are kept: a file the player chose, named by its location, such as a content URI. A file that is
+ * missing, revoked or cannot be written is expected, and comes back as [BackupError.File]; nothing here throws it.
+ */
 public interface BackupFiles {
     /** Writes [text] to [location], replacing what it held. */
-    public suspend fun write(location: String, text: String): Result<Unit>
+    public suspend fun write(location: String, text: String): Outcome<Unit, BackupError.File>
 
-    public suspend fun read(location: String): Result<String>
+    public suspend fun read(location: String): Outcome<String, BackupError.File>
 }

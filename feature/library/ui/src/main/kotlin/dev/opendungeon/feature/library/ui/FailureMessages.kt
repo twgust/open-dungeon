@@ -6,6 +6,7 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import dev.opendungeon.domain.backup.BackupError
 import dev.opendungeon.domain.story.StorageError
+import dev.opendungeon.feature.library.domain.KeeperNotice
 import dev.opendungeon.feature.library.domain.LibraryFailure
 
 /** What each failure says: what did not happen, then why when the reason helps. */
@@ -51,14 +52,14 @@ internal class BackupMessages(
     private val storage: String,
     private val full: String,
 ) {
-    fun of(notice: BackupNotice): String = when (notice) {
-        is BackupNotice.BackedUp -> backedUp(notice.stories)
-        is BackupNotice.Restored -> listOfNotNull(
+    fun of(notice: KeeperNotice.Backup): String = when (notice) {
+        is KeeperNotice.Backup.BackedUp -> backedUp(notice.stories)
+        is KeeperNotice.Backup.Restored -> listOfNotNull(
             brought(notice.restored.brought),
             notice.restored.alreadyHere.takeIf { it > 0 }?.let(alreadyHere),
             notice.restored.unreadable.takeIf { it > 0 }?.let(unreadable),
         ).joinToString(" ")
-        is BackupNotice.Failed -> when (val error = notice.error) {
+        is KeeperNotice.Backup.Failed -> when (val error = notice.error) {
             BackupError.NothingToBackUp -> nothing
             is BackupError.File -> file
             BackupError.NotABackup -> notABackup

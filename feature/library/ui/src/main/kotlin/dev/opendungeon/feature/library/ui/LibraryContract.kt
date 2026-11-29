@@ -1,17 +1,14 @@
 package dev.opendungeon.feature.library.ui
 
-import dev.opendungeon.domain.backup.BackupError
+import dev.opendungeon.core.model.AccountCredential
 import dev.opendungeon.domain.story.StoryId
-import dev.opendungeon.domain.sync.SyncAccount
-import dev.opendungeon.domain.sync.SyncError
+import dev.opendungeon.feature.library.domain.KeeperNotice
+import dev.opendungeon.feature.library.domain.KeeperState
 import dev.opendungeon.feature.library.domain.LibraryFailure
 import dev.opendungeon.feature.library.domain.LibraryState
 
 /** What the library renders: the library's own state, and whether its stories sync, already decided. */
-data class LibraryUiState(val library: LibraryState, val sync: SyncUi = SyncUi())
-
-/** Whether the stories can sync and as whom, and whether a sync is under way. */
-data class SyncUi(val account: SyncAccount = SyncAccount.NotSetUp, val syncing: Boolean = false)
+data class LibraryUiState(val library: LibraryState, val sync: KeeperState = KeeperState())
 
 /** Everything the player does in the library, said as it happened. */
 sealed interface LibraryIntent {
@@ -46,11 +43,11 @@ sealed interface LibraryIntent {
     /** The library is on screen again, as it opens or on the way back from a story: a sync is due. */
     data object Shown : LibraryIntent
 
-    /** Sync with a Google account: the player picks which. */
+    /** Sync with the player's account: the player picks which. */
     data object SignIn : LibraryIntent
 
-    /** The system gave [token] for the account the player picked. */
-    data class SignInWith(val token: String) : LibraryIntent
+    /** The system gave [credential] for the account the player picked. */
+    data class SignInWith(val credential: AccountCredential) : LibraryIntent
 
     data object SyncNow : LibraryIntent
 
@@ -71,26 +68,10 @@ sealed interface LibraryEffect {
     /** Ask the system which backup to restore. */
     data object ChooseBackupToRestore : LibraryEffect
 
-    data class ShowBackup(val outcome: BackupNotice) : LibraryEffect
+    data class ShowBackup(val outcome: KeeperNotice.Backup) : LibraryEffect
 
-    /** Ask the system which Google account to sync with. */
-    data object ChooseGoogleAccount : LibraryEffect
+    /** Ask the system which account to sync with. */
+    data object ChooseAccount : LibraryEffect
 
-    data class ShowSync(val outcome: SyncNotice) : LibraryEffect
-}
-
-/** How a sync, or signing in, went, to tell the player. */
-sealed interface SyncNotice {
-    data class Synced(val synced: dev.opendungeon.domain.sync.Synced) : SyncNotice
-
-    data class Failed(val error: SyncError) : SyncNotice
-}
-
-/** How a backup or a restore went, to tell the player. */
-sealed interface BackupNotice {
-    data class BackedUp(val stories: Int) : BackupNotice
-
-    data class Restored(val restored: dev.opendungeon.domain.backup.Restored) : BackupNotice
-
-    data class Failed(val error: BackupError) : BackupNotice
+    data class ShowSync(val outcome: KeeperNotice.Sync) : LibraryEffect
 }

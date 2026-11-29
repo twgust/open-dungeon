@@ -110,6 +110,7 @@ class DefaultLedgerRepositoryTest {
             LedgerOp.Confirm(OpId("14"), Source.Player, PerceptionId("p1")),
             LedgerOp.Meet(OpId("15"), Source.Scraper(noon), noon, CharacterId("lina"), "Lina", "the neighbour's niece"),
             LedgerOp.Meet(OpId("16"), Source.Scraper(noon), noon, CharacterId("guard"), null, "a guard"),
+            LedgerOp.Dismiss(OpId("17"), Source.Player, OpId("9")),
         )
 
         assertEquals(Outcome.Success(Unit), repository.append(story, ops.take(5)))

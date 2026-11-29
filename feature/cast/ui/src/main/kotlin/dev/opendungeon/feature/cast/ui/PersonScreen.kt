@@ -42,6 +42,7 @@ import dev.opendungeon.core.designsystem.component.GhostIconButton
 import dev.opendungeon.core.designsystem.component.PaperNotices
 import dev.opendungeon.core.ui.CollectEffects
 import dev.opendungeon.domain.story.CharacterId
+import dev.opendungeon.domain.story.StorageError
 import dev.opendungeon.domain.story.StoryId
 import dev.opendungeon.feature.cast.domain.PersonSheet
 import dev.opendungeon.feature.cast.domain.StoryClock
@@ -66,7 +67,7 @@ fun PersonRoute(
             PersonEffect.Leave -> onLeave()
             is PersonEffect.ShowFailure -> {
                 notices.currentSnackbarData?.dismiss()
-                notices.showSnackbar(if (effect.full) full else failed)
+                notices.showSnackbar(if (effect.error == StorageError.Full) full else failed)
             }
         }
     }

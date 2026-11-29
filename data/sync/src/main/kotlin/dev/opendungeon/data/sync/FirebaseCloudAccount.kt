@@ -4,6 +4,8 @@ import com.google.firebase.FirebaseException
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.auth.GoogleAuthProvider
+import dev.opendungeon.core.auth.AccountPicker
+import dev.opendungeon.core.model.AccountCredential
 import dev.opendungeon.core.model.Outcome
 import dev.opendungeon.domain.sync.CloudAccount
 import dev.opendungeon.domain.sync.CloudUser
@@ -18,10 +20,13 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.tasks.await
 
-/** Firebase Auth, signed in with the player's Google account: the account is who the stories in the cloud belong to. */
+/**
+ * Firebase Auth, signed in with the player's Google account: the account is who the stories in the cloud belong to.
+ * Pairs with [AccountPicker]'s Google implementation, whose credential is the account's Google ID token.
+ */
 @Inject
 @ContributesBinding(AppScope::class)
-public class FirebaseCloudAccount(private val cloud: FirebaseCloud) : CloudAccount {
+public class FirebaseCloudAccount(private val cloud: FirebaseCloud, private val picker: AccountPicker) : CloudAccount {
 
     override val configured: Boolean get() = cloud.configured
 
@@ -37,10 +42,10 @@ public class FirebaseCloudAccount(private val cloud: FirebaseCloud) : CloudAccou
             }.distinctUntilChanged()
         }
 
-    override suspend fun signIn(googleIdToken: String): Outcome<CloudUser, SyncError> {
+    override suspend fun signIn(credential: AccountCredential): Outcome<CloudUser, SyncError> {
         val auth = auth ?: return Outcome.Failure(SyncError.NotSetUp)
         return try {
-            val result = auth.signInWithCredential(GoogleAuthProvider.getCredential(googleIdToken, null)).await()
+            val result = auth.signInWithCredential(GoogleAuthProvider.getCredential(credential.value, null)).await()
             result.user?.toCloudUser()?.let { Outcome.Success(it) }
                 ?: Outcome.Failure(SyncError.Cloud(IllegalStateException("Signed in with no user")))
         } catch (e: FirebaseException) {
@@ -50,6 +55,7 @@ public class FirebaseCloudAccount(private val cloud: FirebaseCloud) : CloudAccou
 
     override suspend fun signOut() {
         auth?.signOut()
+        picker.forget()
     }
 
     private fun FirebaseUser.toCloudUser() = CloudUser(uid, email)

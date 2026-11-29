@@ -58,14 +58,14 @@ class BackUpStoriesTest {
         val files = mutableMapOf<String, String>()
         var broken = false
 
-        override suspend fun write(location: String, text: String): Result<Unit> {
-            if (broken) return Result.failure(IOException("revoked"))
+        override suspend fun write(location: String, text: String): Outcome<Unit, BackupError.File> {
+            if (broken) return Outcome.Failure(BackupError.File(IOException("revoked")))
             files[location] = text
-            return Result.success(Unit)
+            return Outcome.Success(Unit)
         }
 
-        override suspend fun read(location: String): Result<String> =
-            files[location]?.let { Result.success(it) } ?: Result.failure(IOException("missing"))
+        override suspend fun read(location: String): Outcome<String, BackupError.File> =
+            files[location]?.let { Outcome.Success(it) } ?: Outcome.Failure(BackupError.File(IOException("missing")))
     }
 
     private val made = Instant.fromEpochMilliseconds(5_000)

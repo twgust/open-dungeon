@@ -63,6 +63,11 @@
     { "label": "The sprawl", "registers": ["otherWorlds", "dark"], "words": ["a megacity", "an arcology", "a flooded city", "a black clinic", "a shanty town", "a virtual club", "a corporate tower"] },
     { "label": "After the fall", "registers": ["otherWorlds", "dark"], "words": ["a convoy", "a walled farm", "a ruined mall", "a dry reservoir", "a vault", "a solar village", "a ruined city"] }
   ],
+  "ages": [
+    { "label": "Grown", "registers": ["everyday", "afterDark", "dark", "fantastical", "otherWorlds", "historical"], "words": ["nineteen", "twenty-two", "twenty-six", "twenty-nine", "thirty-one", "thirty-four", "thirty-eight", "forty-one", "forty-five", "forty-nine", "fifty-three", "fifty-eight", "sixty-two", "sixty-seven", "seventy-four", "eighty-one"] },
+    { "label": "Long-lived", "registers": ["fantastical", "otherWorlds"], "words": ["two hundred and six", "three hundred and twelve", "older than the city", "ageless", "a thousand winters", "too old to count"] },
+    { "label": "Made", "registers": ["otherWorlds"], "words": ["eleven years since activation", "decanted six years ago", "on their third body"] }
+  ],
   "wants": [
     { "label": "Everyday", "registers": ["everyday"], "words": ["to be good at one thing", "to make rent", "to be asked to stay", "to finally move out", "to make your mother proud", "to fall in love properly", "one weekend without anyone needing you", "to start over somewhere nobody knows you", "to be taken seriously", "to fix things with your brother"] },
     { "label": "After dark", "registers": ["afterDark"], "words": ["to be wanted", "to try everything once", "to stop pretending you’re vanilla", "to be caught", "to hear them beg", "to be someone else for a night"] },

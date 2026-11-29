@@ -100,6 +100,7 @@
     <string name="cast_confirm">They did</string>
     <string name="cast_reject">They didn\'t</string>
     <string name="cast_detached">An edit lost its place when a beat was written again.</string>
+    <string name="cast_dismiss">Let it go</string>
     <string name="cast_surprises_heading">WOULD SURPRISE THEM</string>
     <string name="cast_surprise">%1$s: %2$s</string>
     <string name="cast_surprise_thinks">%1$s: %2$s (they think %3$s)</string>

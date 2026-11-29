@@ -1,6 +1,9 @@
 package dev.opendungeon.domain.sync
 
+import dev.opendungeon.core.model.AccountCredential
 import dev.opendungeon.core.model.Outcome
+import dev.opendungeon.core.model.flatMap
+import dev.opendungeon.core.model.map
 import dev.opendungeon.domain.backup.ArchiveCodec
 import dev.opendungeon.domain.backup.ArchivedStory
 import dev.opendungeon.domain.ledger.LedgerRepository
@@ -49,10 +52,17 @@ public data class Synced(
 public interface SyncStories {
     public val account: Flow<SyncAccount>
 
-    public suspend fun signIn(googleIdToken: String): Outcome<CloudUser, SyncError>
+    /**
+     * Signs in as the account [credential] proves, after forgetting what was in step with any account before: marks
+     * made against one account never decide what another one's stories do.
+     */
+    public suspend fun signIn(credential: AccountCredential): Outcome<CloudUser, SyncError>
 
-    /** Signs out and forgets what was in step, which belongs to the account. The stories on the phone stay. */
-    public suspend fun signOut()
+    /**
+     * Signs out and forgets what was in step, which belongs to the account. The stories on the phone stay. Fails, still
+     * signed out, only when the marks could not be forgotten; the next sign-in forgets them first again.
+     */
+    public suspend fun signOut(): Outcome<Unit, SyncError>
 
     public suspend fun sync(): Outcome<Synced, SyncError>
 }
@@ -78,15 +88,14 @@ public class DefaultSyncStories(
         }
     }
 
-    override suspend fun signIn(googleIdToken: String): Outcome<CloudUser, SyncError> {
+    override suspend fun signIn(credential: AccountCredential): Outcome<CloudUser, SyncError> {
         if (!cloudAccount.configured) return Outcome.Failure(SyncError.NotSetUp)
-        syncing.withLock { marks.clear() }
-        return cloudAccount.signIn(googleIdToken)
+        return syncing.withLock { stored { marks.clear() } }.flatMap { cloudAccount.signIn(credential) }
     }
 
-    override suspend fun signOut(): Unit = syncing.withLock {
+    override suspend fun signOut(): Outcome<Unit, SyncError> = syncing.withLock {
         cloudAccount.signOut()
-        marks.clear()
+        stored { marks.clear() }
     }
 
     override suspend fun sync(): Outcome<Synced, SyncError> = syncing.withLock {
@@ -100,7 +109,10 @@ public class DefaultSyncStories(
             is Outcome.Failure -> return Outcome.Failure(SyncError.Storage(read.error))
             is Outcome.Success -> read.value
         }
-        val marked = marks.all()
+        val marked = when (val read = marks.all()) {
+            is Outcome.Failure -> return Outcome.Failure(SyncError.Storage(read.error))
+            is Outcome.Success -> read.value
+        }
         var synced = Synced()
         for (id in local.keys + remote.keys + marked.keys) {
             val step = StorySync(user, id, local[id], remote[id], marked[id])
@@ -164,7 +176,7 @@ public class DefaultSyncStories(
 
         private suspend fun send(): Outcome<Synced, SyncError> {
             val copy = local!!.copy
-            return cloud.write(user, id, copy).then { settle(copy.hash) }.map { Synced(sent = 1) }
+            return cloud.write(user, id, copy).flatMap { settle(copy.hash) }.map { Synced(sent = 1) }
         }
 
         private suspend fun bring(): Outcome<Synced, SyncError> {
@@ -178,48 +190,34 @@ public class DefaultSyncStories(
 
         /** Taken off the other phone: here it goes to the trash, where it can still be brought back. */
         private suspend fun takeOff(): Outcome<Synced, SyncError> =
-            stored { stories.trash(id) }.then { settle(null) }.map { Synced(removed = 1) }
+            stored { stories.trash(id) }.flatMap { settle(null) }.map { Synced(removed = 1) }
 
         private suspend fun bury(): Outcome<Synced, SyncError> =
-            cloud.bury(user, id).then { settle(null) }.map { Synced(removed = 1) }
+            cloud.bury(user, id).flatMap { settle(null) }.map { Synced(removed = 1) }
 
         /** Writes [their] story over the phone's, its log with it. */
         private suspend fun write(their: ArchivedStory, hash: String): Outcome<Unit, SyncError> =
             stored { stories.overwrite(their.story, their.playedAt) }
-                .then { stored { ledgers.replace(id, their.log) } }
-                .then { settle(hash) }
+                .flatMap { stored { ledgers.replace(id, their.log) } }
+                .flatMap { settle(hash) }
 
-        private suspend fun settle(hash: String?): Outcome<Unit, SyncError> {
-            if (hash == null) marks.forget(id) else marks.mark(id, hash)
-            return DONE
-        }
+        private suspend fun settle(hash: String?): Outcome<Unit, SyncError> =
+            stored { if (hash == null) marks.forget(id) else marks.mark(id, hash) }
     }
 
     private class Local(val archived: ArchivedStory, val copy: CloudCopy)
 
     private companion object {
-        val DONE: Outcome<Unit, SyncError> = Outcome.Success(Unit)
-
         fun hashOf(text: String): String = MessageDigest.getInstance("SHA-256")
             .digest(text.toByteArray(Charsets.UTF_8))
             .joinToString("") { "%02x".format(it) }
 
-        suspend fun stored(write: suspend () -> Outcome<Unit, StorageError>): Outcome<Unit, SyncError> =
+        /** Runs [write] on the phone's storage; its failure is the sync's. */
+        inline fun stored(write: () -> Outcome<Unit, StorageError>): Outcome<Unit, SyncError> =
             when (val written = write()) {
                 is Outcome.Failure -> Outcome.Failure(SyncError.Storage(written.error))
-                is Outcome.Success -> DONE
+                is Outcome.Success -> written
             }
-
-        inline fun <T> Outcome<Unit, SyncError>.then(next: () -> Outcome<T, SyncError>): Outcome<T, SyncError> =
-            when (this) {
-                is Outcome.Failure -> this
-                is Outcome.Success -> next()
-            }
-
-        inline fun <T, R> Outcome<T, SyncError>.map(transform: (T) -> R): Outcome<R, SyncError> = when (this) {
-            is Outcome.Failure -> this
-            is Outcome.Success -> Outcome.Success(transform(value))
-        }
 
         operator fun Synced.plus(other: Synced) = Synced(
             sent + other.sent,
