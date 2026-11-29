@@ -1,7 +1,11 @@
 package dev.opendungeon.feature.play.domain
 
+import dev.opendungeon.domain.assistant.StoryEdits
 import dev.opendungeon.domain.story.BeatId
+import dev.opendungeon.domain.story.SetupRevision
 import dev.opendungeon.domain.story.StoryId
+import dev.opendungeon.domain.story.StoryStyle
+import dev.opendungeon.domain.story.TurnMode
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
@@ -15,7 +19,7 @@ import kotlinx.coroutines.flow.StateFlow
  * A verb shows its result at once; if it cannot be kept, the state goes back and [outcomes] says why.
  */
 @Suppress("TooManyFunctions") // One verb per thing the player can do; grouping them would only hide that.
-public interface PlaySession {
+public interface PlaySession : StoryEdits {
 
     public val state: StateFlow<Play>
 
@@ -26,6 +30,9 @@ public interface PlaySession {
 
     /** The player's next turn, as typed. Ignored while a model writes. */
     public fun typeTurn(text: String)
+
+    /** How the next turn is meant: done, said, thought, or the story itself. Ignored while a model writes. */
+    public fun chooseMode(mode: TurnMode)
 
     /** Continue: the model writes the next beat, after the player's turn when they wrote one. */
     public fun advance()
@@ -51,14 +58,42 @@ public interface PlaySession {
     /** Closes the open composer, keeping nothing of it. */
     public fun cancel()
 
+    /**
+     * Writes every beat from now on in [style], with its note, until it is changed again. A blank note is none.
+     * Ignored while a model writes.
+     */
+    public fun setStyle(style: StoryStyle)
+
+    /**
+     * Revises the story's premise, tone, setting and limits as [revision] has them, for every beat from now on; the
+     * beats before were written under the setup as it was. Ignored while a model writes.
+     */
+    public fun reviseSetup(revision: SetupRevision)
+
+    /** Puts away the recap shown on return. */
+    public fun dismissRecap()
+
     /** Takes back the direction for the next beat. */
     public fun removeGuide()
 
     /** Stops the model writing. What it wrote so far is kept, and can be taken back. */
     public fun stop()
 
-    /** Takes back the last change a model or an edit made, as long as nothing changed since. */
+    /**
+     * Takes back the latest change to the beats, one at a time, back through the session: what a model wrote,
+     * an edit, a deletion, another version shown. The turn being typed and the direction stay as the player left
+     * them, unless they are as the change left them.
+     */
     public fun undo()
+
+    /** Makes the latest change taken back again, until a new change is made. */
+    public fun redo()
+
+    /** Shows the version of the last beat written before the one showing. */
+    public fun previousVersion()
+
+    /** Shows the version of the last beat written after the one showing; at the newest, writes another. */
+    public fun nextVersion()
 
     /** Asks again for what last failed. */
     public fun tryAgain()

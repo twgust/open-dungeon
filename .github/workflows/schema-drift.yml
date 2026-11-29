@@ -1,0 +1,25 @@
+name: Schema drift
+
+# OpenRouter ships schema changes without notice. Once a week, read its live catalog through the app's own DTOs and
+# fail when the app no longer reads it the way it should; see tools/drift/README.md.
+on:
+  schedule:
+    - cron: "17 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  drift:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v5
+      - name: Check OpenRouter's catalog against the app's DTOs
+        run: ./gradlew :tools:drift:run

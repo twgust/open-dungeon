@@ -1,5 +1,6 @@
 package dev.opendungeon.domain.story
 
+import dev.opendungeon.core.model.ModelId
 import dev.opendungeon.core.model.Outcome
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
@@ -8,6 +9,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
+import kotlin.time.Instant
 
 class BeginStoryTest {
 
@@ -26,12 +28,29 @@ class BeginStoryTest {
 
         override suspend fun save(story: Story): Outcome<Unit, StorageError> = Outcome.Success(Unit)
 
+        override suspend fun bring(story: Story, playedAt: Instant): Outcome<Boolean, StorageError> =
+            Outcome.Success(false)
+
+        override suspend fun overwrite(story: Story, playedAt: Instant): Outcome<Unit, StorageError> =
+            Outcome.Success(Unit)
+
         override fun observe(id: StoryId): Flow<Story?> = flowOf(null)
 
         override suspend fun updateCard(story: StoryId, card: Character): Outcome<Unit, StorageError> =
             Outcome.Success(Unit)
 
+        override suspend fun addPerson(story: StoryId, card: Character): Outcome<Unit, StorageError> =
+            Outcome.Success(Unit)
+
+        override suspend fun putLore(story: StoryId, card: LoreCard): Outcome<Unit, StorageError> =
+            Outcome.Success(Unit)
+
+        override suspend fun removeLore(story: StoryId, lore: LoreId): Outcome<Unit, StorageError> =
+            Outcome.Success(Unit)
+
         override suspend fun rename(id: StoryId, title: String): Outcome<Unit, StorageError> = Outcome.Success(Unit)
+
+        override suspend fun setModel(id: StoryId, model: ModelId?): Outcome<Unit, StorageError> = Outcome.Success(Unit)
 
         override suspend fun nameIfUntitled(id: StoryId, title: String): Outcome<Unit, StorageError> =
             Outcome.Success(Unit)

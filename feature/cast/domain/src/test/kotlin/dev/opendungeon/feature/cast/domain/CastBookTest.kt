@@ -299,5 +299,38 @@ class CastBookTest {
         assertNull(book.person(story.id, CharacterId("nobody"), null, false).first())
     }
 
+    @Test
+    fun `someone met in play is on the list and has a sheet, and writing their card keeps them`() = runTest {
+        val lina = CharacterId("lina")
+        logs.append(story.id, listOf(LedgerOp.Meet(OpId("m-lina"), Source.Scraper(noon), noon, lina, "Lina", null)))
+
+        val met = checkNotNull(book.people(story.id).first()).people.last()
+        assertEquals("Lina" to true, met.name to met.met)
+        assertEquals("Lina", book.person(story.id, lina, null, false).first()?.card?.name)
+
+        val text = CardText.of(Character(lina, name = "Lina")).copy(role = "Helga's niece", wants = "a summer away")
+        assertEquals(Outcome.Success(Unit), book.editCard(story.id, lina, text))
+
+        val kept = stories.stored(story.id)?.setup?.cast?.last()
+        assertEquals(Character(lina, role = "Helga's niece", name = "Lina", wants = "a summer away"), kept)
+        val row = checkNotNull(book.people(story.id).first()).people.last()
+        assertEquals("Helga's niece" to false, row.role to row.met)
+        assertEquals(1, book.people(story.id).first()?.people?.count { it.id == lina })
+    }
+
+    @Test
+    fun `someone added by the player joins the cast with a new id, and nobody is added from blanks`() = runTest {
+        assertEquals(Outcome.Success(null), book.addPerson(story.id, "  ", ""))
+        assertEquals(Outcome.Success(null), book.addPerson(StoryId("gone"), "Lina", ""))
+        assertEquals(emptyList(), stories.writes)
+
+        val added = book.addPerson(story.id, " Lina ", "")
+
+        assertEquals(Outcome.Success(CharacterId("new-1")), added)
+        val row = checkNotNull(book.people(story.id).first()).people.last()
+        assertEquals(Triple(CharacterId("new-1"), "Lina", null), Triple(row.id, row.name, row.role))
+        assertEquals(false, row.met)
+    }
+
     private fun PersonSheet?.now(): List<String?> = checkNotNull(this).now.map { it.value }
 }

@@ -2,6 +2,7 @@ package dev.opendungeon.domain.ledger
 
 import dev.opendungeon.domain.story.BeatId
 import dev.opendungeon.domain.story.CharacterId
+import dev.opendungeon.domain.story.LoreId
 
 @JvmInline
 public value class FactId(public val value: String)
@@ -29,7 +30,8 @@ public sealed interface Moment {
  *
  * A fact with a [property] is a property of the people it is [about]: their age, their looks, where they are,
  * what they carry. The label is the player's or the story's own word, never a fixed list, so it fits a galactic
- * emperor as well as a talking cat. A fact without one is something that happened or something known.
+ * emperor as well as a talking cat. A fact without one is something that happened or something known, and may
+ * concern places, things or lore the player keeps cards for.
  */
 public data class Fact(
     val id: FactId,
@@ -40,6 +42,8 @@ public data class Fact(
     val since: Moment = Moment.Start,
     val replaces: FactId? = null,
     val audience: Audience = Audience.Private,
+    /** The lore cards it is about, besides any people: the mill that burned, the ring that changed hands. */
+    val concerns: Set<LoreId> = emptySet(),
 ) {
     init {
         require(text.isNotBlank()) { "A fact says something" }

@@ -1,0 +1,138 @@
+package dev.opendungeon.data.backup
+
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonElement
+
+/*
+ * The backup file's shapes, apart from the domain's and from the database's, so either can change without breaking
+ * a backup the player keeps. Every name below stays as written; a new field gets a default, so an older backup still
+ * reads. Enum values are written as the fixed names in ArchiveNames.
+ */
+
+@Serializable
+internal data class ArchiveBody(
+    /** Always [FORMAT]: what tells this app's backup from any other JSON. */
+    val format: String,
+    val version: Int,
+    val madeAt: Long,
+    val stories: List<JsonElement>,
+) {
+    companion object {
+        const val FORMAT = "open-dungeon-backup"
+
+        /** The version this app writes. A backup with a higher one is from a newer app, and is not read. */
+        const val VERSION = 1
+    }
+}
+
+/** One story on its own, with the version of the format it was written in. */
+@Serializable
+internal data class StoryRecord(val version: Int, val story: StoryBody)
+
+@Serializable
+internal data class StoryBody(
+    val id: String,
+    val title: String? = null,
+    val model: String? = null,
+    val playedAt: Long,
+    val setup: SetupBody,
+    val beats: List<BeatBody>,
+    val guide: String? = null,
+    val unsent: UnsentBody = UnsentBody(),
+    val style: StyleBody = StyleBody(),
+    /** USD as a plain decimal. */
+    val spent: String = "0",
+    val revisedAfter: String? = null,
+    val log: List<OpRecord> = emptyList(),
+)
+
+@Serializable
+internal data class SetupBody(
+    val genres: List<PhraseBody> = emptyList(),
+    val twist: PhraseBody? = null,
+    val protagonist: PersonBody? = null,
+    val tone: PhraseBody? = null,
+    val setting: PhraseBody? = null,
+    val premise: PhraseBody? = null,
+    val limits: LimitsBody = LimitsBody(),
+    val cast: List<PersonBody> = emptyList(),
+    val lore: List<LoreBody> = emptyList(),
+)
+
+@Serializable
+internal data class PhraseBody(val text: String, val own: Boolean = false)
+
+@Serializable
+internal data class LimitsBody(
+    val desire: String = ArchiveNames.DEFAULT_DESIRE,
+    val violence: String = ArchiveNames.DEFAULT_VIOLENCE,
+    val note: String? = null,
+)
+
+@Serializable
+internal data class PersonBody(
+    val id: String,
+    val role: String? = null,
+    val name: String? = null,
+    val properties: List<PropertyBody> = emptyList(),
+    val personality: List<String> = emptyList(),
+    val wants: String? = null,
+    val flaw: String? = null,
+    val goodAt: String? = null,
+    val voice: VoiceBody = VoiceBody(),
+    val habits: List<HabitBody> = emptyList(),
+    val features: List<FeatureBody> = emptyList(),
+    val secret: SecretBody? = null,
+)
+
+@Serializable
+internal data class PropertyBody(val label: String, val value: String)
+
+@Serializable
+internal data class VoiceBody(
+    val style: String? = null,
+    val examples: List<String> = emptyList(),
+    val tics: List<String> = emptyList(),
+    val neverSays: List<String> = emptyList(),
+)
+
+@Serializable
+internal data class HabitBody(val behaviour: String, val trigger: String? = null)
+
+@Serializable
+internal data class FeatureBody(val text: String, val pinned: Boolean = false)
+
+/** [sealed] for a secret only the story reads. */
+@Serializable
+internal data class SecretBody(val text: String, val sealed: Boolean)
+
+@Serializable
+internal data class LoreBody(val id: String, val kind: String, val name: String, val description: String? = null)
+
+@Serializable
+internal data class BeatBody(
+    val id: String,
+    val kind: String,
+    val text: String,
+    val mode: String? = null,
+    val takes: List<String> = emptyList(),
+    val cost: String? = null,
+)
+
+@Serializable
+internal data class UnsentBody(val turn: String = "", val mode: String? = null, val composer: ComposerBody? = null)
+
+@Serializable
+internal data class ComposerBody(val kind: String, val text: String, val beat: String? = null)
+
+@Serializable
+internal data class StyleBody(
+    val length: String? = null,
+    val dialogue: String? = null,
+    val pace: String? = null,
+    val note: String? = null,
+)
+
+/** A ledger op: its id, and its body as the ledger's own JSON. */
+@Serializable
+internal data class OpRecord(val id: String, val op: JsonElement)

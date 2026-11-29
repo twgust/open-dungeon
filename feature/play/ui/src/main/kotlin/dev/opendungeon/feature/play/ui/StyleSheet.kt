@@ -1,0 +1,184 @@
+package dev.opendungeon.feature.play.ui
+
+import androidx.annotation.StringRes
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.BottomSheetDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
+import androidx.compose.ui.unit.sp
+import dev.opendungeon.core.designsystem.Paper
+import dev.opendungeon.core.designsystem.component.ChoicePill
+import dev.opendungeon.core.designsystem.component.GhostTextButton
+import dev.opendungeon.core.designsystem.component.PaperField
+import dev.opendungeon.core.designsystem.component.SheetButton
+import dev.opendungeon.domain.story.StoryStyle
+import dev.opendungeon.feature.play.domain.ModelLine
+
+/**
+ * How the story's beats are written, on a sheet from the bottom: the model that writes them, their length, how much is
+ * talk, the pace, and the player's standing note. Nothing changes until it is kept; [onModel] leaves to choose the
+ * model, the sheet's other changes put away.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun StyleSheet(
+    style: StoryStyle,
+    model: ModelLine?,
+    onKeep: (StoryStyle) -> Unit,
+    onModel: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val colors = Paper.colors
+    var length by rememberSaveable { mutableStateOf(style.length) }
+    var dialogue by rememberSaveable { mutableStateOf(style.dialogue) }
+    var pace by rememberSaveable { mutableStateOf(style.pace) }
+    val note = rememberTextFieldState(style.note.orEmpty())
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        containerColor = colors.card,
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        dragHandle = { BottomSheetDefaults.DragHandle(color = colors.hairline) },
+    ) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(start = 28.dp, end = 28.dp, bottom = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Text(
+                stringResource(R.string.play_style_title),
+                style = Paper.type.cardName.copy(fontSize = 30.sp, lineHeight = 1.1.em),
+                color = colors.ink,
+                modifier = Modifier.semantics { heading() },
+            )
+            Text(stringResource(R.string.play_style_help), style = Paper.type.caption, color = colors.muted)
+            ModelChoice(model, onModel)
+            Choices(R.string.play_style_length, StoryStyle.Length.entries, length, { it.label() }) { length = it }
+            Choices(R.string.play_style_dialogue, StoryStyle.Dialogue.entries, dialogue, { it.label() }) {
+                dialogue = it
+            }
+            Choices(R.string.play_style_pace, StoryStyle.Pace.entries, pace, { it.label() }) { pace = it }
+            val noteLabel = stringResource(R.string.play_style_note)
+            Text(noteLabel, style = Paper.type.label, color = colors.muted, modifier = Modifier.padding(top = 8.dp))
+            PaperField(
+                state = note,
+                label = noteLabel,
+                placeholder = stringResource(R.string.play_style_note_hint),
+                style = Paper.type.body.copy(lineHeight = 1.4.em),
+                maxLength = StoryStyle.MAX_NOTE_LENGTH,
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp, max = 132.dp),
+            )
+            Row(
+                Modifier.fillMaxWidth().padding(top = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End),
+            ) {
+                SheetButton(stringResource(R.string.play_cancel), onClick = onDismiss)
+                SheetButton(
+                    stringResource(R.string.play_style_keep),
+                    onClick = { onKeep(StoryStyle(length, dialogue, pace, note.text.toString())) },
+                    ink = true,
+                )
+            }
+        }
+    }
+}
+
+/** The model that writes the story, and whose choice it is, with the way to choose another for this story. */
+@Composable
+private fun ModelChoice(model: ModelLine?, onModel: () -> Unit) {
+    val colors = Paper.colors
+    Column(Modifier.padding(top = 8.dp)) {
+        Text(stringResource(R.string.play_style_model), style = Paper.type.label, color = colors.muted)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(
+                    model?.name ?: stringResource(R.string.play_style_model_none),
+                    style = Paper.type.cardText,
+                    color = colors.ink,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (model != null) {
+                    Text(
+                        stringResource(
+                            if (model.own) R.string.play_style_model_own else R.string.play_style_model_every,
+                        ),
+                        style = Paper.type.caption,
+                        color = colors.muted,
+                    )
+                }
+            }
+            GhostTextButton(stringResource(R.string.play_style_model_change), onClick = onModel)
+        }
+    }
+}
+
+/** One knob: its name, then a pill per setting, the one in use picked. */
+@Composable
+internal fun <T> Choices(
+    @StringRes title: Int,
+    options: List<T>,
+    picked: T,
+    label: (T) -> Int,
+    onPick: (T) -> Unit,
+) {
+    Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(stringResource(title), style = Paper.type.label, color = Paper.colors.muted)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            options.forEach { option ->
+                ChoicePill(
+                    stringResource(label(option)),
+                    picked = option == picked,
+                    onClick = { onPick(option) },
+                    style = Paper.type.button,
+                )
+            }
+        }
+    }
+}
+
+private fun StoryStyle.Length.label(): Int = when (this) {
+    StoryStyle.Length.Short -> R.string.play_style_short
+    StoryStyle.Length.Medium -> R.string.play_style_medium
+    StoryStyle.Length.Long -> R.string.play_style_long
+}
+
+private fun StoryStyle.Dialogue.label(): Int = when (this) {
+    StoryStyle.Dialogue.Sparse -> R.string.play_style_sparse
+    StoryStyle.Dialogue.Balanced -> R.string.play_style_balanced
+    StoryStyle.Dialogue.Rich -> R.string.play_style_rich
+}
+
+private fun StoryStyle.Pace.label(): Int = when (this) {
+    StoryStyle.Pace.Slow -> R.string.play_style_slow
+    StoryStyle.Pace.Steady -> R.string.play_style_steady
+    StoryStyle.Pace.Brisk -> R.string.play_style_brisk
+}

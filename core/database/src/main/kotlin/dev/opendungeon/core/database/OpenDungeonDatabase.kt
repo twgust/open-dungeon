@@ -18,9 +18,12 @@ import dev.opendungeon.core.database.play.BeatEntity
 import dev.opendungeon.core.database.play.StoryCharacterEntity
 import dev.opendungeon.core.database.play.StoryDao
 import dev.opendungeon.core.database.play.StoryEntity
+import dev.opendungeon.core.database.play.StoryLoreEntity
 import dev.opendungeon.core.database.story.DraftCharacterEntity
 import dev.opendungeon.core.database.story.StoryDraftDao
 import dev.opendungeon.core.database.story.StoryDraftEntity
+import dev.opendungeon.core.database.sync.SyncMarkDao
+import dev.opendungeon.core.database.sync.SyncMarkEntity
 
 /**
  * The app's one on-device database. Tables mirror storage needs, not domain types: the data modules
@@ -40,10 +43,12 @@ import dev.opendungeon.core.database.story.StoryDraftEntity
         ModelTuningEntity::class,
         StoryEntity::class,
         StoryCharacterEntity::class,
+        StoryLoreEntity::class,
         BeatEntity::class,
         LedgerOpEntity::class,
+        SyncMarkEntity::class,
     ],
-    version = 7,
+    version = 8,
     exportSchema = true,
     autoMigrations = [
         // 2 adds the model catalog, the chosen model and tunings: new tables only.
@@ -59,6 +64,12 @@ import dev.opendungeon.core.database.story.StoryDraftEntity
         // 7 adds each card's properties, voice, habits and looks in one nullable column, and the ledger log as a
         // new table: rows from before it read their old columns, and stories begun before it start with an empty log.
         AutoMigration(from = 6, to = 7),
+        // 8 adds how each turn and the unsent turn are meant, the versions of a beat written again, and each story's
+        // style and author's note: nullable columns, so every earlier turn reads as done, every earlier beat as
+        // written once, and every earlier story as written in the default style with no note. It also adds each
+        // story's lore cards as a new table, what writing cost, and where the setup was last revised, and the marks of
+        // what was last in step with the cloud as a new table, so nothing has synced yet.
+        AutoMigration(from = 7, to = 8),
     ],
 )
 @TypeConverters(StorageConverters::class)
@@ -74,6 +85,8 @@ public abstract class OpenDungeonDatabase : RoomDatabase() {
     public abstract fun storyDao(): StoryDao
 
     public abstract fun ledgerDao(): LedgerDao
+
+    public abstract fun syncMarkDao(): SyncMarkDao
 
     public companion object {
         public const val FILE_NAME: String = "open-dungeon.db"

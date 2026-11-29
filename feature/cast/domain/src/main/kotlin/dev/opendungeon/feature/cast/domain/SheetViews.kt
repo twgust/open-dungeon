@@ -37,12 +37,30 @@ internal object SheetViews {
                     .joinToString(" · ") { it.fact.text }
                     .ifEmpty { null },
                 changed = now.count { it.source != Source.Creation },
+                met = person.id in read.met,
             )
         }
         // Only what someone's sheet shows, so the count never names a check there is nowhere to settle.
         val people = read.story.setup.people.map { it.id }
         val checks = ledger.checks.count { check -> people.any { check.concerns(it) } }
-        return PeopleSheet(read.story.id, read.story.title, rows, checks)
+        return PeopleSheet(read.story.id, read.story.title, rows, checks, lore(read))
+    }
+
+    /** Each card with the facts that concern it which the player's character knows, unsure ones included. */
+    private fun lore(read: StoryLedger): List<LoreRow> {
+        val ledger = read.ledger
+        val known = ledger.entries.filter { entry ->
+            entry.fact.concerns.isNotEmpty() && ledger.knows(read.you, entry.id, includeUnsure = true)
+        }
+        return read.story.setup.lore.map { card ->
+            LoreRow(
+                card = card,
+                facts = known.filter { card.id in it.fact.concerns }.map { entry ->
+                    val until = entry.until?.let(::mark)
+                    LoreFact(entry.id, entry.fact.text, mark(entry.since), until, entry.source.author())
+                },
+            )
+        }
     }
 
     /** [person]'s sheet at the point of order [at], or now when [at] is `null`; `null` when they are not in it. */

@@ -5,19 +5,29 @@ import dev.opendungeon.core.database.play.StoredStory
 import dev.opendungeon.core.database.play.StoryCharacterEntity
 import dev.opendungeon.core.database.play.StoryEntity
 import dev.opendungeon.core.database.play.StoryListing
+import dev.opendungeon.core.database.play.StoryLoreEntity
 import dev.opendungeon.core.database.play.StoryProgress
+import dev.opendungeon.core.model.ModelId
 import dev.opendungeon.domain.story.Beat
 import dev.opendungeon.domain.story.BeatId
 import dev.opendungeon.domain.story.Character
 import dev.opendungeon.domain.story.CharacterId
 import dev.opendungeon.domain.story.Composer
 import dev.opendungeon.domain.story.ContentLimits
+import dev.opendungeon.domain.story.LoreCard
+import dev.opendungeon.domain.story.LoreId
+import dev.opendungeon.domain.story.LoreKind
+import dev.opendungeon.domain.story.Phrase
+import dev.opendungeon.domain.story.Secret
 import dev.opendungeon.domain.story.Story
 import dev.opendungeon.domain.story.StoryId
 import dev.opendungeon.domain.story.StorySetup
+import dev.opendungeon.domain.story.StoryStyle
 import dev.opendungeon.domain.story.StorySummary
+import dev.opendungeon.domain.story.TurnMode
 import dev.opendungeon.domain.story.Unsent
 import dev.opendungeon.domain.story.Voice
+import java.math.BigDecimal
 import kotlin.time.Instant
 
 /*
@@ -30,7 +40,35 @@ internal fun Story.toStored(updatedAt: Long): StoredStory = StoredStory(
     characters = listOfNotNull(setup.protagonist?.toEntity(id, StorySlot.PROTAGONIST, position = 0)) +
         setup.cast.mapIndexed { index, person -> person.toEntity(id, StorySlot.CAST, position = index) },
     beats = beatEntities(),
+    lore = setup.lore.mapIndexed { index, card -> card.toEntity(id, position = index) },
 )
+
+internal fun LoreCard.toEntity(story: StoryId, position: Int) = StoryLoreEntity(
+    id = id.value,
+    storyId = story.value,
+    position = position,
+    kind = kind.storageName,
+    name = name,
+    description = description,
+)
+
+/** A card whose name was blanked outside the app cannot be built, so it is left out rather than fail the story. */
+private fun StoryLoreEntity.toCard(): LoreCard? = name.takeIf(String::isNotBlank)?.let {
+    LoreCard(
+        id = LoreId(id),
+        kind = LoreKind.entries.firstOrNull { kind -> kind.storageName == this.kind } ?: LoreKind.Lore,
+        name = it,
+        description = description?.takeIf(String::isNotBlank),
+    )
+}
+
+private val LoreKind.storageName: String
+    get() = when (this) {
+        LoreKind.Place -> "place"
+        LoreKind.Thing -> "thing"
+        LoreKind.Group -> "group"
+        LoreKind.Lore -> "lore"
+    }
 
 internal fun Story.toEntity(updatedAt: Long): StoryEntity {
     val progress = toProgress(updatedAt)
@@ -46,7 +84,15 @@ internal fun Story.toEntity(updatedAt: Long): StoryEntity {
         limitViolence = setup.limits.violence.storageName,
         limitNote = setup.limits.note,
         guide = progress.guide,
+        modelId = model?.value,
         unsentTurn = progress.unsentTurn,
+        unsentMode = progress.unsentMode,
+        styleLength = progress.styleLength,
+        styleDialogue = progress.styleDialogue,
+        stylePace = progress.stylePace,
+        authorNote = progress.authorNote,
+        spent = progress.spent,
+        revisedAfter = progress.revisedAfter,
         composerKind = progress.composerKind,
         composerText = progress.composerText,
         composerBeatId = progress.composerBeatId,
@@ -59,8 +105,24 @@ internal fun Story.toProgress(updatedAt: Long): StoryProgress {
     val composer = unsent.composer
     return StoryProgress(
         id = id.value,
+        premiseText = setup.premise?.text,
+        premiseOwn = setup.premise?.let { it is Phrase.Own },
+        toneText = setup.tone?.text,
+        toneOwn = setup.tone?.let { it is Phrase.Own },
+        settingText = setup.setting?.text,
+        settingOwn = setup.setting?.let { it is Phrase.Own },
+        limitDesire = setup.limits.desire.storageName,
+        limitViolence = setup.limits.violence.storageName,
+        limitNote = setup.limits.note,
+        revisedAfter = revisedAfter?.value,
         guide = guide,
         unsentTurn = unsent.turn,
+        unsentMode = unsent.mode.storageName,
+        styleLength = LENGTHS.getValue(style.length),
+        styleDialogue = DIALOGUES.getValue(style.dialogue),
+        stylePace = PACES.getValue(style.pace),
+        authorNote = style.note,
+        spent = spent.takeIf { it.signum() > 0 }?.toPlainString(),
         composerKind = composer?.storageName,
         composerText = composer?.text,
         composerBeatId = (composer as? Composer.Edit)?.beat?.value,
@@ -77,7 +139,16 @@ internal fun StoryListing.toSummary() = StorySummary(
 )
 
 internal fun Story.beatEntities(): List<BeatEntity> = beats.mapIndexed { index, beat ->
-    BeatEntity(id = beat.id.value, storyId = id.value, position = index, kind = beat.kind.storageName, text = beat.text)
+    BeatEntity(
+        id = beat.id.value,
+        storyId = id.value,
+        position = index,
+        kind = beat.kind.storageName,
+        text = beat.text,
+        mode = beat.mode.takeIf { beat.kind == Beat.Kind.Turn }?.storageName,
+        takes = beat.takes.ifEmpty { null },
+        cost = beat.cost?.toPlainString(),
+    )
 }
 
 /**
@@ -104,10 +175,21 @@ internal fun StoredStory.toDomain(): Story? {
             ),
             premise = story.premise?.toPhrase(),
             cast = bySlot[StorySlot.CAST].orEmpty().map { it.toCharacter() },
+            lore = lore.sortedBy(StoryLoreEntity::position).mapNotNull { it.toCard() },
         ),
         beats = beats,
         guide = story.guide,
-        unsent = Unsent(turn = story.unsentTurn, composer = composerOf(beats)),
+        unsent = Unsent(turn = story.unsentTurn, mode = modeOf(story.unsentMode), composer = composerOf(beats)),
+        style = StoryStyle(
+            length = LENGTHS.read(story.styleLength, StoryStyle.Length.Medium),
+            dialogue = DIALOGUES.read(story.styleDialogue, StoryStyle.Dialogue.Balanced),
+            pace = PACES.read(story.stylePace, StoryStyle.Pace.Steady),
+            note = story.authorNote?.takeIf(String::isNotBlank),
+        ),
+        model = story.modelId?.let(::ModelId),
+        spent = amountOf(story.spent) ?: BigDecimal.ZERO,
+        // The mark goes with the beat it follows: once that beat is gone, nothing marks where the revision was.
+        revisedAfter = story.revisedAfter?.let(::BeatId)?.takeIf { id -> beats.any { it.id == id } },
     )
 }
 
@@ -126,7 +208,7 @@ private fun StoredStory.composerOf(beats: List<Beat>): Composer? {
     }
 }
 
-private object StorySlot {
+internal object StorySlot {
     const val PROTAGONIST = "protagonist"
     const val CAST = "cast"
 }
@@ -150,11 +232,49 @@ private val Beat.Kind.storageName: String
     }
 
 /** An unknown kind is read as the player's own words, so a model can never be asked to write it again. */
-private fun BeatEntity.toBeat() = Beat(
-    id = BeatId(id),
-    kind = Beat.Kind.entries.firstOrNull { it.storageName == kind } ?: Beat.Kind.Turn,
-    text = text,
+private fun BeatEntity.toBeat(): Beat {
+    val kind = Beat.Kind.entries.firstOrNull { it.storageName == kind } ?: Beat.Kind.Turn
+    // Versions that do not hold the text shown, or hold one twice, are read as best they can be rather than crash.
+    val versions = takes.orEmpty().distinct().takeIf { text in it && it.size > 1 }.orEmpty()
+    val mode = if (kind == Beat.Kind.Turn) modeOf(mode) else TurnMode.Do
+    return Beat(BeatId(id), kind, text, mode, versions, cost = amountOf(cost))
+}
+
+/** A stored amount, or `null` for none; one that is not a price is read as none rather than crash. */
+private fun amountOf(stored: String?): BigDecimal? = stored?.toBigDecimalOrNull()?.takeIf { it.signum() >= 0 }
+
+private val TurnMode.storageName: String
+    get() = when (this) {
+        TurnMode.Do -> "do"
+        TurnMode.Say -> "say"
+        TurnMode.Think -> "think"
+        TurnMode.Story -> "story"
+    }
+
+private val LENGTHS = mapOf(
+    StoryStyle.Length.Short to "short",
+    StoryStyle.Length.Medium to "medium",
+    StoryStyle.Length.Long to "long",
 )
+
+private val DIALOGUES = mapOf(
+    StoryStyle.Dialogue.Sparse to "sparse",
+    StoryStyle.Dialogue.Balanced to "balanced",
+    StoryStyle.Dialogue.Rich to "rich",
+)
+
+private val PACES = mapOf(
+    StoryStyle.Pace.Slow to "slow",
+    StoryStyle.Pace.Steady to "steady",
+    StoryStyle.Pace.Brisk to "brisk",
+)
+
+/** The value stored as [name]; none, or one this version does not know, reads as [default]. */
+private fun <T> Map<T, String>.read(name: String?, default: T): T =
+    entries.firstOrNull { it.value == name }?.key ?: default
+
+/** No mode, or one this version does not know, reads as done: what every turn was before modes. */
+private fun modeOf(stored: String?): TurnMode = TurnMode.entries.firstOrNull { it.storageName == stored } ?: TurnMode.Do
 
 /** This row with [card] written over it, keeping how they started: their properties and secret. */
 internal fun StoryCharacterEntity.withCard(card: Character): StoryCharacterEntity {
@@ -162,6 +282,10 @@ internal fun StoryCharacterEntity.withCard(card: Character): StoryCharacterEntit
     return card.copy(id = stored.id, properties = stored.properties, secret = stored.secret)
         .toEntity(StoryId(storyId), slot, position)
 }
+
+/** This person as the cast's newest member: how they started is left out, since they did not start with the story. */
+internal fun Character.newcomerEntity(storyId: StoryId, position: Int): StoryCharacterEntity =
+    copy(properties = emptyList(), secret = Secret.None).toEntity(storyId, StorySlot.CAST, position)
 
 private fun Character.toEntity(storyId: StoryId, slot: String, position: Int) = StoryCharacterEntity(
     id = id.value,

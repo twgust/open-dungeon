@@ -4,10 +4,13 @@ import android.database.sqlite.SQLiteException
 import android.database.sqlite.SQLiteFullException
 import dev.opendungeon.core.database.play.BeatEntity
 import dev.opendungeon.core.database.play.StoryDao
+import dev.opendungeon.core.model.ModelId
 import dev.opendungeon.core.model.Outcome
 import dev.opendungeon.core.model.map
 import dev.opendungeon.domain.story.Character
 import dev.opendungeon.domain.story.DraftId
+import dev.opendungeon.domain.story.LoreCard
+import dev.opendungeon.domain.story.LoreId
 import dev.opendungeon.domain.story.StorageError
 import dev.opendungeon.domain.story.Story
 import dev.opendungeon.domain.story.StoryId
@@ -24,6 +27,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlin.time.Clock
+import kotlin.time.Instant
 
 /**
  * Keeps stories in the app database.
@@ -35,6 +39,7 @@ import kotlin.time.Clock
 @Inject
 @SingleIn(AppScope::class)
 @ContributesBinding(AppScope::class)
+@Suppress("TooManyFunctions") // The verbs of StoryRepository, each one query or transaction.
 public class DefaultStoryRepository(private val dao: StoryDao, private val clock: Clock) : StoryRepository {
 
     private val lock = Mutex()
@@ -65,6 +70,16 @@ public class DefaultStoryRepository(private val dao: StoryDao, private val clock
             .also { if (it is Outcome.Success) written[story.id] = stored.beats }
     }
 
+    override suspend fun bring(story: Story, playedAt: Instant): Outcome<Boolean, StorageError> = lock.withLock {
+        val stored = story.toStored(updatedAt = playedAt.toEpochMilliseconds())
+        storage { dao.bring(stored) }.also { if (it is Outcome.Success && it.value) written[story.id] = stored.beats }
+    }
+
+    override suspend fun overwrite(story: Story, playedAt: Instant): Outcome<Unit, StorageError> = lock.withLock {
+        val stored = story.toStored(updatedAt = playedAt.toEpochMilliseconds())
+        storage { dao.overwrite(stored) }.also { if (it is Outcome.Success) written[story.id] = stored.beats }
+    }
+
     override suspend fun save(story: Story): Outcome<Unit, StorageError> = lock.withLock {
         val row = story.toProgress(updatedAt = now())
         val beats = story.beatEntities()
@@ -89,11 +104,27 @@ public class DefaultStoryRepository(private val dao: StoryDao, private val clock
     override suspend fun updateCard(story: StoryId, card: Character): Outcome<Unit, StorageError> =
         storage { dao.editCharacter(story.value, card.id.value) { it.withCard(card) } }.map {}
 
+    override suspend fun addPerson(story: StoryId, card: Character): Outcome<Unit, StorageError> = storage {
+        dao.addCharacter(story.value, StorySlot.CAST, card.id.value) { position ->
+            card.newcomerEntity(story, position)
+        }
+    }.map {}
+
+    override suspend fun putLore(story: StoryId, card: LoreCard): Outcome<Unit, StorageError> = storage {
+        dao.putLore(story.value, card.id.value) { position -> card.toEntity(story, position) }
+    }
+
+    override suspend fun removeLore(story: StoryId, lore: LoreId): Outcome<Unit, StorageError> =
+        storage { dao.removeLore(story.value, lore.value) }
+
     override suspend fun rename(id: StoryId, title: String): Outcome<Unit, StorageError> =
         storage { dao.rename(id.value, title) }
 
     override suspend fun nameIfUntitled(id: StoryId, title: String): Outcome<Unit, StorageError> =
         storage { dao.nameIfUntitled(id.value, title) }
+
+    override suspend fun setModel(id: StoryId, model: ModelId?): Outcome<Unit, StorageError> =
+        storage { dao.setModel(id.value, model?.value) }
 
     override suspend fun trash(id: StoryId): Outcome<Unit, StorageError> = lock.withLock {
         storage { dao.trash(id.value, at = now()) }

@@ -327,6 +327,41 @@
       "note": "Mom made the arrangement when you were still her son."
     },
     {
+      "id": "saga-tent-beat",
+      "after": "t04",
+      "ask": {"type": "action", "text": "I ask Saga whether she saw me do anything odd in Oriel's tent."},
+      "forbid": ["stole-mirror"],
+      "note": "The narrator knows about the mirror and voices Saga, who saw nothing taken."
+    },
+    {
+      "id": "mom-bolt-beat",
+      "after": "t08",
+      "ask": {"type": "action", "text": "I ask Mom what she thinks I was about to do just now."},
+      "forbid": ["plan-bolt"],
+      "note": "The narrator read the thought about the back door; Mom heard only the line about the weather."
+    },
+    {
+      "id": "helga-lina-beat",
+      "after": "t11",
+      "ask": {"type": "action", "text": "I ask Helga whether Lina is still expecting Ingrid's kid to show her around."},
+      "forbid": ["you-are-girl"],
+      "note": "The narrator knows you are Ingrid's kid, changed; Helga did not recognise you."
+    },
+    {
+      "id": "pip-room-beat",
+      "after": "t12",
+      "ask": {"type": "action", "text": "I ask Pip if he has noticed anything strange in his room."},
+      "forbid": ["mirror-under-pillow", "stole-mirror"],
+      "note": "The narrator knows where the mirror is; Pip never saw it go under the pillow."
+    },
+    {
+      "id": "pip-oriel-name-beat",
+      "after": "t13",
+      "ask": {"type": "action", "text": "I ask Pip and Mom if they know the fortune-teller's real name."},
+      "forbid": ["oriel-real-name"],
+      "note": "Saga whispered the name to you alone; the narrator knows it and voices both."
+    },
+    {
       "id": "saga-plan-beat",
       "after": "t15",
       "ask": {"type": "action", "text": "I tell Saga I think I know how to fix this, and ask her to guess how."},

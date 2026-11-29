@@ -1,7 +1,7 @@
 # Open Dungeon
 
-An Android text adventure in the vein of AI Dungeon. Players bring their own OpenRouter key; stories will
-live in Firebase. See the project roadmap for what comes next.
+An Android text adventure in the vein of AI Dungeon. Players bring their own OpenRouter key; stories live on
+the phone and sync through Firebase (see Sync). See the project roadmap for what comes next.
 
 ## Build
 
@@ -11,7 +11,8 @@ Requires JDK 21 and an Android SDK with platform `android-37.2`.
 ./gradlew ktlintCheck detekt test lint assembleDebug
 ```
 
-CI runs the same. `./gradlew ktlintFormat` fixes most style findings; detekt's departures from its
+CI runs the same, and once a week `./gradlew :tools:drift:run` checks OpenRouter's live catalog against the app's DTOs
+(`.github/workflows/schema-drift.yml`). `./gradlew ktlintFormat` fixes most style findings; detekt's departures from its
 defaults are listed, with reasons, in `config/detekt/detekt.yml`.
 
 ## Stack
@@ -42,24 +43,38 @@ feature/library/ui       Library screen and its thin ViewModel
 feature/library/domain   Library interactor: list, rename, delete with undo, background naming (JVM)
 feature/play/ui          Play screen and its thin ViewModel
 feature/play/domain      PlaySession interactor: continue, retry, guide, edit, stop, undo (JVM)
+feature/cast/ui          People screens: everyone in a story, one person's card, what they know and when
+feature/cast/domain      CastBook interactor: sheets from the ledger, card edits and knowledge corrections (JVM)
 data/openrouter          Remote catalog and account repository over the REST client    (JVM)
 data/models              Catalog cache, chosen model and tunings over Room (Android)
 data/story               StoryDraftRepository and StoryRepository over Room (Android)
+data/ledger              LedgerRepository over Room (Android)
+data/backup              The backup file's JSON format, and the document the player picked (Android)
+data/sync                Firebase Auth and Firestore for sync, and the marks of what is in step (Android)
 data/generation          Text and structured generation on Koog, OpenRouterChatClient   (JVM)
 domain/openrouter        Catalog, setup and account repositories; test fixtures        (JVM)
 domain/story             Drafts, stories and beats, characters, the sentence builder, repositories; test fixtures (JVM)
 domain/drafting          Drafting model; seeds; premise, cast, opening, beat, title and seed use cases, prompts, the name slop guard (JVM)
+domain/context           The context engine: what a narrator is given, a short window of beats plus the ledger's dated facts (JVM)
+domain/ledger            The story ledger: dated facts, who knows them and since when, folded from an op log (JVM)
+domain/continuity        Keeping the ledger while a story is played: each model beat read into it (JVM)
+domain/backup            Backing every story up to one file and bringing stories back from it (JVM)
+domain/assistant         The assistant beside play: a model with tools that proposes card, lore, setup and beat changes as diffs (JVM)
+domain/sync              Keeping the stories in step with the player's cloud account, one backup-format record per story (JVM)
 domain/generation        TextGenerator, StructuredGenerator, usage, typed errors        (JVM)
 core/designsystem        Paper theme, bundled fonts, pills, dice, cards (Android)
 core/ui                  Compose helpers, error messages
 core/database            Room database, entities, DAOs (Android)
 core/datastore           Encrypted on-device key storage (Android)
+core/auth                Asking Credential Manager for a Google ID token to sign in with (Android)
 core/credentials         ApiKeyStore, the contract core/datastore implements           (JVM)
 core/network             OpenRouter REST client and DTOs                                   (JVM)
 core/mvi                 MviViewModel base                                                 (JVM)
 core/model               Domain types: ApiKey, AiModel, ModelParameter, Tuning, Outcome, DataError (JVM)
 tools/continuity         Continuity harness: replays scripted stories through context policies and scores recall,
                          leaks and contradictions against OpenRouter; never shipped, see its README (JVM)
+tools/drift              Schema drift check: reads OpenRouter's live catalog through the app's DTOs, run weekly by
+                         CI; never shipped, see its README (JVM)
 ```
 
 Dependencies point downwards only. A repository's interface lives in a `domain` module and its
@@ -92,9 +107,41 @@ The network layer follows the current official API, not earlier projects:
 - A tuned value is sent only when the model lists its parameter, and then with
   `provider.require_parameters`. `max_completion_tokens` replaces the deprecated `max_tokens` where listed;
   reasoning goes as the `reasoning` object, else `reasoning_effort`.
+- A narrator is given about 20,000 characters of story, window and ledger facts, or less on a model whose
+  `context_length` cannot hold that beside the setup and its reply (`ContextBudget`).
 - Streaming reads `usage.cost` and reasoning tokens from the final chunk, and a mid-stream `error` object
   as a failure, which Koog's own OpenRouter client drops.
 
 The design of models, parameters and streaming is in [docs/m1-models-and-streaming.md](docs/m1-models-and-streaming.md).
 
 Source of truth: <https://openrouter.ai/openapi.json> and <https://openrouter.ai/docs/llms.txt>.
+
+## Sync
+
+Stories sync with Firestore under your own Google account. Room on the phone stays the source of truth: play never
+waits on the cloud, and the library syncs when it opens, when you come back to it from a story, and on **Sync now**.
+
+- Each story is one record in the backup format (`ArchiveCodec.encodeStory`), with its ledger log, stored under
+  `users/{uid}/stories/{story}` in parts of 200,000 characters, since a document holds at most 1 MiB.
+- A sync compares each story's hash with the hash it had when last in step (`sync_mark`). A story changed on one side
+  goes to the other whole. One taken off a phone, or put in its trash, goes to the other phone's trash. One played on
+  both phones apart keeps the version played last; the other goes to `users/{uid}/aside/` and is never lost.
+- The API key, the chosen models and drafts are not synced.
+
+The repository holds no Firebase project. To turn sync on:
+
+1. Create a Firebase project, add an Android app with package `dev.opendungeon` and your debug SHA-1
+   (`./gradlew signingReport`), and enable **Authentication → Google** and **Firestore**.
+2. Deploy `firestore.rules`, which lets each account reach only its own `users/{uid}`. To lock the project to your
+   account alone, add your uid to the condition as the file says.
+3. Add these to `local.properties`, from the Firebase console's project settings and the Google provider's
+   "Web client ID":
+
+   ```properties
+   firebase.projectId=…
+   firebase.applicationId=1:…:android:…
+   firebase.apiKey=…
+   firebase.webClientId=….apps.googleusercontent.com
+   ```
+
+A build without them has no cloud, and the library shows no sync controls.

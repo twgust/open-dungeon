@@ -1,12 +1,17 @@
 package dev.opendungeon.domain.story.testing
 
+import dev.opendungeon.core.model.ModelId
 import dev.opendungeon.core.model.Outcome
 import dev.opendungeon.domain.story.Character
 import dev.opendungeon.domain.story.DraftId
+import dev.opendungeon.domain.story.LoreCard
+import dev.opendungeon.domain.story.LoreId
+import dev.opendungeon.domain.story.Secret
 import dev.opendungeon.domain.story.StorageError
 import dev.opendungeon.domain.story.Story
 import dev.opendungeon.domain.story.StoryId
 import dev.opendungeon.domain.story.StoryRepository
+import dev.opendungeon.domain.story.StorySetup
 import dev.opendungeon.domain.story.StorySummary
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
@@ -56,6 +61,33 @@ public class InMemoryStories(vararg stories: Story) : StoryRepository {
             }
         }
 
+    override suspend fun addPerson(story: StoryId, card: Character): Outcome<Unit, StorageError> =
+        write("person ${story.value}: ${card.id.value}") {
+            stored.value[story]?.let { entry ->
+                val setup = entry.story.setup
+                if (setup.people.none { it.id == card.id }) {
+                    val person = card.copy(properties = emptyList(), secret = Secret.None)
+                    stored.value +=
+                        story to entry.copy(story = entry.story.copy(setup = setup.copy(cast = setup.cast + person)))
+                }
+            }
+        }
+
+    override suspend fun putLore(story: StoryId, card: LoreCard): Outcome<Unit, StorageError> =
+        write("lore ${story.value}: ${card.id.value}") {
+            setup(story) { it.withLore(card) }
+        }
+
+    override suspend fun removeLore(story: StoryId, lore: LoreId): Outcome<Unit, StorageError> =
+        write("unlore ${story.value}: ${lore.value}") {
+            setup(story) { it.withoutLore(lore) }
+        }
+
+    private fun setup(story: StoryId, change: (StorySetup) -> StorySetup) {
+        val entry = stored.value[story] ?: return
+        stored.value += story to entry.copy(story = entry.story.copy(setup = change(entry.story.setup)))
+    }
+
     override suspend fun story(id: StoryId): Outcome<Story?, StorageError> =
         Outcome.Success(stored.value[id]?.takeUnless(Entry::trashed)?.story)
 
@@ -64,10 +96,34 @@ public class InMemoryStories(vararg stories: Story) : StoryRepository {
             stored.value += story.id to Entry(story, ++clock)
         }
 
+    override suspend fun bring(story: Story, playedAt: Instant): Outcome<Boolean, StorageError> {
+        var brought = false
+        val outcome = write("bring ${story.id.value}") {
+            if (story.id !in stored.value) {
+                stored.value += story.id to Entry(story, playedAt.toEpochMilliseconds())
+                brought = true
+            }
+        }
+        return when (outcome) {
+            is Outcome.Success -> Outcome.Success(brought)
+            is Outcome.Failure -> outcome
+        }
+    }
+
     override suspend fun save(story: Story): Outcome<Unit, StorageError> = write("save ${story.id.value}") {
         val before = stored.value[story.id] ?: return@write
-        stored.value += story.id to Entry(story.copy(title = before.story.title), ++clock)
+        // As the database does: a save writes play and the revisable choices, never the people, lore, title or model.
+        val people = before.story.setup.let {
+            story.setup.copy(protagonist = it.protagonist, cast = it.cast, lore = it.lore)
+        }
+        val kept = story.copy(setup = people, title = before.story.title, model = before.story.model)
+        stored.value += story.id to Entry(kept, ++clock)
     }
+
+    override suspend fun setModel(id: StoryId, model: ModelId?): Outcome<Unit, StorageError> =
+        write("model ${id.value}: ${model?.value}") {
+            stored.value[id]?.let { stored.value += id to it.copy(story = it.story.copy(model = model)) }
+        }
 
     override suspend fun rename(id: StoryId, title: String): Outcome<Unit, StorageError> =
         write("rename ${id.value}: $title") {
@@ -76,6 +132,11 @@ public class InMemoryStories(vararg stories: Story) : StoryRepository {
 
     override suspend fun nameIfUntitled(id: StoryId, title: String): Outcome<Unit, StorageError> =
         write("name ${id.value}: $title") { retitle(id) { it ?: title } }
+
+    override suspend fun overwrite(story: Story, playedAt: Instant): Outcome<Unit, StorageError> =
+        write("overwrite ${story.id.value}") {
+            stored.value += story.id to Entry(story, playedAt.toEpochMilliseconds())
+        }
 
     override suspend fun trash(id: StoryId): Outcome<Unit, StorageError> = write("trash ${id.value}") {
         stored.value[id]?.let { stored.value += id to it.copy(trashed = true) }

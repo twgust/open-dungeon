@@ -14,6 +14,7 @@ import dev.opendungeon.domain.ledger.Source
 import dev.opendungeon.domain.ledger.StoryTime
 import dev.opendungeon.domain.story.BeatId
 import dev.opendungeon.domain.story.CharacterId
+import dev.opendungeon.domain.story.LoreId
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
@@ -26,16 +27,17 @@ import kotlinx.serialization.json.Json
  * A moment is a beat id, or none for the start. Enum values and kinds are fixed storage names.
  */
 
-internal object LedgerOpJson {
+/** An op as the JSON its row's body holds, which a backup carries as it is, so both keep one format. */
+public object LedgerOpJson {
     private val json = Json {
         ignoreUnknownKeys = true
         classDiscriminator = "kind"
     }
 
-    fun encode(op: LedgerOp): String = json.encodeToString(OpBody.serializer(), op.toBody())
+    public fun encode(op: LedgerOp): String = json.encodeToString(OpBody.serializer(), op.toBody())
 
     /** The op in [body], or `null` when it cannot be read: one unreadable op never takes the whole log with it. */
-    fun decode(id: String, body: String): LedgerOp? = try {
+    public fun decode(id: String, body: String): LedgerOp? = try {
         json.decodeFromString(OpBody.serializer(), body).toOp(OpId(id))
     } catch (_: SerializationException) {
         null
@@ -66,6 +68,16 @@ private sealed interface OpBody {
     @Serializable
     @SerialName("perceive")
     data class Perceive(override val source: SourceBody, val perception: PerceptionBody) : OpBody
+
+    @Serializable
+    @SerialName("meet")
+    data class Meet(
+        override val source: SourceBody,
+        val beat: String,
+        val person: String,
+        val name: String? = null,
+        val role: String? = null,
+    ) : OpBody
 
     @Serializable
     @SerialName("amend")
@@ -110,6 +122,7 @@ private data class FactBody(
     val since: String? = null,
     val replaces: String? = null,
     val audience: String = PRIVATE,
+    val concerns: List<String> = emptyList(),
 )
 
 @Serializable
@@ -143,6 +156,7 @@ private fun LedgerOp.toBody(): OpBody {
         is LedgerOp.Scene -> OpBody.Scene(source, beat.value, time?.label, present.map { it.value }.sorted(), read)
         is LedgerOp.Establish -> OpBody.Establish(source, fact.toBody())
         is LedgerOp.Perceive -> OpBody.Perceive(source, perception.toBody())
+        is LedgerOp.Meet -> OpBody.Meet(source, beat.value, person.value, name, role)
         is LedgerOp.Amend -> OpBody.Amend(source, fact.value, text, property)
         is LedgerOp.Redate -> OpBody.Redate(source, fact.value, since.toBody())
         is LedgerOp.Retract -> OpBody.Retract(source, fact.value)
@@ -165,6 +179,7 @@ private fun OpBody.toOp(id: OpId): LedgerOp? {
         )
         is OpBody.Establish -> LedgerOp.Establish(id, source, fact.toFact())
         is OpBody.Perceive -> perception.toPerception()?.let { LedgerOp.Perceive(id, source, it) }
+        is OpBody.Meet -> LedgerOp.Meet(id, source, BeatId(beat), CharacterId(person), name, role)
         is OpBody.Amend -> LedgerOp.Amend(id, source, FactId(fact), text, property)
         is OpBody.Redate -> LedgerOp.Redate(id, source, FactId(fact), momentOf(since))
         is OpBody.Retract -> LedgerOp.Retract(id, source, FactId(fact))
@@ -209,6 +224,7 @@ private fun Fact.toBody() = FactBody(
         Audience.Visible -> VISIBLE
         Audience.Private -> PRIVATE
     },
+    concerns = concerns.map { it.value }.sorted(),
 )
 
 /** An unknown audience reads as private: nobody is wrongly taken to know it. */
@@ -224,6 +240,7 @@ private fun FactBody.toFact(): Fact = Fact(
         VISIBLE -> Audience.Visible
         else -> Audience.Private
     },
+    concerns = concerns.mapTo(LinkedHashSet(), ::LoreId),
 )
 
 private fun Perception.toBody() = PerceptionBody(

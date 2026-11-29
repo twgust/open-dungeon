@@ -7,6 +7,36 @@
     <string name="cast_checks">%1$d to check</string>
     <string name="cast_changed">%1$d changed</string>
     <string name="cast_missing_title">This story is gone.</string>
+    <string name="cast_met">MET IN PLAY</string>
+    <string name="cast_add_person">Add someone</string>
+    <string name="cast_add_person_note">Someone the story has not brought in yet. Once they are in, the narrator can bring them on.</string>
+    <string name="cast_add">Add</string>
+    <string name="cast_name_hint">What they are called</string>
+    <string name="cast_role_hint">What they are to the story: a niece, the ferryman</string>
+    <string name="cast_lore">Places, things and lore</string>
+    <string name="cast_lore_add">Add a card</string>
+    <string name="cast_lore_new">A new card</string>
+    <string name="cast_lore_place">Place</string>
+    <string name="cast_lore_thing">Thing</string>
+    <string name="cast_lore_group">Group</string>
+    <string name="cast_lore_lore">Lore</string>
+    <string name="cast_lore_name">NAME</string>
+    <string name="cast_lore_name_hint">What it is called</string>
+    <string name="cast_lore_about">ABOUT IT</string>
+    <string name="cast_lore_about_hint">What it is and what matters about it. The narrator reads this every beat.</string>
+    <string name="cast_lore_save">Save</string>
+    <string name="cast_lore_remove">Take the card off</string>
+    <string name="cast_lore_facts">WHAT YOU KNOW OF IT</string>
+    <string name="cast_lore_no_facts">Nothing yet. The story records what happens to it as you play.</string>
+    <string name="cast_lore_note">ADD SOMETHING TRUE OF IT</string>
+    <string name="cast_lore_note_hint">e.g. The ruin is fenced off</string>
+    <string name="cast_lore_from_now_on_note">It becomes true now, at the latest beat.</string>
+    <string name="cast_lore_always_note">It was always so, from before the story began.</string>
+    <string name="cast_lore_until">until %1$s</string>
+    <plurals name="cast_lore_known">
+        <item quantity="one">%1$d thing known of it</item>
+        <item quantity="other">%1$d things known of it</item>
+    </plurals>
     <string name="cast_missing_person">This person is no longer in the story.</string>
 
     <string name="cast_tab_who">Who they are</string>

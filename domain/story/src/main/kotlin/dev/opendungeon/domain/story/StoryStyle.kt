@@ -1,0 +1,54 @@
+package dev.opendungeon.domain.story
+
+/**
+ * How the player wants a story's beats written, kept with the story and changed at any time in play. Unlike a
+ * direction, which is used once, the style and the [note] hold for every beat until the player changes them.
+ */
+public data class StoryStyle(
+    val length: Length = Length.Medium,
+    val dialogue: Dialogue = Dialogue.Balanced,
+    val pace: Pace = Pace.Steady,
+    /** The player's standing note to the narrator, such as "Keep Maren's lines short"; `null` when there is none. */
+    val note: String? = null,
+) {
+    /** How long a beat runs. */
+    public enum class Length {
+        /** One short paragraph. */
+        Short,
+
+        /** One or two short paragraphs: the default. */
+        Medium,
+
+        /** Three or four paragraphs. */
+        Long,
+    }
+
+    /** How much of a beat is people talking, against what is told around them. */
+    public enum class Dialogue {
+        /** Mostly told; people speak when it matters. */
+        Sparse,
+
+        /** As the scene asks: the default. */
+        Balanced,
+
+        /** People talk a lot, in their own voices. */
+        Rich,
+    }
+
+    /** How fast things happen from one beat to the next. */
+    public enum class Pace {
+        /** Each moment lingers, with room for detail and feeling. */
+        Slow,
+
+        /** The default. */
+        Steady,
+
+        /** Things happen; quiet moments pass quickly. */
+        Brisk,
+    }
+
+    public companion object {
+        /** Longest author's note: a few standing pointers, not a script. */
+        public const val MAX_NOTE_LENGTH: Int = 1_000
+    }
+}

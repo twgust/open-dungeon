@@ -7,8 +7,10 @@ plugins {
 dependencies {
     api(projects.domain.openrouter)
     api(projects.domain.generation)
+    api(projects.domain.story)
 
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.turbine)
     testImplementation(testFixtures(projects.domain.openrouter))
+    testImplementation(testFixtures(projects.domain.story))
 }

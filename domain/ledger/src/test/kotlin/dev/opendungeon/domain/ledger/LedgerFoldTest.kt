@@ -253,4 +253,34 @@ class LedgerFoldTest {
             assertEquals(listOf<Check>(Check.Detached(fix)), fold(base + fix).checks)
         }
     }
+
+    @Nested
+    inner class Newcomers {
+        private val lina = CharacterId("lina")
+
+        private fun meet(beat: BeatId, name: String?, role: String? = null) =
+            LedgerOp.Meet(id(), Source.Scraper(beat), beat, lina, name, role)
+
+        @Test
+        fun `someone met is met once, at the earliest beat that brings them in, in the order they came`() {
+            val ferryman = LedgerOp.Meet(
+                id(),
+                Source.Scraper(sundayDawn),
+                sundayDawn,
+                CharacterId("f"),
+                null,
+                "ferryman",
+            )
+            val ledger = fold(base + meet(sundayAfternoon, "Lina") + ferryman + meet(sundayNoon, "Lina", "a niece"))
+
+            assertEquals(listOf(CharacterId("f"), lina), ledger.newcomers.map { it.id })
+            val met = ledger.newcomers.last()
+            assertEquals(Triple("Lina", "a niece", 3), Triple(met.name, met.role, met.at.order))
+        }
+
+        @Test
+        fun `someone met in a beat taken back was never met`() {
+            assertEquals(emptyList(), fold(base + meet(BeatId("evening"), "Lina")).newcomers)
+        }
+    }
 }

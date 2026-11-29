@@ -4,7 +4,8 @@ import dev.opendungeon.core.model.Outcome
 import dev.opendungeon.core.model.Tuning
 import dev.opendungeon.domain.drafting.DraftingError
 import dev.opendungeon.domain.drafting.DraftingModel
-import dev.opendungeon.domain.drafting.ResolveDraftingModel
+import dev.opendungeon.domain.drafting.ResolveStoryModels
+import dev.opendungeon.domain.drafting.StoryModel
 import dev.opendungeon.domain.generation.GenerationError
 import dev.opendungeon.domain.generation.StructuredGenerator
 import dev.opendungeon.domain.generation.StructuredRequest
@@ -28,6 +29,7 @@ import dev.opendungeon.domain.story.StorySetup
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.map
 
 internal val reader = DraftingModel(aiModel("acme/reader"), Tuning(temperature = 0.2))
 
@@ -79,10 +81,13 @@ internal class ScriptedStructuredGenerator(private val answer: Outcome<Any, Gene
     }
 }
 
-internal class FakeDrafter(model: DraftingModel? = reader) : ResolveDraftingModel {
+/** Reads every story with [model]; writing is not asked of it. */
+internal class FakeDrafter(model: DraftingModel? = reader) : ResolveStoryModels {
     val model = MutableStateFlow(model)
 
-    override fun invoke(): Flow<DraftingModel?> = model
+    override fun writer(story: StoryId): Flow<StoryModel?> = model.map { it?.let { StoryModel(it, own = false) } }
+
+    override fun reader(story: StoryId): Flow<DraftingModel?> = model
 }
 
 /**

@@ -40,6 +40,9 @@ public class DefaultLedgerRepository(private val dao: LedgerDao) : LedgerReposit
         return storage { dao.reread(story.value, beat.value, ops.map { it.toEntity(story) }) }
     }
 
+    override suspend fun replace(story: StoryId, ops: List<LedgerOp>): Outcome<Unit, StorageError> =
+        storage { dao.replace(story.value, ops.map { it.toEntity(story) }) }
+
     override suspend fun forget(story: StoryId, beats: Set<BeatId>): Outcome<Unit, StorageError> =
         storage { dao.forgetAll(story.value, beats.mapTo(HashSet()) { it.value }) }
 

@@ -45,6 +45,7 @@ private class Folding(private val ops: List<LedgerOp>, beats: List<BeatId>, priv
     private val explicit = LinkedHashMap<PerceptionId, Pair<Perception, Source>>()
     private val unperceived = HashSet<PerceptionId>()
     private val confirmed = HashSet<PerceptionId>()
+    private val met = LinkedHashMap<CharacterId, Newcomer>()
     private val dismissed: Set<OpId> = ops.filterIsInstance<LedgerOp.Dismiss>().mapTo(HashSet(), LedgerOp.Dismiss::op)
 
     fun ledger(): Ledger {
@@ -60,7 +61,8 @@ private class Folding(private val ops: List<LedgerOp>, beats: List<BeatId>, priv
             .filter { it.certainty == Certainty.Unsure && it.source is Source.Scraper }
             .mapNotNull { learned -> byId[learned.fact]?.let { Check.Unsure(learned, it) } } +
             detached.filterNot { it.id in dismissed }.map(Check::Detached)
-        return Ledger(you, points, entries, perceptions, presence, checks)
+        val newcomers = met.values.sortedBy { it.at }
+        return Ledger(you, points, entries, perceptions, presence, newcomers, checks)
     }
 
     private fun point(moment: Moment): Point? = when (moment) {
@@ -87,6 +89,13 @@ private class Folding(private val ops: List<LedgerOp>, beats: List<BeatId>, priv
                 point(op.perception.at) == null -> misplaced(op)
                 else -> explicit[op.perception.id] = op.perception to op.source
             }
+            is LedgerOp.Meet -> when (val at = point(Moment.At(op.beat))) {
+                null -> misplaced(op)
+                // Met once, at the earliest beat that brings them in, however the reads were ordered.
+                else -> met.merge(op.person, Newcomer(op.person, op.name, op.role, at, op.source)) { old, new ->
+                    if (new.at < old.at) new else old
+                }
+            }
             else -> Unit
         }
     }
@@ -103,7 +112,7 @@ private class Folding(private val ops: List<LedgerOp>, beats: List<BeatId>, priv
             is LedgerOp.Unperceive -> unperceived += op.perception
             is LedgerOp.Confirm -> if (op.perception in explicit) confirmed += op.perception else detach(op)
             // A dismissal is read up front, and one naming an op that never lost its place does nothing.
-            is LedgerOp.Scene, is LedgerOp.Establish, is LedgerOp.Perceive, is LedgerOp.Dismiss -> Unit
+            is LedgerOp.Scene, is LedgerOp.Establish, is LedgerOp.Perceive, is LedgerOp.Meet, is LedgerOp.Dismiss -> Unit
         }
     }
 

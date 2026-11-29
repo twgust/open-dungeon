@@ -1,22 +1,26 @@
 package dev.opendungeon.feature.play.domain
 
+import dev.opendungeon.core.model.ModelId
 import dev.opendungeon.core.model.Outcome
 import dev.opendungeon.core.model.Tuning
+import dev.opendungeon.domain.context.Recap
+import dev.opendungeon.domain.context.RecapStory
 import dev.opendungeon.domain.continuity.KeepLedger
 import dev.opendungeon.domain.drafting.BeatAsk
 import dev.opendungeon.domain.drafting.DraftingError
 import dev.opendungeon.domain.drafting.DraftingModel
-import dev.opendungeon.domain.drafting.ResolveDraftingModel
+import dev.opendungeon.domain.drafting.ResolveStoryModels
+import dev.opendungeon.domain.drafting.StoryModel
 import dev.opendungeon.domain.drafting.WriteBeat
 import dev.opendungeon.domain.drafting.WritingProgress
-import dev.opendungeon.domain.ledger.PeopleNow
 import dev.opendungeon.domain.openrouter.testing.aiModel
 import dev.opendungeon.domain.story.Beat
 import dev.opendungeon.domain.story.BeatId
 import dev.opendungeon.domain.story.Character
 import dev.opendungeon.domain.story.DraftId
 import dev.opendungeon.domain.story.IdGenerator
-import dev.opendungeon.domain.story.Property
+import dev.opendungeon.domain.story.LoreCard
+import dev.opendungeon.domain.story.LoreId
 import dev.opendungeon.domain.story.StorageError
 import dev.opendungeon.domain.story.Story
 import dev.opendungeon.domain.story.StoryId
@@ -32,6 +36,7 @@ import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onCompletion
+import java.math.BigDecimal
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.time.Instant
 
@@ -83,13 +88,33 @@ internal class InMemoryStories(vararg stories: Story) : StoryRepository {
         return Outcome.Success(Unit)
     }
 
+    override suspend fun addPerson(story: StoryId, card: Character): Outcome<Unit, StorageError> =
+        error("Play never adds a person")
+
+    override suspend fun bring(story: Story, playedAt: Instant): Outcome<Boolean, StorageError> =
+        error("Play never brings a story back")
+
+    override suspend fun overwrite(story: Story, playedAt: Instant): Outcome<Unit, StorageError> =
+        error("Play never overwrites a story")
+
+    override suspend fun putLore(story: StoryId, card: LoreCard): Outcome<Unit, StorageError> =
+        error("Play never writes lore")
+
+    override suspend fun removeLore(story: StoryId, lore: LoreId): Outcome<Unit, StorageError> =
+        error("Play never writes lore")
+
     override suspend fun save(story: Story): Outcome<Unit, StorageError> {
         if (failSaves > 0) {
             failSaves--
             return Outcome.Failure(StorageError.Full)
         }
         saved += story
-        byId.value += story.id to story
+        byId.value += story.id to story.copy(model = byId.value[story.id]?.model)
+        return Outcome.Success(Unit)
+    }
+
+    override suspend fun setModel(id: StoryId, model: ModelId?): Outcome<Unit, StorageError> {
+        byId.value[id]?.let { byId.value += id to it.copy(model = model) }
         return Outcome.Success(Unit)
     }
 
@@ -115,20 +140,29 @@ internal class KeptLedgers : KeepLedger {
     }
 }
 
-/** Everyone as the ledger has them now: in tests, a year older, so a prompt can be seen to use it. */
-internal class AgedPeople : PeopleNow {
-    override suspend fun invoke(story: Story): Story = story.copy(
-        setup = story.setup.copy(
-            protagonist = story.setup.protagonist?.withProperty(Property.AGE, "a year older"),
-        ),
-    )
+/** The model that writes every story, as a test sets it; [own] when it is the story's own choice. */
+internal class FakeDrafter(model: DraftingModel? = storyteller, own: Boolean = false) : ResolveStoryModels {
+    val model = MutableStateFlow(model?.let { StoryModel(it, own) })
+
+    /** The stories whose writer was asked for. */
+    val following = mutableListOf<StoryId>()
+
+    override fun writer(story: StoryId): Flow<StoryModel?> {
+        following += story
+        return model
+    }
+
+    override fun reader(story: StoryId): Flow<DraftingModel?> = error("Play never reads")
 }
 
-/** The drafting model a test sets. */
-internal class FakeDrafter(model: DraftingModel? = storyteller) : ResolveDraftingModel {
-    val model = MutableStateFlow(model)
+/** The recap a test sets, for every story it is asked about, recording which. */
+internal class FakeRecap(var recap: Recap? = null) : RecapStory {
+    val asked = mutableListOf<StoryId>()
 
-    override fun invoke(): Flow<DraftingModel?> = model
+    override suspend fun invoke(story: Story): Recap? {
+        asked += story.id
+        return recap
+    }
 }
 
 /** Beats the test writes by hand: every run waits for what the test sends it. */
@@ -143,7 +177,7 @@ internal class ScriptedBeats : WriteBeat {
 
         fun writing(text: String) = progress.trySend(WritingProgress.Writing(text))
 
-        fun written(text: String) = finish(WritingProgress.Written(text))
+        fun written(text: String, cost: BigDecimal? = null) = finish(WritingProgress.Written(text, cost))
 
         fun failed(error: DraftingError) = finish(WritingProgress.Failed(error))
 

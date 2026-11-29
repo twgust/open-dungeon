@@ -236,7 +236,7 @@ private fun PropertySheet(
 
 /** One way to mean a change, the button and what it means beside it. */
 @Composable
-private fun Way(
+internal fun Way(
     @StringRes title: Int,
     @StringRes note: Int,
     ink: Boolean,

@@ -5,14 +5,18 @@ import androidx.room.Entity
 import androidx.room.PrimaryKey
 import kotlinx.serialization.Serializable
 
-/** The model the player writes with. At most one row. */
+/** A model the player chose, one row per [slot]: the one they write with, and the one that reads, if another. */
 @Entity(tableName = "chosen_model")
 public data class ChosenModelEntity(
     @PrimaryKey val slot: Int = ONLY,
     @ColumnInfo(name = "model_id") val modelId: String,
 ) {
     public companion object {
+        /** The model the player writes with. */
         public const val ONLY: Int = 0
+
+        /** The model that reads beats into the ledger, when the player chose one apart. */
+        public const val READER: Int = 1
     }
 }
 

@@ -15,12 +15,14 @@ import dev.opendungeon.domain.ledger.Source
 import dev.opendungeon.domain.ledger.StoryTime
 import dev.opendungeon.domain.story.CharacterId
 import dev.opendungeon.domain.story.IdGenerator
+import dev.opendungeon.domain.story.LoreId
 import dev.opendungeon.domain.story.Property
 
 /**
  * Turns a [BeatReading] of [frame]'s beat into ledger ops, all from the scraper of that beat. What does not hold
  * up is left out rather than guessed at: a handle that names no one or no fact shown, a blank claim, a fact the
- * ledger already holds. The player's character perceives every fact recorded, since the player read it.
+ * ledger already holds. The player's character perceives every fact recorded, since the player read it, and so does
+ * everyone involved in it, present or not.
  *
  * A property replaces the value its owner held under the same label, whatever the reader said it replaced, so
  * "Age" is one line through the whole story however many times it changes.
@@ -30,7 +32,11 @@ internal class ReadingOps(private val frame: ReadingFrame, private val ids: IdGe
     private val source = Source.Scraper(frame.beat)
     private val at = Moment.At(frame.beat)
 
+    /** Handles this reading gave the people it met, to the ids they now have. */
+    private val met = HashMap<String, CharacterId>()
+
     fun of(reading: BeatReading): List<LedgerOp> = buildList {
+        reading.newcomers.forEach { newcomer -> meet(newcomer)?.let(::add) }
         val time = reading.time.clean()?.let(::StoryTime) ?: frame.lastScene?.time
         val present = reading.present.people() - frame.you
         add(LedgerOp.Scene(op(), source, frame.beat, time, present, read))
@@ -43,19 +49,41 @@ internal class ReadingOps(private val frame: ReadingFrame, private val ids: IdGe
             fact.replaces?.let(replaced::add)
             add(LedgerOp.Establish(op(), source, fact))
             if (fact.audience == Audience.Public) return@forEach
-            val sure = record.knownBy.people() + frame.you
+            // Whoever did, said or went through it knows it, wherever they were: a plan is known to who made it.
+            val sure = record.knownBy.people() + record.involved.people() + frame.you
             sure.forEach { add(perceive(fact.id, it, How.Witnessed, Certainty.Sure)) }
             (record.unsureOf.people() - sure).forEach { add(perceive(fact.id, it, How.Witnessed, Certainty.Unsure)) }
         }
 
         reading.tell.forEach { tell ->
             val entry = frame.fact(tell.fact) ?: return@forEach
-            val by = tell.by.clean()?.let(frame::person)
+            val by = tell.by.clean()?.let(::person)
             val certainty = if (tell.unsure) Certainty.Unsure else Certainty.Sure
             tell.to.people()
                 .filterNot { who -> frame.ledger.knows(who, entry.id, frame.before) }
                 .forEach { add(perceive(entry.id, it, How.Told(by), certainty)) }
         }
+    }
+
+    /**
+     * The op that brings [newcomer] into the story, or `null` when there is nobody new: no name and no role, or a
+     * name someone in the story already has, whom the reading's handle then names instead.
+     */
+    private fun meet(newcomer: NewcomerReading): LedgerOp? {
+        val handle = newcomer.handle.clean()?.lowercase() ?: return null
+        val name = newcomer.name.clean()
+        val role = newcomer.role.clean()
+        val known = name?.let(frame::named)
+        if (known != null) {
+            met[handle] = known
+            return null
+        }
+        if (name == null && role == null) return null
+        // Met before under this name, in an earlier read of this beat or a later beat: the same person, the same id,
+        // so what other beats say of them still names them.
+        val person = name?.let(frame::metAnywhere) ?: CharacterId(ids.next())
+        met[handle] = person
+        return LedgerOp.Meet(op(), source, frame.beat, person, name, role)
     }
 
     /** The fact [record] makes, or `null` when it says nothing new. */
@@ -77,6 +105,8 @@ internal class ReadingOps(private val frame: ReadingFrame, private val ids: IdGe
             property = previous?.fact?.property ?: property,
             since = at,
             replaces = replaces?.takeIf { it !in replaced },
+            // A property is someone's alone: what it says of a place or a thing is a plain fact of its own.
+            concerns = if (property == null) record.concerns.lore() else emptySet(),
             audience = when {
                 record.public -> Audience.Public
                 record.visible -> Audience.Visible
@@ -97,7 +127,11 @@ internal class ReadingOps(private val frame: ReadingFrame, private val ids: IdGe
 
     private fun op() = OpId(ids.next())
 
-    private fun List<String>.people(): Set<CharacterId> = mapNotNullTo(LinkedHashSet(), frame::person)
+    private fun List<String>.lore(): Set<LoreId> = mapNotNullTo(LinkedHashSet(), frame::loreCard)
+
+    private fun List<String>.people(): Set<CharacterId> = mapNotNullTo(LinkedHashSet(), ::person)
+
+    private fun person(handle: String): CharacterId? = frame.person(handle) ?: met[handle.trim().lowercase()]
 
     private fun String.clean(): String? = trim().takeIf(String::isNotEmpty)
 }

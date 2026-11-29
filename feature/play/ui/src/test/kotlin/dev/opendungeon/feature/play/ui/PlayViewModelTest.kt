@@ -1,9 +1,18 @@
 package dev.opendungeon.feature.play.ui
 
 import app.cash.turbine.test
+import dev.opendungeon.domain.assistant.AssistantState
+import dev.opendungeon.domain.assistant.EditResult
+import dev.opendungeon.domain.assistant.ProposalId
+import dev.opendungeon.domain.assistant.StoryAssistant
+import dev.opendungeon.domain.assistant.StoryEdits
 import dev.opendungeon.domain.story.BeatId
+import dev.opendungeon.domain.story.ContentLimits
+import dev.opendungeon.domain.story.SetupRevision
 import dev.opendungeon.domain.story.StorageError
 import dev.opendungeon.domain.story.StoryId
+import dev.opendungeon.domain.story.StoryStyle
+import dev.opendungeon.domain.story.TurnMode
 import dev.opendungeon.feature.play.domain.LeaveAnswer
 import dev.opendungeon.feature.play.domain.Play
 import dev.opendungeon.feature.play.domain.PlayFailure
@@ -25,6 +34,7 @@ import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertSame
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class PlayViewModelTest {
@@ -39,6 +49,8 @@ class PlayViewModelTest {
         override fun start(story: StoryId) = record("start(${story.value})")
 
         override fun typeTurn(text: String) = record("typeTurn($text)")
+
+        override fun chooseMode(mode: TurnMode) = record("chooseMode($mode)")
 
         override fun advance() = record("advance")
 
@@ -62,6 +74,18 @@ class PlayViewModelTest {
 
         override fun undo() = record("undo")
 
+        override fun redo() = record("redo")
+
+        override fun setStyle(style: StoryStyle) = record("setStyle(${style.length})")
+
+        override fun reviseSetup(revision: SetupRevision) = record("reviseSetup(${revision.premise})")
+
+        override fun dismissRecap() = record("dismissRecap")
+
+        override fun previousVersion() = record("previousVersion")
+
+        override fun nextVersion() = record("nextVersion")
+
         override fun tryAgain() = record("tryAgain")
 
         override fun dismissFailure() = record("dismissFailure")
@@ -70,13 +94,44 @@ class PlayViewModelTest {
 
         override fun answerLeave(answer: LeaveAnswer) = record("answerLeave($answer)")
 
+        override suspend fun reviseSetup(before: SetupRevision, after: SetupRevision) = EditResult.Made
+
+        override suspend fun rewriteBeat(beat: BeatId, before: String, after: String) = EditResult.Made
+
         private fun record(call: String) {
             calls += call
         }
     }
 
+    /** Records into the session's calls, so the order across both shows. */
+    private inner class RecordingAssistant : StoryAssistant {
+        override val state = MutableStateFlow(AssistantState())
+
+        override fun open(story: StoryId) = record("open(${story.value})")
+
+        override fun ask(text: String) = record("ask($text)")
+
+        override fun approve(proposal: ProposalId) = record("approve(${proposal.value})")
+
+        override fun reject(proposal: ProposalId) = record("reject(${proposal.value})")
+
+        override fun stop() = record("stopAssisting")
+
+        override fun dismiss() = record("dismissAssistant")
+
+        private fun record(call: String) {
+            session.calls += call
+        }
+    }
+
     private val session = RecordingSession()
     private val factory = PlaySession.Factory { _: CoroutineScope -> session }
+    private val assistant = RecordingAssistant()
+    private var edits: StoryEdits? = null
+    private val assistants = StoryAssistant.Factory { _, given ->
+        edits = given
+        assistant
+    }
 
     @BeforeEach
     fun setUp() = Dispatchers.setMain(UnconfinedTestDispatcher())
@@ -86,12 +141,13 @@ class PlayViewModelTest {
 
     @Test
     fun `each intent reaches its verb unchanged`() {
-        val viewModel = PlayViewModel(factory)
+        val viewModel = PlayViewModel(factory, assistants)
         assertEquals(emptyList(), session.calls, "nothing opens until the screen does")
 
         listOf(
             PlayIntent.Open(StoryId("salt")),
             PlayIntent.TypeTurn("I wait."),
+            PlayIntent.ChooseMode(TurnMode.Say),
             PlayIntent.Advance,
             PlayIntent.Retry,
             PlayIntent.OpenGuide,
@@ -101,8 +157,12 @@ class PlayViewModelTest {
             PlayIntent.Submit,
             PlayIntent.Cancel,
             PlayIntent.RemoveGuide,
+            PlayIntent.SetStyle(StoryStyle(length = StoryStyle.Length.Long)),
             PlayIntent.Stop,
             PlayIntent.Undo,
+            PlayIntent.Redo,
+            PlayIntent.PreviousVersion,
+            PlayIntent.NextVersion,
             PlayIntent.TryAgain,
             PlayIntent.DismissFailure,
             PlayIntent.Back,
@@ -113,7 +173,9 @@ class PlayViewModelTest {
         assertEquals(
             listOf(
                 "start(salt)",
+                "open(salt)",
                 "typeTurn(I wait.)",
+                "chooseMode(Say)",
                 "advance",
                 "retry",
                 "openGuide",
@@ -123,8 +185,12 @@ class PlayViewModelTest {
                 "submit",
                 "cancel",
                 "removeGuide",
+                "setStyle(Long)",
                 "stop",
                 "undo",
+                "redo",
+                "previousVersion",
+                "nextVersion",
                 "tryAgain",
                 "dismissFailure",
                 "back",
@@ -136,8 +202,34 @@ class PlayViewModelTest {
     }
 
     @Test
+    fun `the assistant's intents reach it, and it changes the story through play`() {
+        val viewModel = PlayViewModel(factory, assistants)
+        listOf(
+            PlayIntent.Ask("Someone new"),
+            PlayIntent.Approve(ProposalId(1)),
+            PlayIntent.Reject(ProposalId(2)),
+            PlayIntent.StopAssisting,
+            PlayIntent.DismissAssistantNotice,
+        ).forEach(viewModel::onIntent)
+
+        assertEquals(
+            listOf("ask(Someone new)", "approve(1)", "reject(2)", "stopAssisting", "dismissAssistant"),
+            session.calls,
+        )
+        assertSame(session, edits, "The assistant changes the setup and beats through play")
+    }
+
+    @Test
+    fun `the assistant's state reaches the screen beside play's`() {
+        val viewModel = PlayViewModel(factory, assistants)
+        val helping = AssistantState(model = "Tooled", working = true)
+        assistant.state.value = helping
+        assertEquals(PlayUiState(Play.Opening, helping), viewModel.state.value)
+    }
+
+    @Test
     fun `the session's state reaches the screen unchanged`() {
-        val viewModel = PlayViewModel(factory)
+        val viewModel = PlayViewModel(factory, assistants)
         assertEquals(PlayUiState(Play.Opening), viewModel.state.value)
 
         session.state.value = Play.Missing
@@ -147,7 +239,7 @@ class PlayViewModelTest {
 
     @Test
     fun `outcomes become effects carrying them`() = runTest {
-        val viewModel = PlayViewModel(factory)
+        val viewModel = PlayViewModel(factory, assistants)
         val failure = PlayFailure.Storage(StorageError.Full)
 
         viewModel.effects.test {
@@ -161,12 +253,24 @@ class PlayViewModelTest {
     }
 
     @Test
+    fun `revising the setup and putting the recap away reach their verbs`() {
+        val viewModel = PlayViewModel(factory, assistants)
+
+        viewModel.onIntent(PlayIntent.ReviseSetup(SetupRevision("Salt.", "", "", ContentLimits())))
+        viewModel.onIntent(PlayIntent.DismissRecap)
+
+        assertEquals(listOf("reviseSetup(Salt.)", "dismissRecap"), session.calls)
+    }
+
+    @Test
     fun `asking for another model opens the models, and asks the session nothing`() = runTest {
-        val viewModel = PlayViewModel(factory)
+        val viewModel = PlayViewModel(factory, assistants)
 
         viewModel.effects.test {
             viewModel.onIntent(PlayIntent.ChooseModel)
             assertEquals(PlayEffect.OpenModels, awaitItem())
+            viewModel.onIntent(PlayIntent.ChooseStoryModel)
+            assertEquals(PlayEffect.OpenStoryModel, awaitItem())
         }
         assertEquals(emptyList(), session.calls)
     }
