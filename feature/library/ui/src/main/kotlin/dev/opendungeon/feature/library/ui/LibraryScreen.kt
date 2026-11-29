@@ -36,7 +36,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -59,8 +58,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import dev.opendungeon.core.auth.GoogleIdToken
-import dev.opendungeon.core.auth.GoogleIdTokens
+import dev.opendungeon.core.auth.AccountPick
+import dev.opendungeon.core.auth.AccountPicker
 import dev.opendungeon.core.designsystem.Paper
 import dev.opendungeon.core.designsystem.PaperIcons
 import dev.opendungeon.core.designsystem.component.GhostIconButton
@@ -75,14 +74,15 @@ import dev.opendungeon.core.ui.rememberNow
 import dev.opendungeon.domain.story.StoryId
 import dev.opendungeon.domain.story.StorySummary
 import dev.opendungeon.domain.sync.SyncAccount
+import dev.opendungeon.feature.library.domain.KeeperState
 import dev.opendungeon.feature.library.domain.LibraryState
 import dev.opendungeon.feature.library.domain.TitleEdit
 import dev.zacsweers.metrox.viewmodel.metroViewModel
-import kotlinx.coroutines.launch
 import kotlin.time.Instant
 
 @Composable
 fun LibraryRoute(
+    accountPicker: AccountPicker,
     onOpen: (StoryId) -> Unit,
     onNewStory: () -> Unit,
     modifier: Modifier = Modifier,
@@ -116,11 +116,11 @@ fun LibraryRoute(
                 notices.currentSnackbarData?.dismiss()
                 notices.showSnackbar(backups.of(effect.outcome))
             }
-            LibraryEffect.ChooseGoogleAccount -> when (val asked = GoogleIdTokens.request(context)) {
-                is GoogleIdToken.Given -> viewModel.onIntent(LibraryIntent.SignInWith(asked.token))
-                GoogleIdToken.Cancelled -> Unit
-                GoogleIdToken.NoAccount -> notices.showSnackbar(syncs.noAccount)
-                GoogleIdToken.NotSetUp, is GoogleIdToken.Failed -> notices.showSnackbar(syncs.signInFailed)
+            LibraryEffect.ChooseAccount -> when (val picked = accountPicker.pick(context)) {
+                is AccountPick.Picked -> viewModel.onIntent(LibraryIntent.SignInWith(picked.credential))
+                AccountPick.Cancelled -> Unit
+                AccountPick.NoAccount -> notices.showSnackbar(syncs.noAccount)
+                AccountPick.NotSetUp, is AccountPick.Failed -> notices.showSnackbar(syncs.signInFailed)
             }
             is LibraryEffect.ShowSync -> {
                 notices.currentSnackbarData?.dismiss()
@@ -128,17 +128,7 @@ fun LibraryRoute(
             }
         }
     }
-    val scope = rememberCoroutineScope()
-    LibraryScreen(
-        state = state,
-        notices = notices,
-        onIntent = { intent ->
-            // The system forgets the account was picked, so signing in again asks which.
-            if (intent == LibraryIntent.SignOut) scope.launch { GoogleIdTokens.forget(context) }
-            viewModel.onIntent(intent)
-        },
-        modifier = modifier,
-    )
+    LibraryScreen(state = state, notices = notices, onIntent = viewModel::onIntent, modifier = modifier)
 }
 
 /**
@@ -194,7 +184,7 @@ private fun Backups(anything: Boolean, onIntent: (LibraryIntent) -> Unit, modifi
 
 /** Syncing with the player's cloud account: who it is with, and syncing now or signing out; or signing in. */
 @Composable
-private fun Sync(sync: SyncUi, onIntent: (LibraryIntent) -> Unit, modifier: Modifier = Modifier) {
+private fun Sync(sync: KeeperState, onIntent: (LibraryIntent) -> Unit, modifier: Modifier = Modifier) {
     Column(modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 12.dp)) {
         when (val account = sync.account) {
             SyncAccount.NotSetUp -> Unit

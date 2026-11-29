@@ -3,6 +3,7 @@ package dev.opendungeon.feature.cast.ui
 import dev.opendungeon.domain.ledger.FactId
 import dev.opendungeon.domain.ledger.PerceptionId
 import dev.opendungeon.domain.story.CharacterId
+import dev.opendungeon.domain.story.StorageError
 import dev.opendungeon.domain.story.StoryId
 import dev.opendungeon.feature.cast.domain.CardText
 import dev.opendungeon.feature.cast.domain.PersonSheet
@@ -53,6 +54,6 @@ sealed interface PersonIntent {
 sealed interface PersonEffect {
     data object Leave : PersonEffect
 
-    /** A change could not be kept; the sheet still shows the story as stored. */
-    data class ShowFailure(val full: Boolean) : PersonEffect
+    /** A change could not be kept, for [error]; the sheet still shows the story as stored. */
+    data class ShowFailure(val error: StorageError) : PersonEffect
 }

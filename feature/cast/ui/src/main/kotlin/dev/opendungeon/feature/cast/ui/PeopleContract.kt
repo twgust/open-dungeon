@@ -4,6 +4,7 @@ import dev.opendungeon.domain.ledger.FactId
 import dev.opendungeon.domain.story.CharacterId
 import dev.opendungeon.domain.story.LoreId
 import dev.opendungeon.domain.story.LoreKind
+import dev.opendungeon.domain.story.StorageError
 import dev.opendungeon.domain.story.StoryId
 import dev.opendungeon.feature.cast.domain.PeopleSheet
 import dev.opendungeon.feature.cast.domain.Verb
@@ -40,6 +41,6 @@ sealed interface PeopleEffect {
 
     data object Leave : PeopleEffect
 
-    /** A change could not be written; [full] when the phone has no room. */
-    data class ShowFailure(val full: Boolean) : PeopleEffect
+    /** A change could not be written, for [error]. */
+    data class ShowFailure(val error: StorageError) : PeopleEffect
 }

@@ -40,7 +40,7 @@ feature/models/domain    ModelPicker, ModelTuner, TryRun interactors; ParameterS
 feature/newstory/ui      New story choice, the custom and seeded creation screens, thin ViewModels
 feature/newstory/domain  StoryWizard and SeededWizard interactors, one StepPolicy per step, bundled seeds (JVM)
 feature/library/ui       Library screen and its thin ViewModel
-feature/library/domain   Library interactor: list, rename, delete with undo, background naming (JVM)
+feature/library/domain   Library interactor: list, rename, delete with undo, background naming; StoryKeeper: backup, restore, sync (JVM)
 feature/play/ui          Play screen and its thin ViewModel
 feature/play/domain      PlaySession interactor: continue, retry, guide, edit, stop, undo (JVM)
 feature/cast/ui          People screens: everyone in a story, one person's card, what they know and when
@@ -66,11 +66,11 @@ core/designsystem        Paper theme, bundled fonts, pills, dice, cards (Android
 core/ui                  Compose helpers, error messages
 core/database            Room database, entities, DAOs (Android)
 core/datastore           Encrypted on-device key storage (Android)
-core/auth                Asking Credential Manager for a Google ID token to sign in with (Android)
+core/auth                AccountPicker: asking the system for the account to sign in with; Google via Credential Manager (Android)
 core/credentials         ApiKeyStore, the contract core/datastore implements           (JVM)
 core/network             OpenRouter REST client and DTOs                                   (JVM)
 core/mvi                 MviViewModel base                                                 (JVM)
-core/model               Domain types: ApiKey, AiModel, ModelParameter, Tuning, Outcome, DataError (JVM)
+core/model               Domain types: ApiKey, AccountCredential, AiModel, ModelParameter, Tuning, Outcome, DataError (JVM)
 tools/continuity         Continuity harness: replays scripted stories through context policies and scores recall,
                          leaks and contradictions against OpenRouter; never shipped, see its README (JVM)
 tools/drift              Schema drift check: reads OpenRouter's live catalog through the app's DTOs, run weekly by
@@ -83,6 +83,22 @@ own feature's modules, never on `data` modules or on each other; the feature con
 build otherwise. Screens render domain state directly: `compose-stability.conf` declares the domain
 models stable, so there are no mirror UI types. Everything that can be pure Kotlin is, so most tests run
 on the JVM without Robolectric or an emulator.
+
+### Contracts
+
+Every interface between layers is written so that swapping how something is done changes an implementation, never a
+caller:
+
+- Expected failures are values: each contract returns `Outcome<T, E>` with a typed error the UI can say something
+  about, and none throws one. Exceptions are for bugs; cancellation is always rethrown.
+- Wire and platform details stay below the contract that hides them. HTTP status codes are read in `core/network`
+  (`dataErrorOf`), SQLite's exceptions in each Room repository, Firebase's in `data/sync`, Credential Manager's in
+  `core/auth`. Above them there are only domain types.
+- How the player signs in is a pair: `AccountPicker` gives an opaque `AccountCredential`, and the `CloudAccount` it pairs
+  with reads it. Nothing between them knows it is a Google ID token.
+- A screen's rules live in an interactor made per screen (`Factory.create(scope)`) that owns its state and says what
+  happened as events; the ViewModel only translates intents into its verbs and its state and events into UI state and
+  effects.
 
 ## OpenRouter
 

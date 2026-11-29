@@ -4,6 +4,7 @@ import ai.koog.http.client.KoogHttpClientException
 import ai.koog.prompt.executor.clients.LLMClientException
 import ai.koog.prompt.streaming.IncompleteStreamException
 import dev.opendungeon.core.model.DataError
+import dev.opendungeon.core.network.dataErrorOf
 import dev.opendungeon.core.network.decodeOpenRouterError
 import dev.opendungeon.domain.generation.GenerationError
 import io.ktor.client.plugins.sse.SSEClientException
@@ -25,7 +26,7 @@ internal fun Throwable.toGenerationErrorOrNull(): GenerationError? {
     }
     return when {
         status?.first == NOT_FOUND -> GenerationError.NoProvider
-        status != null -> GenerationError.Access(DataError.fromHttpStatus(status.first, status.second))
+        status != null -> GenerationError.Access(dataErrorOf(status.first, status.second))
         chain.any { it is IOException } -> GenerationError.Access(DataError.Network)
         chain.any { it is SerializationException } -> GenerationError.Access(DataError.UnexpectedResponse)
         chain.any { it is IncompleteStreamException } -> GenerationError.Interrupted
@@ -47,7 +48,7 @@ private const val NOT_FOUND = 404
  * as a provider failing mid-answer, broke off the generation.
  */
 internal fun OpenRouterFailure.toGenerationError(): GenerationError {
-    val error = status?.let { DataError.fromHttpStatus(it, message) }
+    val error = status?.let { dataErrorOf(it, message) }
     return when (error) {
         is DataError.Unauthorized, is DataError.InsufficientCredits, is DataError.RateLimited ->
             GenerationError.Access(error)

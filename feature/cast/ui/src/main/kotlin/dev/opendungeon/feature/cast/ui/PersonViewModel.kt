@@ -5,7 +5,6 @@ import androidx.lifecycle.viewModelScope
 import dev.opendungeon.core.model.Outcome
 import dev.opendungeon.core.mvi.MviViewModel
 import dev.opendungeon.domain.story.CharacterId
-import dev.opendungeon.domain.story.StorageError
 import dev.opendungeon.domain.story.StoryId
 import dev.opendungeon.feature.cast.domain.CastBook
 import dev.zacsweers.metro.AppScope
@@ -78,14 +77,7 @@ class PersonViewModel(private val book: CastBook) :
                 is PersonIntent.Confirm -> book.confirm(story, intent.perception)
                 else -> return@launch
             }
-            if (outcome is Outcome.Failure) {
-                sendEffect(
-                    PersonEffect.ShowFailure(
-                        full =
-                            outcome.error == StorageError.Full,
-                    ),
-                )
-            }
+            if (outcome is Outcome.Failure) sendEffect(PersonEffect.ShowFailure(outcome.error))
         }
     }
 }

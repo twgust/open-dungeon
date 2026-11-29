@@ -6,6 +6,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.CompositionLocalProvider
+import dev.opendungeon.core.auth.AccountPicker
 import dev.opendungeon.core.designsystem.PaperTheme
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesIntoMap
@@ -19,7 +20,8 @@ import dev.zacsweers.metrox.viewmodel.MetroViewModelFactory
 @Inject
 @ActivityKey
 @ContributesIntoMap(AppScope::class, binding = binding<Activity>())
-class MainActivity(private val viewModelFactory: MetroViewModelFactory) : ComponentActivity() {
+class MainActivity(private val viewModelFactory: MetroViewModelFactory, private val accountPicker: AccountPicker) :
+    ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
@@ -27,7 +29,7 @@ class MainActivity(private val viewModelFactory: MetroViewModelFactory) : Compon
         setContent {
             CompositionLocalProvider(LocalMetroViewModelFactory provides viewModelFactory) {
                 PaperTheme {
-                    AppScreens()
+                    AppScreens(accountPicker)
                 }
             }
         }

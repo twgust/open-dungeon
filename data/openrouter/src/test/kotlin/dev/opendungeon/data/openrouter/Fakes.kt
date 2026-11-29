@@ -2,13 +2,14 @@ package dev.opendungeon.data.openrouter
 
 import dev.opendungeon.core.credentials.ApiKeyStore
 import dev.opendungeon.core.model.ApiKey
+import dev.opendungeon.core.model.DataError
+import dev.opendungeon.core.model.Outcome
 import dev.opendungeon.core.network.NetworkResult
 import dev.opendungeon.core.network.OpenRouterApi
 import dev.opendungeon.core.network.dto.CurrentKeyDto
 import dev.opendungeon.core.network.dto.ModelEndpointsDto
 import dev.opendungeon.core.network.dto.ModelsPageDto
 import kotlinx.coroutines.flow.MutableStateFlow
-import java.io.IOException
 
 internal val VALID_KEY_TEXT = "sk-or-v1-" + "cd".repeat(32)
 internal val VALID_KEY = requireNotNull(ApiKey.parse(VALID_KEY_TEXT))
@@ -17,15 +18,14 @@ internal val VALID_KEY = requireNotNull(ApiKey.parse(VALID_KEY_TEXT))
 internal class FakeApiKeyStore(initial: ApiKey? = null, private val broken: Boolean = false) : ApiKeyStore {
     override val apiKey = MutableStateFlow(initial)
 
-    override suspend fun write(apiKey: ApiKey) {
-        if (broken) throw IOException("disk full")
+    override suspend fun write(apiKey: ApiKey): Outcome<Unit, DataError.KeyStorage> = stored {
         this.apiKey.value = apiKey
     }
 
-    override suspend fun clear() {
-        if (broken) throw IOException("disk full")
-        apiKey.value = null
-    }
+    override suspend fun clear(): Outcome<Unit, DataError.KeyStorage> = stored { apiKey.value = null }
+
+    private inline fun stored(change: () -> Unit): Outcome<Unit, DataError.KeyStorage> =
+        if (broken) Outcome.Failure(DataError.KeyStorage) else Outcome.Success(change())
 }
 
 internal class FakeOpenRouterApi(

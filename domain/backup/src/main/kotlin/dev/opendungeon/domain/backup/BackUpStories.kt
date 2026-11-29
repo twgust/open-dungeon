@@ -1,6 +1,7 @@
 package dev.opendungeon.domain.backup
 
 import dev.opendungeon.core.model.Outcome
+import dev.opendungeon.core.model.map
 import dev.opendungeon.domain.ledger.LedgerRepository
 import dev.opendungeon.domain.story.StorageError
 import dev.opendungeon.domain.story.StoryRepository
@@ -65,14 +66,14 @@ public class DefaultBackUpStories(
         }
         if (archived.isEmpty()) return Outcome.Failure(BackupError.NothingToBackUp)
         val text = codec.encode(Archive(clock.now(), archived))
-        return files.write(location, text).fold(
-            onSuccess = { Outcome.Success(archived.size) },
-            onFailure = { Outcome.Failure(BackupError.File(it)) },
-        )
+        return files.write(location, text).map { archived.size }
     }
 
     override suspend fun restore(location: String): Outcome<Restored, BackupError> {
-        val text = files.read(location).getOrElse { return Outcome.Failure(BackupError.File(it)) }
+        val text = when (val read = files.read(location)) {
+            is Outcome.Failure -> return read
+            is Outcome.Success -> read.value
+        }
         val reading = when (val decoded = codec.decode(text)) {
             is ArchiveReading.Read -> decoded
             ArchiveReading.NotABackup -> return Outcome.Failure(BackupError.NotABackup)

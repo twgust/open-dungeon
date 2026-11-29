@@ -19,7 +19,7 @@ public sealed interface DataError {
     /** No connection, DNS failure, timeout. Retrying may help. */
     public data object Network : DataError
 
-    /** Any other non-success response from OpenRouter. */
+    /** Any other non-success response from OpenRouter, with its HTTP [status] for the player to quote. */
     public data class Remote(val status: Int, val message: String) : DataError
 
     /** The response did not match the documented schema. */
@@ -30,18 +30,4 @@ public sealed interface DataError {
 
     /** The on-device database could not read or write, for example because the disk is full. */
     public data object Storage : DataError
-
-    public companion object {
-        /** Interprets a non-success status from OpenRouter, with the message from its error envelope. */
-        public fun fromHttpStatus(status: Int, message: String): DataError = when (status) {
-            UNAUTHORIZED -> Unauthorized(message)
-            PAYMENT_REQUIRED -> InsufficientCredits(message)
-            TOO_MANY_REQUESTS -> RateLimited(message)
-            else -> Remote(status, message)
-        }
-
-        private const val UNAUTHORIZED = 401
-        private const val PAYMENT_REQUIRED = 402
-        private const val TOO_MANY_REQUESTS = 429
-    }
 }
