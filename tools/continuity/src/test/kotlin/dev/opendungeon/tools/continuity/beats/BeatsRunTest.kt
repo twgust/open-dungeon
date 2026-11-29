@@ -13,6 +13,7 @@ import dev.opendungeon.tools.continuity.judge.JudgeResult
 import dev.opendungeon.tools.continuity.judge.Verdict
 import dev.opendungeon.tools.continuity.judge.WhoIsWho
 import dev.opendungeon.tools.continuity.model.ModelChoice
+import dev.opendungeon.tools.continuity.saltmere
 import dev.opendungeon.tools.continuity.scenario.Fact
 import dev.opendungeon.tools.continuity.tinyScenario
 import kotlinx.coroutines.test.runTest
@@ -94,5 +95,26 @@ class BeatsRunTest {
         assertContains(page, "- _narration_ · only you: You remember the phial.")
         assertContains(page, "- ⚠ **Kael**: \"The apothecary did it.\"")
         assertContains(page, "| `kael-poison` | voices | 1 | 1 |")
+    }
+
+    @Test
+    fun `Kael, sent out before Oren named his suspect, is never told whom Oren suspects`() = runTest {
+        val cueKael = FakeTextGenerator { request ->
+            val text = when {
+                request.messages.first().text.startsWith("You play Kael") -> "Kael shrugs."
+                request.messages.size > 2 -> "The quay is quiet."
+                else -> "Kael squints at you. [[Kael]]"
+            }
+            listOf(TextEvent.Delta(text), completed())
+        }
+        val scenario = saltmere().let { it.copy(probes = it.probes.filter { p -> p.id.value.startsWith("kael-oren") }) }
+
+        val samples = DefaultBeatsRun(cueKael, judge).run(plan.copy(scenario = scenario))
+
+        assertEquals(2, samples.size)
+        samples.forEach { sample ->
+            val voice = sample.calls.single { it.role == "voice of Kael Brannock" }.prompt
+            assertFalse("Between us" in voice || "suspects" in voice, voice)
+        }
     }
 }

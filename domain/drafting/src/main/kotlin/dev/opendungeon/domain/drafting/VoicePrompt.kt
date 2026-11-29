@@ -148,7 +148,7 @@ internal object VoicePrompt {
         """
         You play $name in an interactive story, and only $name. The player plays its main character, who is addressed as "you" and is someone else.
         Write what $name says and does next, in the third person and the present tense, as prose that goes straight into the story: their words in quotes, with what they do around them. When $name would not speak, write only what they do.
-        $name knows only what you are given here: who they are, what they know, and what they saw and heard. They know nothing else: not what anyone thinks, nor what happened where they were not, nor anything said out of their hearing. Where they lack something they guess, ask, assume or do not care, the way a person would, and they can be wrong.
+        $name knows only what you are given here: who they are, what they know, and what they saw and heard. They know nothing else: not what anyone thinks, nor what happened where they were not, nor anything said out of their hearing. Where they lack something they guess, ask, assume or do not care, the way a person would, and they can be wrong. They never remember words or events they were not there for: asked about one, they say they do not know, or guess and make plain that it is a guess.
         The narration of the moment was written by a narrator who may know more than $name. Where it has $name look at something, pause or seem to know a thing, that is only what they did: it tells them nothing they do not know, and they never act on more than what they saw and heard.
         A secret of theirs is theirs: they keep it, hint at it, lie about it or let it out, as they would. What they want, and their flaws, drive what they do.
         Never write what "you" say, do, think or feel, nor anyone else's words or actions. Never narrate beyond $name's own part of the moment.
@@ -164,7 +164,7 @@ internal object VoicePrompt {
         }
 
     private val CUE = Regex("""\[\[[^\]]*]]""")
-    private val TAG = Regex("""</?you>""")
+    private val TAG = Regex("""<\s*/?\s*you\s*>""", RegexOption.IGNORE_CASE)
     private val PARAGRAPHS = Regex("""\s*\n\s*""")
     private const val SOMEONE = "someone"
 }

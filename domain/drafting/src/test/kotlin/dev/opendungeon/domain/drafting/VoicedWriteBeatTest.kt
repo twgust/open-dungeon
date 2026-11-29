@@ -331,6 +331,38 @@ class VoicedWriteBeatTest {
     }
 
     @Test
+    fun `a beat that ends on a cut ends on its last whole sentence`() = runTest {
+        val stage = Stage(
+            narrator = listOf(
+                said("Helga looks up. Pip pipes up from the end of the table, \"Me?\""),
+                said("Pip grins, 'Sure.'"),
+                said("'Go.'"),
+            ),
+            voices = emptyMap(),
+        )
+
+        val done = assertIs<WritingProgress.Written>(written(stage).last())
+
+        assertEquals("Helga looks up.", done.text)
+    }
+
+    @Test
+    fun `a narrator that repeats itself later in a stretch keeps only what is new`() = runTest {
+        val stage = Stage(
+            narrator = listOf(
+                said("The lamp gutters. Helga looks up from the ledger. [[Helga]]"),
+                said("The rain eases.\n\nHelga looks up from the ledger again."),
+            ),
+            voices = mapOf("Helga Berg" to said("\"Yes?\" Helga says.")),
+        )
+
+        val done = assertIs<WritingProgress.Written>(written(stage).last())
+
+        assertEquals(1, Regex("looks up from the ledger").findAll(done.text).count(), done.text)
+        assertTrue("The rain eases." in done.text, done.text)
+    }
+
+    @Test
     fun `a narrator that starts over after a hand-over keeps only what is new`() = runTest {
         val stage = Stage(
             narrator = listOf(

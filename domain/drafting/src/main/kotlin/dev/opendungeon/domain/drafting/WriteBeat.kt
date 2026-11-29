@@ -179,9 +179,13 @@ public class DefaultWriteBeat(
             var handedOver = 0
             var afterLine = false
             var cut = false
+            // Whether the beat's last words are where the narrator was cut, likely mid-sentence.
+            var endsCut = false
             while (asked != null) {
                 val narrated = narrate(out, asked, afterLine) ?: return
-                parts += narrated.text.parts.freshAfter(parts)
+                val fresh = narrated.text.parts.freshAfter(parts)
+                parts += fresh
+                if (fresh.isNotEmpty()) endsCut = narrated.text.quoted
                 val speaker = narrated.text.cue?.takeUnless { voices == MOST_VOICES }?.let(::speakerFor)
                 asked = if (narrated.text.quoted) {
                     // It began to write someone's words: the beat keeps what came before, and the narrator is asked
@@ -197,6 +201,7 @@ public class DefaultWriteBeat(
                     cut = false
                     val line = speakAs(out, speaker, ownLine) ?: return
                     parts += line
+                    endsCut = false
                     voices++
                     afterLine = line.opensParagraph
                     prompt.goOn(
@@ -208,6 +213,11 @@ public class DefaultWriteBeat(
                             voices == MOST_VOICES,
                     )
                 }
+            }
+            if (endsCut) {
+                val whole = parts.toList().endingWhole()
+                parts.clear()
+                parts += whole
             }
             finish(out)
         }
@@ -340,12 +350,12 @@ public class DefaultWriteBeat(
         const val MOST_HAND_OVERS = 2
 
         /**
-         * [this], the narrator's next stretch, without what it opens by writing again: asked to go on after a cut or a
-         * line, a narrator now and then starts over with what it already wrote, more or less word for word.
+         * [this], the narrator's next stretch, without what it writes again: asked to go on after a cut or a line, a
+         * narrator now and then starts over with what it already wrote, more or less word for word.
          */
         fun List<Told>.freshAfter(before: List<Told>): List<Told> {
             val written = before.filter { it.speaker == null }.map { words(it.text) }
-            return dropWhile { part -> written.any { alike(words(part.text), it) } }
+            return filterNot { part -> part.speaker == null && written.any { alike(words(part.text), it) } }
         }
 
         private fun words(text: String): Set<String> =
@@ -365,7 +375,27 @@ public class DefaultWriteBeat(
         private const val ALIKE_OF = 5
 
         /** The narrator's words up to where it began to quote someone. */
-        fun String.upToQuote(): String = substring(0, NarratorText.firstQuote(this) ?: length)
+        fun String.upToQuote(): String = NarratorText.marked(this).let {
+            it.substring(
+                0,
+                NarratorText.firstQuote(it) ?: it.length,
+            )
+        }
+
+        private val SENTENCE_END = Regex("""[.!?\u2026][\u201D"')\]]*(?=\s|$)""")
+
+        /**
+         * [this] ending on a whole sentence: narration cut mid-sentence at its end is trimmed back to its last whole
+         * sentence, and parts with none are left out, back to the last line someone spoke. The end of a beat that
+         * stopped where the narrator began to write someone's words.
+         */
+        fun List<Told>.endingWhole(): List<Told> {
+            val last = lastOrNull()?.takeIf { it.speaker == null } ?: return this
+            val end = SENTENCE_END.findAll(last.text).lastOrNull()?.range?.last
+            if (end == last.text.lastIndex) return this
+            val whole = end?.let { last.text.substring(0, it + 1).trim() }.orEmpty()
+            return if (whole.isEmpty()) dropLast(1).endingWhole() else dropLast(1) + last.copy(text = whole)
+        }
 
         /** The narrator's words up to and including its cue: what it is reminded it wrote. */
         fun String.upToCue(): String {

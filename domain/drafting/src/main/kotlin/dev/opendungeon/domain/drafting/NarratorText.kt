@@ -28,6 +28,12 @@ internal data class NarratorText(
         private const val CLOSE = "</you>"
         private const val CUE_OPEN = "[["
 
+        /** A private mark however the narrator spelled it: `<You>`, `< /you >` and the like. */
+        private val LOOSE_TAG = Regex("""<\s*(/?)\s*you\s*>""", RegexOption.IGNORE_CASE)
+
+        /** [raw] with its private marks spelled as [OPEN] and [CLOSE]. */
+        fun marked(raw: String): String = raw.replace(LOOSE_TAG) { if (it.groupValues[1].isEmpty()) OPEN else CLOSE }
+
         /** What can stand right before a quote that opens, or right after one: a dash, an ellipsis, a bracket. */
         private const val OPENERS = "\u2014\u2013-(\u2026"
         private val CUE = Regex("""\[\[\s*([^\]\n]{1,80}?)\s*]]""")
@@ -41,7 +47,8 @@ internal data class NarratorText(
          * @param opensParagraph whether the first part starts a paragraph of its own, as after a line someone spoke
          *   on its own line.
          */
-        fun read(raw: String, finished: Boolean, opensParagraph: Boolean = false): NarratorText {
+        fun read(written: String, finished: Boolean, opensParagraph: Boolean = false): NarratorText {
+            val raw = marked(written)
             val cue = CUE.find(raw)
             val quote = firstQuote(raw)
             if (quote != null && (cue == null || quote < cue.range.first)) {
