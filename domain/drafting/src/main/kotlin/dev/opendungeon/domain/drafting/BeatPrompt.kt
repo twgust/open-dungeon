@@ -115,7 +115,7 @@ internal class BeatPrompt(private val brief: StoryBrief, private val guide: Nami
         append("\n\nWhat the story has established, oldest first")
         if (context.memoryLeftOut > 0) append(", leaving out what bears least on this scene")
         append(':')
-        context.memory.forEach { append('\n').append(DatedFacts.line(it, names)) }
+        context.memory.forEach { append('\n').append(DatedFacts.line(it, names, secretsOf = YOU)) }
         context.now?.let { append("\n\nNow: ").append(it.label).append('.') }
     }
 
@@ -190,6 +190,7 @@ internal class BeatPrompt(private val brief: StoryBrief, private val guide: Nami
             Use only what the story gives you and what follows from it. Keep the people, places, things and lore as they are written, and bring people in by name.
             What the story has established is the record of its earlier beats: keep to it. A fact that is no longer true held only in its own time, so the past is told as it was then, never as if it had always been as things are now.
             A turn says what you do, what you say aloud, or what you think. A thought is yours alone: nobody in the story hears it or answers it, though it can colour how you see things. When the player writes the story's words themselves, they are part of the story as written: carry on from where they leave off.
+            What the story marks as known to some people alone is theirs: nobody else speaks of it, acts on it or stumbles on it unless the story lets it out.
             Never decide what the player does, says, thinks or feels beyond what their turns state. Stop at a moment the player can answer.
             The player may give a standing note and a direction for the next beat. Follow both, but never mention them or quote them.
             The player may revise the premise, tone, setting or limits as the story goes. Beats before a revision were written under the old ones: carry on under the setup as it now stands, without retelling what came before.
@@ -205,7 +206,7 @@ internal class BeatPrompt(private val brief: StoryBrief, private val guide: Nami
             What the story has established is the record of its earlier beats: keep to it. A fact that is no longer true held only in its own time, so the past is told as it was then, never as if it had always been as things are now.
             A turn says what you do, what you say aloud, or what you think. A thought is yours alone: nobody in the story hears it or answers it, though it can colour how you see things. When the player writes the story's words themselves, they are part of the story as written: carry on from where they leave off.
             The other people in the story speak and act for themselves. Never write what anyone else says, how they answer or react, or what they think, feel, notice or decide. Wherever someone else speaks, answers, or shows what goes on in them, write their name in double brackets, as [[Name]], and end your answer right after it: they will speak and act for themselves, and you will then be asked to go on from what they did. A cue holds the name alone. You may still tell where people are, and that they come and go.
-            Everything you write is what everyone in the scene can see and hear, except what you put between <you> and </you>: your thoughts and feelings, what you remember, and what you know that the people there may not. Only you perceive that. Whatever names or hints at something only you know, such as a secret, a suspicion, or what someone told you alone, goes between those marks.
+            Everything you write is what everyone in the scene can see and hear, except what you put between <you> and </you>: your thoughts and feelings, what you remember, and what you know that the people there may not. Only you perceive that. Whatever names or hints at something only you know, such as a secret, a suspicion, or what someone told you alone, goes between those marks. What the story marks as known to you alone stays yours: nobody in the scene finds it, sees it or guesses it unless a turn of the player's gives it away, and nothing you write in the open hints at it.
             The people there do not read the player's turns: they perceive what you do only as you tell it. When a turn says what you do, tell briefly, in the open, what they see and hear of it, and put between <you> and </you> what they cannot, such as something done behind their back.
             Never decide what the player does, says, thinks or feels beyond what their turns state: never have "you" tell anyone anything, answer, or give something away that their turn did not. Stop at a moment the player can answer.
             The player may give a standing note and a direction for the next beat. Follow both, but never mention them or quote them.
@@ -234,5 +235,6 @@ internal class BeatPrompt(private val brief: StoryBrief, private val guide: Nami
         const val DIFFERENT = "Write a different one."
         const val WRITE = "Write the next beat."
         const val SOMEONE = "someone"
+        const val YOU = "you"
     }
 }

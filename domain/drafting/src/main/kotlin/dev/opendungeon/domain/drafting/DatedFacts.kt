@@ -7,11 +7,20 @@ import dev.opendungeon.domain.story.CharacterId
 /** Facts as every story prompt lists them: each dated, since when it holds or from when until when it held. */
 internal object DatedFacts {
 
-    /** "- (since Sunday noon; everyone knows) The fair opened", or "Saga — Age: seventeen" for a property. */
-    fun line(memory: Memory, names: Map<CharacterId, String>): String = buildString {
+    /**
+     * "- (since Sunday noon; everyone knows) The fair opened", or "Saga — Age: seventeen" for a property. With
+     * [secretsOf], the name the knower goes by, a fact kept private says who knows it: "only you know".
+     */
+    fun line(memory: Memory, names: Map<CharacterId, String>, secretsOf: String? = null): String = buildString {
         val span = memory.until?.let { "from ${label(memory.since)} until ${label(it)}, no longer true" }
             ?: "since ${label(memory.since)}"
-        val mark = if (memory.public) "; everyone knows" else ""
+        val others = memory.alsoKnownBy?.takeIf { secretsOf != null }
+        val mark = when {
+            memory.public -> "; everyone knows"
+            others == null -> ""
+            others.isEmpty() -> "; only $secretsOf know"
+            else -> "; known to $secretsOf and ${others.map { names[it] ?: SOMEONE }.sorted().joinToString(", ")} alone"
+        }
         append("- (").append(span).append(mark).append(") ")
         val property = memory.property
         if (property == null) {

@@ -155,6 +155,11 @@ internal class Recall(
         until = ledger.endFor(knower, this, now)?.toWhen(now),
         public = fact.audience == Audience.Public,
         concerns = fact.concerns,
+        alsoKnownBy = if (fact.audience == Audience.Private) {
+            ledger.knowers(fact.id).filter { it.at <= now && it.who != knower }.mapTo(HashSet()) { it.who }
+        } else {
+            null
+        },
     )
 
     private fun Point.toWhen(now: Point): When = when (moment) {

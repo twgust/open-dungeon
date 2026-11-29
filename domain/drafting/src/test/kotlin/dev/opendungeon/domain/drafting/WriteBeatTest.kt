@@ -328,6 +328,11 @@ class WriteBeatTest {
                     scraped,
                     Perception(PerceptionId("p1"), key.id, alex.id, Moment.At(b3), How.Witnessed),
                 ),
+                LedgerOp.Perceive(
+                    OpId("p2"),
+                    scraped,
+                    Perception(PerceptionId("p2"), key.id, maren.id, Moment.At(b3), How.Witnessed),
+                ),
             ),
         )
         return ledgers
@@ -339,7 +344,7 @@ class WriteBeatTest {
 
         assertTrue("- Body: a girl" in transcript)
         assertTrue("(from the start until Sunday dawn, no longer true) Alex — Body: a boy" in transcript)
-        assertTrue("(since Sunday dawn) Maren gave Alex the key" in transcript)
+        assertTrue("(since Sunday dawn; known to you and Maren Kask alone) Maren gave Alex the key" in transcript)
         assertTrue("Now: Sunday dawn." in transcript)
         assertGolden("beat-remembered", transcript)
     }
