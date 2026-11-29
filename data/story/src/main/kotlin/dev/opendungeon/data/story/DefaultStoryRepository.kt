@@ -115,9 +115,10 @@ public class DefaultStoryRepository(private val dao: StoryDao, private val clock
         }
     }.map {}
 
-    override suspend fun putLore(story: StoryId, card: LoreCard): Outcome<Unit, StorageError> = roomStorage {
-        dao.putLore(story.value, card.id.value) { position -> card.toEntity(story, position) }
-    }
+    override suspend fun putLore(story: StoryId, card: LoreCard, before: LoreId?): Outcome<Unit, StorageError> =
+        roomStorage {
+            dao.putLore(story.value, card.id.value, before?.value) { position -> card.toEntity(story, position) }
+        }
 
     override suspend fun removeLore(story: StoryId, lore: LoreId): Outcome<Unit, StorageError> =
         roomStorage { dao.removeLore(story.value, lore.value) }

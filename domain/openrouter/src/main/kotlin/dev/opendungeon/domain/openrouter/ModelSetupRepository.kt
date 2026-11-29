@@ -9,6 +9,9 @@ import kotlinx.coroutines.flow.Flow
 /**
  * Which model the player writes with, and how they tuned each model they have tried. Tunings are kept
  * per model, so switching away and back finds a model as it was left.
+ *
+ * A database that cannot be read offers no choice and no tuning, rather than fail whoever follows it; writes say
+ * their failure as [DataError.Storage].
  */
 public interface ModelSetupRepository {
 

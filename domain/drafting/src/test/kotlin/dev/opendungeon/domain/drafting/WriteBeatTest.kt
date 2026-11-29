@@ -1,10 +1,13 @@
 package dev.opendungeon.domain.drafting
 
 import dev.opendungeon.core.model.DataError
+import dev.opendungeon.core.model.ReasoningSupport
 import dev.opendungeon.domain.context.DefaultAssembleNarration
 import dev.opendungeon.domain.context.DefaultAssemblePerspective
 import dev.opendungeon.domain.generation.GenerationError
 import dev.opendungeon.domain.generation.TextEvent
+import dev.opendungeon.domain.generation.TextGenerator
+import dev.opendungeon.domain.generation.TextRequest
 import dev.opendungeon.domain.generation.Usage
 import dev.opendungeon.domain.ledger.Audience
 import dev.opendungeon.domain.ledger.CreationFacts
@@ -37,6 +40,8 @@ import dev.opendungeon.domain.story.StorySetup
 import dev.opendungeon.domain.story.StoryStyle
 import dev.opendungeon.domain.story.TurnMode
 import dev.opendungeon.domain.story.Voice
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.runTest
 import java.math.BigDecimal
@@ -44,6 +49,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
+import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
 class WriteBeatTest {
@@ -62,6 +68,14 @@ class WriteBeatTest {
     }
 
     private val done = TextEvent.Completed(usage = null, cutOff = false)
+
+    private val thinking = ReasoningSupport(
+        mandatory = false,
+        enabledByDefault = true,
+        supportedEfforts = emptyList(),
+        defaultEffort = null,
+        supportsBudget = false,
+    )
 
     private val maren = Character(
         id = CharacterId("maren"),
@@ -131,11 +145,74 @@ class WriteBeatTest {
     }
 
     @Test
-    fun `a beat longer than allowed is cut`() = runTest {
+    fun `a beat with no sentence to end on is cut at its length`() = runTest {
         val (_, write) = writer(TextEvent.Delta("a".repeat(Story.MAX_BEAT_LENGTH + 50)), done)
 
         val written = write(story, BeatAsk.Next(), drafter).toList().last() as WritingProgress.Written
-        assertEquals(Story.MAX_BEAT_LENGTH, written.text.length)
+        assertEquals(BeatBudget.of(StoryStyle.Length.Medium).chars, written.text.length)
+    }
+
+    @Test
+    fun `a beat runs no longer than its length, and ends on its last whole sentence that fits`() = runTest {
+        val short = story.copy(style = StoryStyle(length = StoryStyle.Length.Short))
+        val (_, write) = writer(*Array(40) { TextEvent.Delta("The rain falls. ") }, done)
+
+        val progress = write(short, BeatAsk.Next(), drafter).toList()
+
+        val written = assertIs<WritingProgress.Written>(progress.last())
+        assertEquals(List(25) { "The rain falls." }.joinToString(" "), written.text)
+        assertTrue(progress.all { (it as? WritingProgress.Writing)?.text.orEmpty().length <= 400 })
+    }
+
+    @Test
+    fun `a beat cut off at the token limit ends on its last whole sentence`() = runTest {
+        val (_, write) = writer(TextEvent.Delta("The key is cold. You lift it to"), done.copy(cutOff = true))
+
+        assertEquals(WritingProgress.Written("The key is cold."), write(story, BeatAsk.Next(), drafter).toList().last())
+    }
+
+    @Test
+    fun `a model that runs past the beat's length is read to its end, for what it cost`() = runTest {
+        val usage = Usage(promptTokens = 900, completionTokens = 280, cost = BigDecimal("0.0042"))
+        val (_, write) = writer(
+            *Array(60) { TextEvent.Delta("The rain falls. ") },
+            TextEvent.Completed(usage, cutOff = true),
+        )
+
+        val written = assertIs<WritingProgress.Written>(write(story, BeatAsk.Next(), drafter).toList().last())
+
+        assertEquals(BigDecimal("0.0042"), written.cost)
+        assertTrue(written.text.length <= BeatBudget.of(StoryStyle.Length.Medium).chars)
+    }
+
+    @Test
+    fun `a model that may reason is stopped at the beat's length, since nothing else stops it soon`() = runTest {
+        var sent = 0
+        val endless = object : TextGenerator {
+            override fun stream(request: TextRequest): Flow<TextEvent> = flow {
+                repeat(10_000) {
+                    sent++
+                    emit(TextEvent.Delta("The rain falls. "))
+                }
+                emit(done)
+            }
+        }
+        val thinker = drafter.copy(model = drafter.model.copy(reasoning = thinking))
+        val ledgers = InMemoryLedgers()
+        val write = DefaultWriteBeat(
+            endless,
+            DefaultAssembleNarration(ledgers),
+            DefaultAssemblePerspective(ledgers),
+            DefaultSpeakInCharacter(endless),
+            BundledNamingGuide(),
+            DefaultSentenceBuilder(),
+            Voicing.Narrator,
+        )
+
+        val written = assertIs<WritingProgress.Written>(write(story, BeatAsk.Next(), thinker).toList().last())
+
+        assertTrue(sent < 100, "read $sent deltas")
+        assertTrue(written.text.length <= BeatBudget.of(StoryStyle.Length.Medium).chars)
     }
 
     @Test
@@ -167,8 +244,29 @@ class WriteBeatTest {
 
         val request = generator.requests.single()
         assertEquals(drafter.model, request.model)
-        assertEquals(drafter.tuning, request.tuning)
+        // Capped at what a beat of the default length holds, with room to finish its sentence.
+        assertEquals(drafter.tuning.copy(maxTokens = 282), request.tuning)
         assertEquals("story-3", request.sessionId)
+    }
+
+    @Test
+    fun `a model that may reason keeps the player's tuning, since reasoning shares the token limit`() = runTest {
+        val (generator, write) = writer(done)
+        val thinker = drafter.copy(model = drafter.model.copy(reasoning = thinking))
+
+        write(story, BeatAsk.Next(), thinker).toList()
+
+        assertEquals(drafter.tuning, generator.requests.single().tuning)
+    }
+
+    @Test
+    fun `the player's own lower cap holds`() = runTest {
+        val (generator, write) = writer(done)
+        val capped = drafter.copy(tuning = drafter.tuning.copy(maxTokens = 90))
+
+        write(story, BeatAsk.Next(), capped).toList()
+
+        assertEquals(90, generator.requests.single().tuning.maxTokens)
     }
 
     @Test

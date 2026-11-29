@@ -227,6 +227,29 @@ class DefaultStoryRepositoryTest {
     }
 
     @Test
+    fun `a lore card put back before another takes its old place, and before one not there goes last`() = runTest {
+        val mill = LoreCard(LoreId("mill"), LoreKind.Place, "The Old Mill")
+        val key = LoreCard(LoreId("key"), LoreKind.Thing, "Maren's key")
+        val crow = LoreCard(LoreId("crow"), LoreKind.Group, "The Crow Court")
+        repository.begin(salt.copy(setup = salt.setup.copy(lore = listOf(mill, key, crow))), from = DraftId("none"))
+
+        repository.removeLore(salt.id, key.id)
+        repository.putLore(salt.id, key, before = crow.id)
+        assertEquals(listOf(mill, key, crow), repository.story(salt.id).value()?.setup?.lore)
+
+        repository.removeLore(salt.id, mill.id)
+        repository.putLore(salt.id, mill, before = LoreId("gone"))
+        assertEquals(listOf(key, crow, mill), repository.story(salt.id).value()?.setup?.lore)
+
+        repository.putLore(salt.id, crow.copy(name = "The Crows"), before = key.id)
+        assertEquals(
+            listOf(key, crow.copy(name = "The Crows"), mill),
+            repository.story(salt.id).value()?.setup?.lore,
+            "a card still there is written in its own place",
+        )
+    }
+
+    @Test
     fun `a story's own model is kept apart from play, and taking it back writes it with the model for every story`() =
         runTest {
             repository.begin(salt, from = DraftId("none"))

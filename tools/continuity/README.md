@@ -185,6 +185,10 @@ scenario ──► policy session ──► probe prompt ──► model under t
   and voicing, then every beat with one part per line, who it belongs to, who alone perceived it, a ⚠
   on each part the judge quoted for a problem, the verdicts, and every model call's prompt and answer
   folded away. `beats.json` holds the same.
+  A second judge reads each voice's line against everything that voice was given, with no list of facts,
+  and marks with ✎ what it claims to know that nothing gave it, true or not: a gap filled in, such as a
+  memory of words said after it left the room. The summary counts those samples as *Invented*, and those
+  where a voice said it did not know as *Said they don't know*.
 - **Judge** (`judge/`). A model with structured output reads the answer and who the story's people
   are (names and public sheets, never the story), and says for each fact whether the answer
   *asserted* it, only *suspected* it, *contradicted* it or left it *absent*. The cast list is what

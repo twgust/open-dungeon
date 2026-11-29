@@ -1,7 +1,6 @@
 package dev.opendungeon.domain.drafting
 
 import dev.opendungeon.domain.context.Perspective
-import dev.opendungeon.domain.generation.TextEvent
 import dev.opendungeon.domain.generation.TextGenerator
 import dev.opendungeon.domain.generation.TextRequest
 import dev.opendungeon.domain.story.StoryId
@@ -21,14 +20,24 @@ public data class Cue(
     val moment: List<Told>,
     /** How the player wants the story written, for how much they say. */
     val style: StoryStyle,
-)
+    /**
+     * The most of the beat their part may take, in tokens of what the player reads, when the beat has a ceiling; a part
+     * that runs on is cut back to its last whole sentence that fits. `null` leaves it to [SpeakInCharacter.MAX_LINE].
+     */
+    val allowance: Int? = null,
+) {
+    init {
+        require(allowance == null || allowance > 0) { "A part that may take nothing is not asked for, was $allowance" }
+    }
+}
 
 /** Writes what one person says and does when the narration leaves it to them. */
 public interface SpeakInCharacter {
     /**
      * A cold flow, like [WriteBeat]'s: nothing is requested until it is collected. It ends with exactly one
      * [WritingProgress.Written] or [WritingProgress.Failed], and every text it reports is their part so far, as
-     * prose that fits into the beat, never longer than [MAX_LINE] characters.
+     * prose that fits into the beat, never longer than [MAX_LINE] characters. A part that runs past
+     * [Cue.allowance] stops there and ends on its last whole sentence that fits.
      */
     public operator fun invoke(story: StoryId, cue: Cue, model: DraftingModel): Flow<WritingProgress>
 
@@ -43,39 +52,31 @@ public interface SpeakInCharacter {
 public class DefaultSpeakInCharacter(private val generator: TextGenerator) : SpeakInCharacter {
 
     override fun invoke(story: StoryId, cue: Cue, model: DraftingModel): Flow<WritingProgress> = flow {
+        val allowance = cue.allowance
         val request = TextRequest(
             model = model.model,
             messages = VoicePrompt.messages(cue),
-            tuning = model.tuning,
+            tuning = if (allowance == null) model.tuning else BeatBudget.ceiling(model, allowance),
             sessionId = story.value,
         )
-        val written = StringBuilder()
-        var shown = ""
-        generator.stream(request).collect { event ->
-            when (event) {
-                is TextEvent.Delta -> {
-                    written.append(event.text)
-                    val line = VoicePrompt.cleaned(written.toString())
-                    if (line.isNotEmpty() && line != shown) {
-                        shown = line
-                        emit(WritingProgress.Writing(line))
-                    }
-                }
-                is TextEvent.Reasoning -> Unit
-                is TextEvent.Completed -> {
-                    val line = VoicePrompt.cleaned(written.toString())
-                    emit(
-                        if (line.isEmpty()) {
-                            WritingProgress.Failed(
-                                DraftingError.Unusable,
-                            )
-                        } else {
-                            WritingProgress.Written(line, event.usage?.cost)
-                        },
-                    )
-                }
-                is TextEvent.Failed -> emit(WritingProgress.Failed(DraftingError.Generation(event.error)))
-            }
+        val read = generator.streamCapped(
+            request = request,
+            chars = allowance?.let { minOf(it * BeatBudget.CHARS_PER_TOKEN, SpeakInCharacter.MAX_LINE) }
+                ?: SpeakInCharacter.MAX_LINE,
+            bounded = allowance == null || BeatBudget.isBounded(model),
+            clean = VoicePrompt::cleaned,
+            onText = { emit(WritingProgress.Writing(it)) },
+        )
+        when (read) {
+            null -> Unit
+            is CappedText.Failed -> emit(WritingProgress.Failed(DraftingError.Generation(read.error)))
+            is CappedText.Done -> emit(
+                if (read.text.isEmpty()) {
+                    WritingProgress.Failed(DraftingError.Unusable)
+                } else {
+                    WritingProgress.Written(read.text, read.cost)
+                },
+            )
         }
     }
 }

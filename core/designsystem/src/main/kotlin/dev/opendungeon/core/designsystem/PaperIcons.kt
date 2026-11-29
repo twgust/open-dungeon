@@ -37,6 +37,24 @@ public object PaperIcons {
         lineTo(18f, 18f)
     }
 
+    /** A bin, for taking something out of a story where it is shown. */
+    public val Bin: ImageVector = stroked("Bin") {
+        moveTo(4.5f, 7f)
+        horizontalLineTo(19.5f)
+        moveTo(9.5f, 7f)
+        verticalLineTo(4.5f)
+        horizontalLineTo(14.5f)
+        verticalLineTo(7f)
+        moveTo(6.5f, 7f)
+        lineTo(7.5f, 19.5f)
+        horizontalLineTo(16.5f)
+        lineTo(17.5f, 7f)
+        moveTo(10.25f, 10.5f)
+        verticalLineTo(16f)
+        moveTo(13.75f, 10.5f)
+        verticalLineTo(16f)
+    }
+
     public val Pen: ImageVector = stroked("Pen") {
         moveTo(4f, 20f)
         horizontalLineTo(8f)

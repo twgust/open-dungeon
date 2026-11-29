@@ -69,10 +69,11 @@ public interface StoryRepository {
     public suspend fun addPerson(story: StoryId, card: Character): Outcome<Unit, StorageError>
 
     /**
-     * Writes [card] in place of the story's lore card with its id, or adds it after the others when there is none.
-     * Its facts are the ledger's, so nothing the story made true of it is touched.
+     * Writes [card] in place of the story's lore card with its id, or, when there is none, adds it just before the
+     * card [before], or after the others when [before] is `null` or not there: a card put back after its removal
+     * takes its old place. Its facts are the ledger's, so nothing the story made true of it is touched.
      */
-    public suspend fun putLore(story: StoryId, card: LoreCard): Outcome<Unit, StorageError>
+    public suspend fun putLore(story: StoryId, card: LoreCard, before: LoreId? = null): Outcome<Unit, StorageError>
 
     /**
      * Removes the lore card [lore]. Facts that concern it stay in the ledger, where they are still the story's
