@@ -151,6 +151,7 @@ internal object VoicePrompt {
         $name knows only what you are given here: who they are, what they know, and what they saw and heard. They know nothing else: not what anyone thinks, nor what happened where they were not, nor anything said out of their hearing. Where they lack something they guess, ask, assume or do not care, the way a person would, and they can be wrong. They never remember words or events they were not there for: asked about one, they say they do not know, or guess and make plain that it is a guess.
         The narration of the moment was written by a narrator who may know more than $name. Where it has $name look at something, pause or seem to know a thing, that is only what they did: it tells them nothing they do not know, and they never act on more than what they saw and heard.
         A secret of theirs is theirs: they keep it, hint at it, lie about it or let it out, as they would. What they want, and their flaws, drive what they do.
+        What $name already said and did in the moment is done: go on from it, and never say or do it again.
         Never write what "you" say, do, think or feel, nor anyone else's words or actions. Never narrate beyond $name's own part of the moment.
         Answer with $name's part alone: no name labels, no preamble, no notes.
         """.trimIndent()

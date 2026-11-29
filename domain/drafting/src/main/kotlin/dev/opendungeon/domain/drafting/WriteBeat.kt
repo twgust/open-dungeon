@@ -179,13 +179,9 @@ public class DefaultWriteBeat(
             var handedOver = 0
             var afterLine = false
             var cut = false
-            // Whether the beat's last words are where the narrator was cut, likely mid-sentence.
-            var endsCut = false
             while (asked != null) {
                 val narrated = narrate(out, asked, afterLine) ?: return
-                val fresh = narrated.text.parts.freshAfter(parts)
-                parts += fresh
-                if (fresh.isNotEmpty()) endsCut = narrated.text.quoted
+                parts += narrated.text.parts.freshAfter(parts)
                 val speaker = narrated.text.cue?.takeUnless { voices == MOST_VOICES }?.let(::speakerFor)
                 asked = if (narrated.text.quoted) {
                     // It began to write someone's words: the beat keeps what came before, and the narrator is asked
@@ -200,25 +196,27 @@ public class DefaultWriteBeat(
                     val ownLine = narrated.text.cueOnOwnLine && !(cut && narrated.text.parts.isEmpty())
                     cut = false
                     val line = speakAs(out, speaker, ownLine) ?: return
-                    parts += line
-                    endsCut = false
-                    voices++
-                    afterLine = line.opensParagraph
-                    prompt.goOn(
-                        asked,
-                        narrated.raw.upToCue(),
-                        nameOf(speaker) ?: narrated.text.cue.orEmpty(),
-                        line.text,
-                        last =
-                            voices == MOST_VOICES,
-                    )
+                    // Someone who only says again what they said in this beat has nothing more to add: it ends there.
+                    if (parts.echoes(line)) {
+                        null
+                    } else {
+                        parts += line
+                        voices++
+                        afterLine = line.opensParagraph
+                        prompt.goOn(
+                            asked,
+                            narrated.raw.upToCue(),
+                            nameOf(speaker) ?: narrated.text.cue.orEmpty(),
+                            line.text,
+                            last = voices == MOST_VOICES,
+                        )
+                    }
                 }
             }
-            if (endsCut) {
-                val whole = parts.toList().endingWhole()
-                parts.clear()
-                parts += whole
-            }
+            // A beat never ends mid-sentence: not where the narrator was cut, nor where it stopped short.
+            val whole = parts.toList().endingWhole()
+            parts.clear()
+            parts += whole
             finish(out)
         }
 
@@ -357,6 +355,10 @@ public class DefaultWriteBeat(
             val written = before.filter { it.speaker == null }.map { words(it.text) }
             return filterNot { part -> part.speaker == null && written.any { alike(words(part.text), it) } }
         }
+
+        /** Whether [line] is one its speaker already said in this beat, more or less word for word. */
+        fun List<Told>.echoes(line: Told): Boolean =
+            any { it.speaker != null && it.speaker == line.speaker && alike(words(it.text), words(line.text)) }
 
         private fun words(text: String): Set<String> =
             text.lowercase().split(NON_WORD).filterTo(HashSet()) { it.length > 2 }

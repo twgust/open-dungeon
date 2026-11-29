@@ -45,6 +45,11 @@ public data class Memory(
     val public: Boolean,
     /** The lore cards it is about, besides any people. */
     val concerns: Set<LoreId> = emptySet(),
+    /**
+     * For a fact kept private, who besides the one it is recalled for knows it by now, empty when nobody does;
+     * `null` for one anyone can know, by being told or by seeing it.
+     */
+    val alsoKnownBy: Set<CharacterId>? = null,
 )
 
 /** When a fact began or stopped holding. */

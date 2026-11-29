@@ -31,8 +31,13 @@ internal data class NarratorText(
         /** A private mark however the narrator spelled it: `<You>`, `< /you >` and the like. */
         private val LOOSE_TAG = Regex("""<\s*(/?)\s*you\s*>""", RegexOption.IGNORE_CASE)
 
-        /** [raw] with its private marks spelled as [OPEN] and [CLOSE]. */
-        fun marked(raw: String): String = raw.replace(LOOSE_TAG) { if (it.groupValues[1].isEmpty()) OPEN else CLOSE }
+        /** A cue's brackets escaped, as `\[\[Name\]\]`, the way a model used to Markdown now and then writes them. */
+        private val ESCAPED_BRACKET = Regex("""\\([\[\]])""")
+
+        /** [raw] with its private marks spelled as [OPEN] and [CLOSE], and its cues' brackets bare. */
+        fun marked(raw: String): String = raw
+            .replace(LOOSE_TAG) { if (it.groupValues[1].isEmpty()) OPEN else CLOSE }
+            .replace(ESCAPED_BRACKET) { it.groupValues[1] }
 
         /** What can stand right before a quote that opens, or right after one: a dash, an ellipsis, a bracket. */
         private const val OPENERS = "\u2014\u2013-(\u2026"

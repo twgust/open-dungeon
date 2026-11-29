@@ -131,6 +131,32 @@ class AssemblePerspectiveTest {
     }
 
     @Test
+    fun `what the player wrote they do reaches others only as the beat told it, and what they say as said`() = runTest {
+        val told = Telling(
+            listOf(
+                Told("Pip feeds the fish."),
+                Told("Behind his back you slide the mirror under your pillow.", Hearers.You),
+            ),
+        )
+        val story = story(
+            opening,
+            Beat(beat(2), Beat.Kind.Turn, "I hide the mirror under my pillow.", TurnMode.Do),
+            Beat(beat(3), Beat.Kind.Narration, told.text, tellings = listOf(told)),
+            Beat(beat(4), Beat.Kind.Turn, "Pip, seen anything strange?", TurnMode.Say),
+            Beat(beat(5), Beat.Kind.Turn, "I shove the mirror deeper.", TurnMode.Do),
+        )
+        scene(1, setOf(pip.id))
+        scene(3, setOf(pip.id))
+
+        val pips = assemble(story, Speaker.Person(pip.id), present = setOf(pip.id))
+        val perceived = pips.scenes.flatMap { scene -> scene.parts.map { it.text } }
+
+        assertFalse(perceived.any { "mirror" in it }, perceived.toString())
+        assertTrue("Pip feeds the fish." in perceived, perceived.toString())
+        assertTrue("Pip, seen anything strange?" in perceived, perceived.toString())
+    }
+
+    @Test
     fun `a whisper reaches only whom it was whispered to`() = runTest {
         val whisper = Telling(listOf(Told("Pip, hide the ring.", Hearers.Only(setOf(pip.id)))))
         val story =

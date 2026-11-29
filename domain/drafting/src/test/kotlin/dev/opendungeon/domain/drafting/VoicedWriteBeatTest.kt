@@ -53,9 +53,14 @@ class VoicedWriteBeatTest {
      * Answers the narrator from [narrator], one stretch per request in order, and each voice from [voices] by the name
      * it plays. Keeps every request.
      */
-    private class Stage(narrator: List<List<TextEvent>>, private val voices: Map<String, List<TextEvent>>) :
-        TextGenerator {
+    private class Stage(
+        narrator: List<List<TextEvent>>,
+        private val voices: Map<String, List<TextEvent>>,
+        /** Lines someone says in turn, one each time they are cued, before their [voices] line. */
+        lines: Map<String, List<List<TextEvent>>> = emptyMap(),
+    ) : TextGenerator {
         private val stretches = ArrayDeque(narrator)
+        private val lines = lines.mapValues { ArrayDeque(it.value) }
         val narrated = mutableListOf<TextRequest>()
         val voiced = mutableMapOf<String, MutableList<TextRequest>>()
 
@@ -67,7 +72,8 @@ class VoicedWriteBeatTest {
                 return checkNotNull(stretches.removeFirstOrNull()) { "The narrator was asked once too often" }.asFlow()
             }
             voiced.getOrPut(playing) { mutableListOf() } += request
-            return checkNotNull(voices[playing]) { "Nobody scripted $playing" }.asFlow()
+            val line = lines[playing]?.removeFirstOrNull() ?: voices[playing]
+            return checkNotNull(line) { "Nobody scripted $playing" }.asFlow()
         }
 
         private companion object {
@@ -287,7 +293,11 @@ class VoicedWriteBeatTest {
     fun `after the most voices a beat holds, the narrator is asked to finish without cues`() = runTest {
         val stage = Stage(
             narrator = List(5) { said("Helga goes on. [[Helga]]") },
-            voices = mapOf("Helga Berg" to said("\"And another thing,\" says Helga.")),
+            voices = emptyMap(),
+            lines = mapOf(
+                "Helga Berg" to
+                    listOf("first", "second", "third", "fourth").map { said("\"My $it point,\" says Helga.") },
+            ),
         )
 
         val done = assertIs<WritingProgress.Written>(written(stage).last())
@@ -347,6 +357,15 @@ class VoicedWriteBeatTest {
     }
 
     @Test
+    fun `a beat whose narration stops short ends on its last whole sentence`() = runTest {
+        val stage = Stage(narrator = listOf(said("The tank hums. You turn")), voices = emptyMap())
+
+        val done = assertIs<WritingProgress.Written>(written(stage).last())
+
+        assertEquals("The tank hums.", done.text)
+    }
+
+    @Test
     fun `a narrator that repeats itself later in a stretch keeps only what is new`() = runTest {
         val stage = Stage(
             narrator = listOf(
@@ -360,6 +379,19 @@ class VoicedWriteBeatTest {
 
         assertEquals(1, Regex("looks up from the ledger").findAll(done.text).count(), done.text)
         assertTrue("The rain eases." in done.text, done.text)
+    }
+
+    @Test
+    fun `someone who only says again what they said in the beat ends it there`() = runTest {
+        val stage = Stage(
+            narrator = listOf(said("Pip looks up. [[Pip]]"), said("Pip waits. [[Pip]]"), said("The tank hums.")),
+            voices = mapOf("Pip" to said("\"What's under your pillow?\" Pip asks.")),
+        )
+
+        val done = assertIs<WritingProgress.Written>(written(stage).last())
+
+        assertEquals("Pip looks up. \"What's under your pillow?\" Pip asks. Pip waits.", done.text)
+        assertEquals(2, stage.narrated.size)
     }
 
     @Test
