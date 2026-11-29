@@ -46,6 +46,7 @@ private class Folding(private val ops: List<LedgerOp>, beats: List<BeatId>, priv
     private val unperceived = HashSet<PerceptionId>()
     private val confirmed = HashSet<PerceptionId>()
     private val met = LinkedHashMap<CharacterId, Newcomer>()
+    private val dismissed: Set<OpId> = ops.filterIsInstance<LedgerOp.Dismiss>().mapTo(HashSet(), LedgerOp.Dismiss::op)
 
     fun ledger(): Ledger {
         ops.forEach(::happen)
@@ -59,7 +60,7 @@ private class Folding(private val ops: List<LedgerOp>, beats: List<BeatId>, priv
         val checks = perceptions
             .filter { it.certainty == Certainty.Unsure && it.source is Source.Scraper }
             .mapNotNull { learned -> byId[learned.fact]?.let { Check.Unsure(learned, it) } } +
-            detached.map(Check::Detached)
+            detached.filterNot { it.id in dismissed }.map(Check::Detached)
         val newcomers = met.values.sortedBy { it.at }
         return Ledger(you, points, entries, perceptions, presence, newcomers, checks)
     }
@@ -110,7 +111,9 @@ private class Folding(private val ops: List<LedgerOp>, beats: List<BeatId>, priv
             is LedgerOp.Retract -> if (facts.remove(op.fact) == null) detach(op)
             is LedgerOp.Unperceive -> unperceived += op.perception
             is LedgerOp.Confirm -> if (op.perception in explicit) confirmed += op.perception else detach(op)
-            is LedgerOp.Scene, is LedgerOp.Establish, is LedgerOp.Perceive, is LedgerOp.Meet -> Unit
+            // A dismissal is read up front, and one naming an op that never lost its place does nothing.
+            is LedgerOp.Scene, is LedgerOp.Establish, is LedgerOp.Perceive, is LedgerOp.Meet, is LedgerOp.Dismiss,
+            -> Unit
         }
     }
 

@@ -40,7 +40,10 @@ internal object SheetViews {
                 met = person.id in read.met,
             )
         }
-        return PeopleSheet(read.story.id, read.story.title, rows, ledger.checks.size, lore(read))
+        // Only what someone's sheet shows, so the count never names a check there is nowhere to settle.
+        val people = read.story.setup.people.map { it.id }
+        val checks = ledger.checks.count { check -> people.any { check.concerns(it) } }
+        return PeopleSheet(read.story.id, read.story.title, rows, checks, lore(read))
     }
 
     /** Each card with the facts that concern it which the player's character knows, unsure ones included. */
@@ -166,10 +169,15 @@ internal object SheetViews {
         }
     }
 
+    private fun Check.concerns(who: CharacterId): Boolean = when (this) {
+        is Check.Unsure -> learned.who == who
+        is Check.Detached -> op.detachedFor(who) != null
+    }
+
     /** The detached op as a check on [who]'s sheet, when it was about them: a fact about them, or a learning. */
     private fun LedgerOp.detachedFor(who: CharacterId): CheckLine.Detached? = when (this) {
-        is LedgerOp.Establish -> CheckLine.Detached(fact.text).takeIf { who in fact.about }
-        is LedgerOp.Perceive -> CheckLine.Detached(null).takeIf { perception.who == who }
+        is LedgerOp.Establish -> CheckLine.Detached(id, fact.text).takeIf { who in fact.about }
+        is LedgerOp.Perceive -> CheckLine.Detached(id, null).takeIf { perception.who == who }
         else -> null
     }
 

@@ -241,6 +241,23 @@ class CastBookTest {
     }
 
     @Test
+    fun `an edit that lost its place waits on its person's sheet until it is let go`() = runTest {
+        val lost = LedgerOp.Establish(
+            OpId("o-lost"),
+            Source.Player,
+            Fact(FactId("lost"), "a red scarf", setOf(saga.id), "Wears", Moment.At(BeatId("written-again"))),
+        )
+        logs.append(story.id, listOf(lost))
+        assertEquals(listOf<CheckLine>(CheckLine.Detached(lost.id, "a red scarf")), sheet(saga).checks)
+        assertEquals(2, checkNotNull(book.people(story.id).first()).checks, "Mom's unsure plan, and the scarf")
+
+        book.dismiss(story.id, lost.id)
+
+        assertEquals(emptyList(), sheet(saga).checks)
+        assertEquals(1, checkNotNull(book.people(story.id).first()).checks)
+    }
+
+    @Test
     fun `retracting a change brings back what it replaced`() = runTest {
         book.retract(story.id, girl.id)
 

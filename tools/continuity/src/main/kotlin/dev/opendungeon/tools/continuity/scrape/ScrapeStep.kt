@@ -1,8 +1,10 @@
 package dev.opendungeon.tools.continuity.scrape
 
 import dev.opendungeon.tools.continuity.ledger.EntryId
+import dev.opendungeon.tools.continuity.ledger.KnowledgeSource
 import dev.opendungeon.tools.continuity.ledger.Ledger
 import dev.opendungeon.tools.continuity.scenario.CastId
+import dev.opendungeon.tools.continuity.scenario.Scenario
 import dev.opendungeon.tools.continuity.scenario.TurnId
 import kotlinx.serialization.Serializable
 
@@ -50,6 +52,12 @@ internal data class Replacement(val old: EntryId, val new: EntryId)
 
 @Serializable
 internal data class Told(val entry: EntryId, val who: Set<CastId>)
+
+/** A source that works its knowledge out as the story is played, and can show how it built up. */
+internal interface TracedKnowledge : KnowledgeSource {
+    /** The steps of [scenario]'s replay so far, or `null` when no policy has replayed it. */
+    suspend fun trace(scenario: Scenario): ScrapeTrace?
+}
 
 /** Every step of one scrape of a story, and the ledger it ended with. */
 internal data class ScrapeTrace(val steps: List<ScrapeStep>, val ledger: Ledger)

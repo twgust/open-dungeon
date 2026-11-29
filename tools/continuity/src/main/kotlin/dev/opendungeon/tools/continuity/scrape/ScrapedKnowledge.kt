@@ -18,15 +18,14 @@ import kotlinx.coroutines.sync.withLock
  * Every policy on this source reads the same scrape. The first replay of a story calls the reader; later ones
  * reuse its steps, so policies differ only in how they show what was scraped, and the scrape is paid for once.
  */
-internal class ScrapedKnowledge(private val reader: TurnReader) : KnowledgeSource {
+internal class ScrapedKnowledge(private val reader: TurnReader) : TracedKnowledge {
 
     override val suffix: String = reader.suffix
 
     private val lock = Mutex()
     private val scrapes = mutableMapOf<String, MutableList<Scraped>>()
 
-    /** The scrape of [scenario] so far, or `null` when no policy has replayed it. */
-    suspend fun trace(scenario: Scenario): ScrapeTrace? = lock.withLock {
+    override suspend fun trace(scenario: Scenario): ScrapeTrace? = lock.withLock {
         scrapes[scenario.id]?.takeIf { it.isNotEmpty() }?.let { done ->
             ScrapeTrace(done.map { it.step }, done.last().ledger)
         }

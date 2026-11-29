@@ -1,6 +1,7 @@
 package dev.opendungeon.feature.cast.ui
 
 import dev.opendungeon.domain.ledger.FactId
+import dev.opendungeon.domain.ledger.OpId
 import dev.opendungeon.domain.ledger.PerceptionId
 import dev.opendungeon.domain.story.CharacterId
 import dev.opendungeon.domain.story.StorageError
@@ -47,6 +48,9 @@ sealed interface PersonIntent {
     data class LearnsNow(val fact: FactId) : PersonIntent
 
     data class Confirm(val perception: PerceptionId) : PersonIntent
+
+    /** Let go of an edit that lost its place. */
+    data class Dismiss(val op: OpId) : PersonIntent
 
     data object Back : PersonIntent
 }
