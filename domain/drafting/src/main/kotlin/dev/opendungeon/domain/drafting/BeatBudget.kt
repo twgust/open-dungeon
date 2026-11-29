@@ -114,15 +114,9 @@ internal object Sentences {
      * sentence past the ceiling reads better than a beat cut mid-sentence. `null` when [text] holds no whole sentence.
      */
     fun within(text: String, chars: Int): String? {
-        var first: Int? = null
-        var last: Int? = null
-        for (end in END.findAll(text)) {
-            val stop = end.range.last + 1
-            if (!quotesClosed(text, stop)) continue
-            if (first == null) first = stop
-            if (stop <= chars) last = stop else break
-        }
-        return (last ?: first)?.let { text.substring(0, it).trim() }
+        val ends = END.findAll(text).map { it.range.last + 1 }.filter { quotesClosed(text, it) }.toList()
+        val stop = ends.lastOrNull { it <= chars } ?: ends.firstOrNull()
+        return stop?.let { text.substring(0, it).trim() }
     }
 
     /** Whether every quote opened before [end] in [text] is closed by then. */

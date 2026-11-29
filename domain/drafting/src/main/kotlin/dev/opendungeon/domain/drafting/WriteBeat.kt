@@ -460,14 +460,12 @@ public class DefaultWriteBeat(
             val kept = mutableListOf<Told>()
             for (part in this) {
                 val before = if (kept.isEmpty()) 0 else Telling(kept).text.length + PARAGRAPH_BREAK
-                if (before + part.text.length <= chars) {
-                    kept += part
-                    continue
+                if (before + part.text.length > chars) {
+                    val room = chars - before
+                    val cut = Sentences.within(part.text, room)?.takeIf { kept.isEmpty() || it.length <= room }
+                    return if (cut == null) kept else kept + part.copy(text = cut)
                 }
-                val room = chars - before
-                val cut = Sentences.within(part.text, room)?.takeIf { kept.isEmpty() || it.length <= room }
-                if (cut != null) kept += part.copy(text = cut)
-                break
+                kept += part
             }
             return kept
         }
