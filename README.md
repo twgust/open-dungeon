@@ -11,7 +11,8 @@ Requires JDK 21 and an Android SDK with platform `android-37.2`.
 ./gradlew ktlintCheck detekt test lint assembleDebug
 ```
 
-CI runs the same. `./gradlew ktlintFormat` fixes most style findings; detekt's departures from its
+CI runs the same, and once a week `./gradlew :tools:drift:run` checks OpenRouter's live catalog against the app's DTOs
+(`.github/workflows/schema-drift.yml`). `./gradlew ktlintFormat` fixes most style findings; detekt's departures from its
 defaults are listed, with reasons, in `config/detekt/detekt.yml`.
 
 ## Stack
@@ -72,6 +73,8 @@ core/mvi                 MviViewModel base                                      
 core/model               Domain types: ApiKey, AiModel, ModelParameter, Tuning, Outcome, DataError (JVM)
 tools/continuity         Continuity harness: replays scripted stories through context policies and scores recall,
                          leaks and contradictions against OpenRouter; never shipped, see its README (JVM)
+tools/drift              Schema drift check: reads OpenRouter's live catalog through the app's DTOs, run weekly by
+                         CI; never shipped, see its README (JVM)
 ```
 
 Dependencies point downwards only. A repository's interface lives in a `domain` module and its
@@ -104,6 +107,8 @@ The network layer follows the current official API, not earlier projects:
 - A tuned value is sent only when the model lists its parameter, and then with
   `provider.require_parameters`. `max_completion_tokens` replaces the deprecated `max_tokens` where listed;
   reasoning goes as the `reasoning` object, else `reasoning_effort`.
+- A narrator is given about 20,000 characters of story, window and ledger facts, or less on a model whose
+  `context_length` cannot hold that beside the setup and its reply (`ContextBudget`).
 - Streaming reads `usage.cost` and reasoning tokens from the final chunk, and a mid-stream `error` object
   as a failure, which Koog's own OpenRouter client drops.
 

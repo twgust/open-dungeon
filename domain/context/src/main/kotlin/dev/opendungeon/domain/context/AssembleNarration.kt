@@ -25,22 +25,27 @@ public interface AssembleNarration {
      * The context for writing the beat after [story]'s first [upTo] beats: all of them for the next beat, all but
      * the last to write the last one again. What the ledger read from later beats plays no part. A ledger that
      * cannot be read leaves only the setup and the window, which then reaches as far back as its budget allows.
+     * The [budget] is the model's: see [ContextBudget.forModel].
      */
-    public suspend operator fun invoke(story: Story, upTo: Int = story.beats.size): NarrationContext
+    public suspend operator fun invoke(
+        story: Story,
+        upTo: Int = story.beats.size,
+        budget: ContextBudget = ContextBudget.Default,
+    ): NarrationContext
 }
 
 @Inject
 @ContributesBinding(AppScope::class)
 public class DefaultAssembleNarration(private val ledgers: LedgerRepository) : AssembleNarration {
 
-    override suspend fun invoke(story: Story, upTo: Int): NarrationContext {
+    override suspend fun invoke(story: Story, upTo: Int, budget: ContextBudget): NarrationContext {
         require(upTo in 1..story.beats.size) { "A story is told from its opening on" }
         val told = story.copy(beats = story.beats.take(upTo))
         val ledger = DefaultStoryLedgers.fold(told, ledgers.log(story.id).first())
         // Everyone the story has brought in so far, met in play or cast at the start, as they are now.
         val setup = told.setup.withNewcomers(ledger).asOf(ledger)
-        val recent = Window.of(told.beats, ledger)
-        val memory = Recall(setup.people, setup.lore, ledger, recent).memory()
+        val recent = Window.of(told.beats, ledger, budget.window)
+        val memory = Recall(setup.people, setup.lore, ledger, recent, budget.memory).memory()
         return NarrationContext(
             setup = setup,
             recent = recent,
@@ -55,22 +60,19 @@ public class DefaultAssembleNarration(private val ledgers: LedgerRepository) : A
 /**
  * The beats told word for word: the last [RECENT] at least, reaching back to the first beat the ledger has not
  * read yet, since what that beat made true is nowhere else; a turn goes with the beat that answers it. The newest
- * beat always goes in, then older ones while they fit [BUDGET] characters.
+ * beat always goes in, then older ones while they fit the budget's characters.
  */
 internal object Window {
     /** Three exchanges of a turn and its answer: the scene at hand, the way the harness measured it. */
     const val RECENT: Int = 6
 
-    /** About three thousand tokens of story: a bound for a run of beats the ledger has not caught up with. */
-    const val BUDGET: Int = 12_000
-
-    fun of(beats: List<Beat>, ledger: Ledger): List<Beat> {
+    fun of(beats: List<Beat>, ledger: Ledger, budget: Int = ContextBudget.Default.window): List<Beat> {
         val unread = beats.indices.firstOrNull { index ->
             beats[index].kind != Beat.Kind.Turn && !ledger.wasRead(ledger.points[index + 1])
         } ?: beats.size
         var from = minOf(unread, (beats.size - RECENT).coerceAtLeast(0))
         if (from > 0 && beats[from].kind != Beat.Kind.Turn && beats[from - 1].kind == Beat.Kind.Turn) from--
-        var left = BUDGET
+        var left = budget
         val kept = ArrayDeque<Beat>()
         for (index in beats.indices.reversed()) {
             val beat = beats[index]
@@ -85,7 +87,7 @@ internal object Window {
 /**
  * The facts a narrator is given beside the window: every fact so far that the player's character knows, held now
  * or replaced since, except a property that holds now, which the person's card already shows. When they outgrow
- * [BUDGET] characters, those about the people in the scene or the cards it names are kept first, then the newest;
+ * [budget] characters, those about the people in the scene or the cards it names are kept first, then the newest;
  * the rest are counted, not shown.
  */
 internal class Recall(
@@ -93,6 +95,7 @@ internal class Recall(
     private val lore: List<LoreCard>,
     private val ledger: Ledger,
     private val recent: List<Beat>,
+    private val budget: Int = ContextBudget.Default.memory,
 ) {
 
     class Remembered(val kept: List<Memory>, val leftOut: Int)
@@ -107,7 +110,7 @@ internal class Recall(
         val involved = involved(words)
         val named = lore.filter { it.name.namedIn(words) }.mapTo(HashSet()) { it.id }
         val chosen = HashSet<Entry>()
-        var left = BUDGET
+        var left = budget
         candidates.withIndex()
             .sortedWith(
                 compareByDescending<IndexedValue<Entry>> { (_, entry) ->
@@ -154,9 +157,6 @@ internal class Recall(
     }
 
     companion object {
-        /** About two thousand tokens: at three hundred beats the harness's whole ledger fit in less. */
-        const val BUDGET: Int = 8_000
-
         /** What a line costs beyond its words: its dates and marks. */
         private const val LINE_OVERHEAD = 40
 

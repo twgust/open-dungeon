@@ -1,6 +1,7 @@
 package dev.opendungeon.domain.drafting
 
 import dev.opendungeon.domain.context.AssembleNarration
+import dev.opendungeon.domain.context.ContextBudget
 import dev.opendungeon.domain.context.NarrationContext
 import dev.opendungeon.domain.context.When
 import dev.opendungeon.domain.generation.ChatMessage
@@ -65,9 +66,14 @@ public class DefaultWriteBeat(
                 story.beats.size - 1
             }
         }
+        val budget = ContextBudget.forModel(
+            contextLength = model.model.contextLength,
+            maxOutput = model.model.maxCompletionTokens,
+            tunedOutput = model.tuning.maxTokens,
+        )
         val request = TextRequest(
             model = model.model,
-            messages = prompt.messages(assemble(story, upTo), story, ask),
+            messages = prompt.messages(assemble(story, upTo, budget), story, ask),
             tuning = model.tuning,
             sessionId = story.id.value,
         )

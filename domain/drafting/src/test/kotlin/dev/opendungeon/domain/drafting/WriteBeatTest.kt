@@ -167,6 +167,27 @@ class WriteBeatTest {
     }
 
     @Test
+    fun `a model with a small context is given fewer beats, leaving room for its reply`() = runTest {
+        val long = story.copy(
+            beats = story.beats + (4..12).map { n ->
+                val kind = if (n % 2 == 0) Beat.Kind.Turn else Beat.Kind.Narration
+                Beat(BeatId("b$n"), kind, "Beat $n ".padEnd(1_500, '.'))
+            },
+        )
+        val small = drafter.copy(model = drafter.model.copy(contextLength = 8_192))
+        val (generator, write) = writer(done)
+
+        write(long, BeatAsk.Next(), drafter).toList()
+        write(long, BeatAsk.Next(), small).toList()
+
+        val (roomy, tight) = generator.requests.map { request ->
+            (4..12).count { "Beat $it " in request.messages.transcript() }
+        }
+        assertEquals(8, roomy, "Twelve thousand characters of the newest beats")
+        assertEquals(1, tight)
+    }
+
+    @Test
     fun `only a beat a model wrote is written again`() = runTest {
         val (_, write) = writer(done)
         val onTurn = story.copy(beats = story.beats.dropLast(1))
