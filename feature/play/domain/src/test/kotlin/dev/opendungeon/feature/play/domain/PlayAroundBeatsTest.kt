@@ -2,7 +2,12 @@ package dev.opendungeon.feature.play.domain
 
 import dev.opendungeon.domain.context.Recap
 import dev.opendungeon.domain.drafting.StoryModel
+import dev.opendungeon.domain.story.Character
+import dev.opendungeon.domain.story.CharacterId
 import dev.opendungeon.domain.story.ContentLimits
+import dev.opendungeon.domain.story.LoreCard
+import dev.opendungeon.domain.story.LoreId
+import dev.opendungeon.domain.story.LoreKind
 import dev.opendungeon.domain.story.Phrase
 import dev.opendungeon.domain.story.SetupRevision
 import dev.opendungeon.domain.story.Story
@@ -156,4 +161,26 @@ class PlayAroundBeatsTest {
             beats.last.written("The tide turns.")
             assertNull(session.playing.recap)
         }
+
+    @Test
+    fun `cards edited while playing reach the next beat, and play never writes them back`() = test {
+        session,
+        repository,
+        ->
+        val maren = Character(CharacterId("maren"), name = "Maren")
+        val mill = LoreCard(LoreId("mill"), LoreKind.Place, "The Old Mill")
+        // As the people screen does, beside play: the cards change in storage, not in the session.
+        val carded = repository.stored().let {
+            it.copy(setup = it.setup.copy(cast = listOf(maren), lore = listOf(mill)))
+        }
+        repository.byId.value += salt.id to carded
+
+        session.advance()
+        assertEquals(listOf(maren), beats.last.story.setup.cast)
+        assertEquals(listOf(mill), beats.last.story.setup.lore)
+
+        repository.byId.value += salt.id to carded.copy(setup = carded.setup.copy(lore = emptyList()))
+        beats.last.written("The mill is gone.")
+        assertEquals(emptyList(), repository.stored().setup.lore, "the session's save keeps the cards as stored")
+    }
 }
