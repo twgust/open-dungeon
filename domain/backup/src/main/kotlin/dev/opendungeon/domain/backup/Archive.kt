@@ -15,6 +15,15 @@ public interface ArchiveCodec {
     public fun encode(archive: Archive): String
 
     public fun decode(text: String): ArchiveReading
+
+    /**
+     * One story on its own, as a backup holds each, for a copy of it kept elsewhere. The same story always encodes to
+     * the same text, so the text tells whether it changed.
+     */
+    public fun encodeStory(story: ArchivedStory): String
+
+    /** The story [encodeStory] made, or `null` when [text] does not hold one together or comes from a newer app. */
+    public fun decodeStory(text: String): ArchivedStory?
 }
 
 /** What reading a backup file found. */

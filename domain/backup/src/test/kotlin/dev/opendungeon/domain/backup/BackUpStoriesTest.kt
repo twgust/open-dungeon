@@ -48,6 +48,10 @@ class BackUpStoriesTest {
 
         override fun decode(text: String): ArchiveReading =
             reading ?: ArchiveReading.Read(kept[text.removePrefix("archive ").toInt()], unreadable = 0)
+
+        override fun encodeStory(story: ArchivedStory): String = error("A backup encodes whole archives")
+
+        override fun decodeStory(text: String): ArchivedStory? = error("A backup decodes whole archives")
     }
 
     private class Files : BackupFiles {

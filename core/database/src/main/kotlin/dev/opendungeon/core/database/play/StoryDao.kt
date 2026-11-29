@@ -56,6 +56,22 @@ public interface StoryDao {
     }
 
     /**
+     * Writes [stored] whole in place of the story with its id, in the trash or not, in one transaction. Everything the
+     * story held goes with its row, its ledger included, so the caller writes the log that belongs with it next.
+     */
+    @Transaction
+    public suspend fun overwrite(stored: StoredStory) {
+        deleteStory(stored.story.id)
+        upsertStory(stored.story)
+        insertCharacters(stored.characters)
+        upsertLore(stored.lore)
+        upsertBeats(stored.beats)
+    }
+
+    @Query("DELETE FROM story WHERE id = :id")
+    public suspend fun deleteStory(id: String)
+
+    /**
      * Writes a story's row and only the beats that changed, in one transaction, leaving its people as they
      * are: [changed] are upserted and [removed] deleted by id, so a long story is never written whole again.
      */

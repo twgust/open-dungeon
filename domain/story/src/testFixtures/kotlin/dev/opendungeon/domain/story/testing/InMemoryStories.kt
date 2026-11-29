@@ -133,6 +133,11 @@ public class InMemoryStories(vararg stories: Story) : StoryRepository {
     override suspend fun nameIfUntitled(id: StoryId, title: String): Outcome<Unit, StorageError> =
         write("name ${id.value}: $title") { retitle(id) { it ?: title } }
 
+    override suspend fun overwrite(story: Story, playedAt: Instant): Outcome<Unit, StorageError> =
+        write("overwrite ${story.id.value}") {
+            stored.value += story.id to Entry(story, playedAt.toEpochMilliseconds())
+        }
+
     override suspend fun trash(id: StoryId): Outcome<Unit, StorageError> = write("trash ${id.value}") {
         stored.value[id]?.let { stored.value += id to it.copy(trashed = true) }
     }

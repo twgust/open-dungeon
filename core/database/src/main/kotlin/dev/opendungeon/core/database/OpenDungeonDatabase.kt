@@ -22,6 +22,8 @@ import dev.opendungeon.core.database.play.StoryLoreEntity
 import dev.opendungeon.core.database.story.DraftCharacterEntity
 import dev.opendungeon.core.database.story.StoryDraftDao
 import dev.opendungeon.core.database.story.StoryDraftEntity
+import dev.opendungeon.core.database.sync.SyncMarkDao
+import dev.opendungeon.core.database.sync.SyncMarkEntity
 
 /**
  * The app's one on-device database. Tables mirror storage needs, not domain types: the data modules
@@ -44,6 +46,7 @@ import dev.opendungeon.core.database.story.StoryDraftEntity
         StoryLoreEntity::class,
         BeatEntity::class,
         LedgerOpEntity::class,
+        SyncMarkEntity::class,
     ],
     version = 8,
     exportSchema = true,
@@ -64,7 +67,8 @@ import dev.opendungeon.core.database.story.StoryDraftEntity
         // 8 adds how each turn and the unsent turn are meant, the versions of a beat written again, and each story's
         // style and author's note: nullable columns, so every earlier turn reads as done, every earlier beat as
         // written once, and every earlier story as written in the default style with no note. It also adds each
-        // story's lore cards as a new table, what writing cost, and where the setup was last revised.
+        // story's lore cards as a new table, what writing cost, and where the setup was last revised, and the marks of
+        // what was last in step with the cloud as a new table, so nothing has synced yet.
         AutoMigration(from = 7, to = 8),
     ],
 )
@@ -81,6 +85,8 @@ public abstract class OpenDungeonDatabase : RoomDatabase() {
     public abstract fun storyDao(): StoryDao
 
     public abstract fun ledgerDao(): LedgerDao
+
+    public abstract fun syncMarkDao(): SyncMarkDao
 
     public companion object {
         public const val FILE_NAME: String = "open-dungeon.db"

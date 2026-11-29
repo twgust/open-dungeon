@@ -31,6 +31,9 @@ class BeginStoryTest {
         override suspend fun bring(story: Story, playedAt: Instant): Outcome<Boolean, StorageError> =
             Outcome.Success(false)
 
+        override suspend fun overwrite(story: Story, playedAt: Instant): Outcome<Unit, StorageError> =
+            Outcome.Success(Unit)
+
         override fun observe(id: StoryId): Flow<Story?> = flowOf(null)
 
         override suspend fun updateCard(story: StoryId, card: Character): Outcome<Unit, StorageError> =

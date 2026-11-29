@@ -7,6 +7,11 @@ import dev.opendungeon.domain.backup.BackupError
 import dev.opendungeon.domain.backup.Restored
 import dev.opendungeon.domain.story.StorageError
 import dev.opendungeon.domain.story.StoryId
+import dev.opendungeon.domain.sync.CloudUser
+import dev.opendungeon.domain.sync.SyncAccount
+import dev.opendungeon.domain.sync.SyncError
+import dev.opendungeon.domain.sync.SyncStories
+import dev.opendungeon.domain.sync.Synced
 import dev.opendungeon.feature.library.domain.Library
 import dev.opendungeon.feature.library.domain.LibraryFailure
 import dev.opendungeon.feature.library.domain.LibraryState
@@ -81,6 +86,30 @@ class LibraryViewModelTest {
 
     private val backups = RecordingBackups()
 
+    /** Answers each sync with [synced], and records what it was asked. */
+    private class RecordingSync : SyncStories {
+        val calls = mutableListOf<String>()
+        override val account = MutableStateFlow<SyncAccount>(SyncAccount.NotSetUp)
+        var synced: Outcome<Synced, SyncError> = Outcome.Success(Synced())
+
+        override suspend fun signIn(googleIdToken: String): Outcome<CloudUser, SyncError> {
+            calls += "signIn($googleIdToken)"
+            return Outcome.Success(CloudUser("me", "me@example.com").also { account.value = SyncAccount.SignedIn(it) })
+        }
+
+        override suspend fun signOut() {
+            calls += "signOut"
+            account.value = SyncAccount.SignedOut
+        }
+
+        override suspend fun sync(): Outcome<Synced, SyncError> {
+            calls += "sync"
+            return synced
+        }
+    }
+
+    private val syncs = RecordingSync()
+
     /** Noon UTC on the 29th: the same day in every time zone the test might run in, give or take one. */
     private val clock = object : Clock {
         override fun now(): Instant = Instant.parse("2026-11-29T12:00:00Z")
@@ -92,7 +121,7 @@ class LibraryViewModelTest {
     @AfterEach
     fun tearDown() = Dispatchers.resetMain()
 
-    private fun viewModel() = LibraryViewModel(Library.Factory { _: CoroutineScope -> library }, backups, clock)
+    private fun viewModel() = LibraryViewModel(Library.Factory { _: CoroutineScope -> library }, backups, syncs, clock)
 
     @Test
     fun `intents reach the library as verbs, one each`() {
@@ -178,5 +207,47 @@ class LibraryViewModelTest {
         viewModel.onIntent(LibraryIntent.RestoreFrom("doc://a"))
 
         assertEquals(listOf("backUp(doc://a)"), backups.calls)
+    }
+
+    @Test
+    fun `the library syncs of itself when shown while signed in, and says so only when something changed`() = runTest {
+        val viewModel = viewModel()
+        viewModel.effects.test {
+            syncs.account.value = SyncAccount.SignedOut
+            viewModel.onIntent(LibraryIntent.Shown)
+            assertEquals(emptyList(), syncs.calls, "Signed out, nothing syncs")
+
+            syncs.account.value = SyncAccount.SignedIn(CloudUser("me", null))
+            viewModel.onIntent(LibraryIntent.Shown)
+            assertEquals(listOf("sync"), syncs.calls)
+            expectNoEvents()
+
+            syncs.synced = Outcome.Success(Synced(brought = 1))
+            viewModel.onIntent(LibraryIntent.Shown)
+            assertEquals(LibraryEffect.ShowSync(SyncNotice.Synced(Synced(brought = 1))), awaitItem())
+            assertEquals(false, viewModel.state.value.sync.syncing)
+        }
+    }
+
+    @Test
+    fun `signing in asks the system for an account, then signs in with it and syncs`() = runTest {
+        val viewModel = viewModel()
+        syncs.account.value = SyncAccount.SignedOut
+        viewModel.effects.test {
+            viewModel.onIntent(LibraryIntent.SignIn)
+            assertEquals(LibraryEffect.ChooseGoogleAccount, awaitItem())
+
+            viewModel.onIntent(LibraryIntent.SignInWith("token"))
+            assertEquals(LibraryEffect.ShowSync(SyncNotice.Synced(Synced())), awaitItem(), "Asked for, it always says")
+            assertEquals(listOf("signIn(token)", "sync"), syncs.calls)
+            assertIs<SyncAccount.SignedIn>(viewModel.state.value.sync.account)
+
+            syncs.synced = Outcome.Failure(SyncError.Cloud(IllegalStateException("offline")))
+            viewModel.onIntent(LibraryIntent.SyncNow)
+            assertIs<SyncNotice.Failed>(assertIs<LibraryEffect.ShowSync>(awaitItem()).outcome)
+
+            viewModel.onIntent(LibraryIntent.SignOut)
+            assertEquals(SyncAccount.SignedOut, viewModel.state.value.sync.account)
+        }
     }
 }

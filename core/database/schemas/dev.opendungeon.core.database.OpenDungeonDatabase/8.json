@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 8,
-    "identityHash": "48a7bd913bb31e5ef679a5c0733c6e27",
+    "identityHash": "878b923f6dad407f019f73d19a1aec0d",
     "entities": [
       {
         "tableName": "story_draft",
@@ -1050,11 +1050,35 @@
             ]
           }
         ]
+      },
+      {
+        "tableName": "sync_mark",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`story_id` TEXT NOT NULL, `hash` TEXT NOT NULL, PRIMARY KEY(`story_id`))",
+        "fields": [
+          {
+            "fieldPath": "storyId",
+            "columnName": "story_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "hash",
+            "columnName": "hash",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "story_id"
+          ]
+        }
       }
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '48a7bd913bb31e5ef679a5c0733c6e27')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '878b923f6dad407f019f73d19a1aec0d')"
     ]
   }
 }

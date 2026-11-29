@@ -1,0 +1,11 @@
+rules_version = '2';
+
+// Each player reaches only their own stories, signed in with their own account. Nothing is shared and nothing is
+// public. To lock the project to one account alone, add `&& request.auth.uid == "<your uid>"` to the condition.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /users/{uid}/{document=**} {
+      allow read, write: if request.auth != null && request.auth.uid == uid;
+    }
+  }
+}

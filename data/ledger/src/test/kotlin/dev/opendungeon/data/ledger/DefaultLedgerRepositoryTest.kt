@@ -136,6 +136,15 @@ class DefaultLedgerRepositoryTest {
     }
 
     @Test
+    fun `a log replaced whole holds only what replaced it`() = runTest {
+        repository.append(story, listOf(scraped(dawn, "a"), scraped(noon, "b")))
+
+        assertEquals(Outcome.Success(Unit), repository.replace(story, listOf(scraped(noon, "b"), scraped(dawn, "c"))))
+
+        assertEquals(listOf("b", "c"), repository.log(story).first().map { it.id.value })
+    }
+
+    @Test
     fun `an op written twice fails whole, and nothing of the batch is kept`() = runTest {
         repository.append(story, listOf(scraped(dawn, "a")))
 

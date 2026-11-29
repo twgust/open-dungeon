@@ -47,6 +47,9 @@ public class JsonArchiveCodec : ArchiveCodec {
         prettyPrint = true
     }
 
+    /** One story kept elsewhere is read by the app, not the player, so it is written without spaces. */
+    private val compact = Json { ignoreUnknownKeys = true }
+
     override fun encode(archive: Archive): String = json.encodeToString(
         ArchiveBody.serializer(),
         ArchiveBody(
@@ -72,6 +75,21 @@ public class JsonArchiveCodec : ArchiveCodec {
             Archive(Instant.fromEpochMilliseconds(body.madeAt), stories.filterNotNull()),
             unreadable = stories.count { it == null },
         )
+    }
+
+    override fun encodeStory(story: ArchivedStory): String =
+        compact.encodeToString(StoryRecord.serializer(), StoryRecord(ArchiveBody.VERSION, story.toBody()))
+
+    override fun decodeStory(text: String): ArchivedStory? {
+        val record = try {
+            compact.decodeFromString(StoryRecord.serializer(), text)
+        } catch (_: SerializationException) {
+            return null
+        } catch (_: IllegalArgumentException) {
+            return null
+        }
+        if (record.version > ArchiveBody.VERSION) return null
+        return storyOf(compact.encodeToJsonElement(StoryBody.serializer(), record.story))
     }
 
     /** The story in [element], or `null` when it does not hold together. */

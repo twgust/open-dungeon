@@ -36,6 +36,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -43,6 +44,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -57,6 +59,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.opendungeon.core.auth.GoogleIdToken
+import dev.opendungeon.core.auth.GoogleIdTokens
 import dev.opendungeon.core.designsystem.Paper
 import dev.opendungeon.core.designsystem.PaperIcons
 import dev.opendungeon.core.designsystem.component.GhostIconButton
@@ -70,9 +74,11 @@ import dev.opendungeon.core.ui.rememberEditedText
 import dev.opendungeon.core.ui.rememberNow
 import dev.opendungeon.domain.story.StoryId
 import dev.opendungeon.domain.story.StorySummary
+import dev.opendungeon.domain.sync.SyncAccount
 import dev.opendungeon.feature.library.domain.LibraryState
 import dev.opendungeon.feature.library.domain.TitleEdit
 import dev.zacsweers.metrox.viewmodel.metroViewModel
+import kotlinx.coroutines.launch
 import kotlin.time.Instant
 
 @Composable
@@ -86,6 +92,9 @@ fun LibraryRoute(
     val notices = remember { SnackbarHostState() }
     val failures = failureMessages()
     val backups = backupMessages()
+    val syncs = syncMessages()
+    val context = LocalContext.current
+    LaunchedEffect(viewModel) { viewModel.onIntent(LibraryIntent.Shown) }
     val backUp = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(BACKUP_TYPE)) { uri ->
         uri?.let { viewModel.onIntent(LibraryIntent.BackUpTo(it.toString())) }
     }
@@ -107,9 +116,29 @@ fun LibraryRoute(
                 notices.currentSnackbarData?.dismiss()
                 notices.showSnackbar(backups.of(effect.outcome))
             }
+            LibraryEffect.ChooseGoogleAccount -> when (val asked = GoogleIdTokens.request(context)) {
+                is GoogleIdToken.Given -> viewModel.onIntent(LibraryIntent.SignInWith(asked.token))
+                GoogleIdToken.Cancelled -> Unit
+                GoogleIdToken.NoAccount -> notices.showSnackbar(syncs.noAccount)
+                GoogleIdToken.NotSetUp, is GoogleIdToken.Failed -> notices.showSnackbar(syncs.signInFailed)
+            }
+            is LibraryEffect.ShowSync -> {
+                notices.currentSnackbarData?.dismiss()
+                notices.showSnackbar(syncs.of(effect.outcome))
+            }
         }
     }
-    LibraryScreen(state.library, notices, viewModel::onIntent, modifier)
+    val scope = rememberCoroutineScope()
+    LibraryScreen(
+        state = state,
+        notices = notices,
+        onIntent = { intent ->
+            // The system forgets the account was picked, so signing in again asks which.
+            if (intent == LibraryIntent.SignOut) scope.launch { GoogleIdTokens.forget(context) }
+            viewModel.onIntent(intent)
+        },
+        modifier = modifier,
+    )
 }
 
 /**
@@ -119,12 +148,13 @@ fun LibraryRoute(
  */
 @Composable
 internal fun LibraryScreen(
-    library: LibraryState,
+    state: LibraryUiState,
     notices: SnackbarHostState,
     onIntent: (LibraryIntent) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val now = rememberNow()
+    val library = state.library
     Box(modifier.fillMaxSize()) {
         // Reading the list takes a moment; an empty page is calmer than a flash of a spinner.
         if (!library.loading) {
@@ -134,6 +164,9 @@ internal fun LibraryScreen(
                         StoryRow(story, now, onIntent)
                         HorizontalDivider(color = Paper.colors.divider)
                     }
+                }
+                if (state.sync.account != SyncAccount.NotSetUp) {
+                    item(key = SYNC_KEY) { Sync(state.sync, onIntent, Modifier.animateItem()) }
                 }
                 item(key = BACKUP_KEY) { Backups(library.stories.isNotEmpty(), onIntent, Modifier.animateItem()) }
             }
@@ -156,6 +189,42 @@ private fun Backups(anything: Boolean, onIntent: (LibraryIntent) -> Unit, modifi
             GhostTextButton(stringResource(R.string.library_back_up), onClick = { onIntent(LibraryIntent.BackUp) })
         }
         GhostTextButton(stringResource(R.string.library_restore), onClick = { onIntent(LibraryIntent.Restore) })
+    }
+}
+
+/** Syncing with the player's cloud account: who it is with, and syncing now or signing out; or signing in. */
+@Composable
+private fun Sync(sync: SyncUi, onIntent: (LibraryIntent) -> Unit, modifier: Modifier = Modifier) {
+    Column(modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 12.dp)) {
+        when (val account = sync.account) {
+            SyncAccount.NotSetUp -> Unit
+            SyncAccount.SignedOut -> GhostTextButton(
+                stringResource(R.string.library_sync_sign_in),
+                onClick = { onIntent(LibraryIntent.SignIn) },
+                enabled = !sync.syncing,
+            )
+            is SyncAccount.SignedIn -> {
+                Text(
+                    account.user.email?.let { stringResource(R.string.library_sync_as, it) }
+                        ?: stringResource(R.string.library_sync_as_someone),
+                    style = Paper.type.caption,
+                    color = Paper.colors.muted,
+                    modifier = Modifier.padding(horizontal = 12.dp),
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    GhostTextButton(
+                        stringResource(if (sync.syncing) R.string.library_sync_running else R.string.library_sync_now),
+                        onClick = { onIntent(LibraryIntent.SyncNow) },
+                        enabled = !sync.syncing,
+                    )
+                    GhostTextButton(
+                        stringResource(R.string.library_sync_sign_out),
+                        onClick = { onIntent(LibraryIntent.SignOut) },
+                        enabled = !sync.syncing,
+                    )
+                }
+            }
+        }
     }
 }
 
@@ -315,6 +384,7 @@ private fun titleStyle(): TextStyle = Paper.type.cardName.copy(fontSize = 25.sp,
 private val BAR_ROOM = 84.dp
 
 private const val BACKUP_KEY = "backups"
+private const val SYNC_KEY = "sync"
 
 /** What a backup is written as, and offered first when picking one to restore. */
 private const val BACKUP_TYPE = "application/json"

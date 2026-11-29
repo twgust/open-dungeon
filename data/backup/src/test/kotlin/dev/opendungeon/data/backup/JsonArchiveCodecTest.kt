@@ -45,6 +45,7 @@ import java.math.BigDecimal
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
+import kotlin.test.assertNull
 import kotlin.time.Instant
 
 class JsonArchiveCodecTest {
@@ -136,6 +137,17 @@ class JsonArchiveCodecTest {
 
         assertEquals(archive, read.archive)
         assertEquals(0, read.unreadable)
+    }
+
+    @Test
+    fun `one story on its own reads back as it was, always as the same text, and a newer one is not read`() {
+        val one = archive.stories.single()
+        val text = codec.encodeStory(one)
+
+        assertEquals(one, codec.decodeStory(text))
+        assertEquals(text, codec.encodeStory(codec.decodeStory(text)!!))
+        assertNull(codec.decodeStory(text.replaceFirst("\"version\":1", "\"version\":2")))
+        assertNull(codec.decodeStory("not json"))
     }
 
     @Test

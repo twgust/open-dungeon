@@ -75,6 +75,11 @@ public class DefaultStoryRepository(private val dao: StoryDao, private val clock
         storage { dao.bring(stored) }.also { if (it is Outcome.Success && it.value) written[story.id] = stored.beats }
     }
 
+    override suspend fun overwrite(story: Story, playedAt: Instant): Outcome<Unit, StorageError> = lock.withLock {
+        val stored = story.toStored(updatedAt = playedAt.toEpochMilliseconds())
+        storage { dao.overwrite(stored) }.also { if (it is Outcome.Success) written[story.id] = stored.beats }
+    }
+
     override suspend fun save(story: Story): Outcome<Unit, StorageError> = lock.withLock {
         val row = story.toProgress(updatedAt = now())
         val beats = story.beatEntities()

@@ -259,6 +259,23 @@ class DefaultStoryRepositoryTest {
         }
 
     @Test
+    fun `a story from the cloud is written whole over the one stored, even in the trash`() = runTest {
+        repository.begin(salt, from = DraftId("none"))
+        repository.trash(salt.id)
+        val played = Instant.fromEpochMilliseconds(2_000_000)
+        val newer = salt.copy(
+            setup = salt.setup.copy(lore = listOf(LoreCard(LoreId("gull"), LoreKind.Thing, "The Gull"))),
+            beats = listOf(Beat(BeatId("n1"), Beat.Kind.Opening, "Fog.")),
+            title = "The Fog",
+        )
+
+        assertEquals(Outcome.Success(Unit), repository.overwrite(newer, played))
+
+        assertEquals(newer, repository.story(salt.id).value())
+        assertEquals(played, repository.stories.first().single().playedAt)
+    }
+
+    @Test
     fun `emptying the trash removes trashed stories with their people and beats, and nothing else`() = runTest {
         repository.begin(salt, from = DraftId("none"))
         val kept = salt.copy(id = StoryId("kept"), beats = listOf(Beat(BeatId("k1"), Beat.Kind.Opening, "Snow.")))

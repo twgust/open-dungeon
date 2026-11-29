@@ -25,6 +25,10 @@ internal data class ArchiveBody(
     }
 }
 
+/** One story on its own, with the version of the format it was written in. */
+@Serializable
+internal data class StoryRecord(val version: Int, val story: StoryBody)
+
 @Serializable
 internal data class StoryBody(
     val id: String,

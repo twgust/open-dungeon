@@ -41,6 +41,13 @@ public interface StoryRepository {
     public suspend fun bring(story: Story, playedAt: Instant): Outcome<Boolean, StorageError>
 
     /**
+     * Writes [story] whole, as last played at [playedAt], in place of the story with its id, in the trash or not, which
+     * comes out of the trash. Everything that story held goes, its ledger log included: the caller writes the log that
+     * belongs with [story] after. For a story brought from elsewhere that is newer than the phone's.
+     */
+    public suspend fun overwrite(story: Story, playedAt: Instant): Outcome<Unit, StorageError>
+
+    /**
      * Writes [story]'s beats, guide and unsent text. Its setup is fixed once it begins, and its title is
      * written apart, so neither is written again. A story that is no longer stored is not brought back.
      */
