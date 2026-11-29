@@ -16,7 +16,10 @@ import kotlin.time.Instant
  */
 public interface ModelCatalogRepository {
 
-    /** The stored catalog, or `null` when none was fetched for the current key. Emits on every change. */
+    /**
+     * The stored catalog, or `null` when none was fetched for the current key. Emits on every change. A database that
+     * cannot be read offers `null`, as if none was fetched, rather than fail whoever follows it.
+     */
     public val catalog: Flow<Catalog?>
 
     /** Fetches the whole catalog and replaces the stored one. Stored rankings are dropped with it. */
