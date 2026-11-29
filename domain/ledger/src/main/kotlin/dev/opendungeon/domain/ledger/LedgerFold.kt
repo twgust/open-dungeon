@@ -112,7 +112,8 @@ private class Folding(private val ops: List<LedgerOp>, beats: List<BeatId>, priv
             is LedgerOp.Unperceive -> unperceived += op.perception
             is LedgerOp.Confirm -> if (op.perception in explicit) confirmed += op.perception else detach(op)
             // A dismissal is read up front, and one naming an op that never lost its place does nothing.
-            is LedgerOp.Scene, is LedgerOp.Establish, is LedgerOp.Perceive, is LedgerOp.Meet, is LedgerOp.Dismiss -> Unit
+            is LedgerOp.Scene, is LedgerOp.Establish, is LedgerOp.Perceive, is LedgerOp.Meet, is LedgerOp.Dismiss,
+            -> Unit
         }
     }
 

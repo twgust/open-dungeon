@@ -51,11 +51,12 @@ class AppReaderKnowledgeTest {
         public: Boolean = false,
         knownBy: String = "",
         replaces: String = "",
-    ) = """{"key":"n1","text":"$text","about":[$about],"property":"","public":$public,"visible":false,""" +
-        """"knownBy":[$knownBy],"unsureOf":[],"replaces":"$replaces"}"""
+    ) = """{"key":"n1","text":"$text","about":[$about],"involved":[],"property":"",""" +
+        """"public":$public,"visible":false,""" +
+        """"knownBy":[$knownBy],"unsureOf":[],"concerns":[],"replaces":"$replaces"}"""
 
     private fun reading(time: String, present: String, vararg records: String) =
-        """{"time":"$time","present":[$present],"record":[${records.joinToString(",")}],"tell":[]}"""
+        """{"time":"$time","newcomers":[],"present":[$present],"record":[${records.joinToString(",")}],"tell":[]}"""
 
     // Kael is c1 and Mara c2, in the cast's order; facts are f1 onward in the order they were written.
     private val readings = listOf(
