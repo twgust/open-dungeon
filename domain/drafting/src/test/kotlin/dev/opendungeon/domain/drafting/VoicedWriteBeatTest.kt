@@ -35,7 +35,6 @@ import dev.opendungeon.domain.story.StoryStyle
 import dev.opendungeon.domain.story.Telling
 import dev.opendungeon.domain.story.Told
 import dev.opendungeon.domain.story.TurnMode
-import dev.opendungeon.domain.story.Unsent
 import dev.opendungeon.domain.story.Voice
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.asFlow
@@ -418,10 +417,11 @@ class VoicedWriteBeatTest {
     }
 
     @Test
-    fun `a line said to someone alone is marked so for the narrator, and only they hear it`() = runTest {
+    fun `an older story's whispered line is marked for the narrator, and only its listener hears it`() = runTest {
+        val said = Telling(listOf(Told("Keep this quiet.", Hearers.Only(setOf(pip.id)))))
         val whispered = story.copy(
-            beats = story.beats.dropLast(1) + Unsent("Keep this quiet.", TurnMode.Say, to = setOf(pip.id))
-                .asBeat(BeatId("b4")),
+            beats = story.beats.dropLast(1) +
+                Beat(BeatId("b4"), Beat.Kind.Turn, said.text, TurnMode.Say, tellings = listOf(said)),
         )
         val stage =
             Stage(

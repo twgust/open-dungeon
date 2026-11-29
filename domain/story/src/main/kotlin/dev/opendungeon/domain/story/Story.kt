@@ -283,19 +283,12 @@ public data class Unsent(
     val mode: TurnMode = TurnMode.Do,
     /** The note or edit the player has open, if any. */
     val composer: Composer? = null,
-    /**
-     * Whom a said turn is said to alone, out of everyone's hearing but theirs; empty for a turn said aloud. It only
-     * means anything while [mode] is [TurnMode.Say], and it goes back to aloud once the turn is sent.
-     */
-    val to: Set<CharacterId> = emptySet(),
 ) {
-    /** The next turn as a beat: said to [to] alone when whispered, so only they and the player's character hear it. */
-    public fun asBeat(id: BeatId): Beat {
-        val text = turn.trim()
-        val whispered = mode == TurnMode.Say && to.isNotEmpty()
-        val tellings = if (whispered) listOf(Telling(listOf(Told(text, Hearers.Only(to))))) else emptyList()
-        return Beat(id, Beat.Kind.Turn, text, mode, tellings = tellings)
-    }
+    /**
+     * The next turn as a beat. Who perceives it follows from the scene it is played in: everyone there, or the
+     * player's character alone for a thought.
+     */
+    public fun asBeat(id: BeatId): Beat = Beat(id, Beat.Kind.Turn, turn.trim(), mode)
 }
 
 /** A note or an edit the player has open under the story, with its text as typed so far. */

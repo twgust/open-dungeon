@@ -138,13 +138,7 @@ internal data class ToldBody(
 )
 
 @Serializable
-internal data class UnsentBody(
-    val turn: String = "",
-    val mode: String? = null,
-    /** Whom a said turn is said to alone, by character id; empty for aloud. */
-    val to: List<String> = emptyList(),
-    val composer: ComposerBody? = null,
-)
+internal data class UnsentBody(val turn: String = "", val mode: String? = null, val composer: ComposerBody? = null)
 
 @Serializable
 internal data class ComposerBody(val kind: String, val text: String, val beat: String? = null)

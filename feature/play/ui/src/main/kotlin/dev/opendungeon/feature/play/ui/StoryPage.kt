@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -83,6 +84,7 @@ import dev.opendungeon.feature.play.domain.ComposerState
 import dev.opendungeon.feature.play.domain.Cost
 import dev.opendungeon.feature.play.domain.PlayBeat
 import dev.opendungeon.feature.play.domain.PlayState
+import dev.opendungeon.feature.play.domain.SceneLine
 import dev.opendungeon.feature.play.domain.TurnField
 import dev.opendungeon.feature.play.domain.Versions
 import dev.opendungeon.feature.play.domain.Writing
@@ -115,7 +117,7 @@ internal fun StoryPage(state: PlayState, onIntent: (PlayIntent) -> Unit, modifie
         item(key = TURN_KEY, contentType = TURN_KEY) {
             Column(Modifier.fillMaxWidth()) {
                 Rule()
-                TurnInput(state.turn, onIntent)
+                TurnInput(state.turn, state.scene, onIntent)
             }
         }
         state.recap?.let { recap ->
@@ -460,13 +462,14 @@ private fun WandTextButton(text: String, onClick: () -> Unit) {
 }
 
 /**
- * The player's next turn, under the story, with how it is meant: done, said, thought or the story's own words.
- * It waits, read-only, while a model writes.
+ * The player's next turn, under the story: where it is played, then how it is meant (done, said, thought or the
+ * story's own words). It waits, read-only, while a model writes.
  */
 @Composable
-private fun TurnInput(turn: TurnField, onIntent: (PlayIntent) -> Unit) {
+private fun TurnInput(turn: TurnField, scene: SceneLine?, onIntent: (PlayIntent) -> Unit) {
     val text = rememberEditedText(turn.text) { onIntent(PlayIntent.TypeTurn(it)) }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        scene?.let { SceneText(it, onIntent) }
         Row(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             modifier = Modifier.horizontalScroll(rememberScrollState()),
@@ -481,7 +484,6 @@ private fun TurnInput(turn: TurnField, onIntent: (PlayIntent) -> Unit) {
                 )
             }
         }
-        if (turn.listeners.isNotEmpty()) Listeners(turn, onIntent)
         PaperField(
             state = text,
             label = stringResource(R.string.play_you),
@@ -499,36 +501,40 @@ private fun TurnInput(turn: TurnField, onIntent: (PlayIntent) -> Unit) {
 }
 
 /**
- * Whom a said turn goes to: everyone in earshot, or only those picked, who alone hear it. Picking someone again
- * leaves them out.
+ * Where the next turn is played: when, and who is there to see and hear it. Tapping it opens the story's people, to
+ * look closer at any of them.
  */
 @Composable
-private fun Listeners(turn: TurnField, onIntent: (PlayIntent) -> Unit) {
-    val picked = turn.listeners.filter { it.picked }.mapTo(LinkedHashSet()) { it.id }
-    Row(
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier.horizontalScroll(rememberScrollState()),
-    ) {
-        ChoicePill(
-            stringResource(R.string.play_say_aloud),
-            picked = picked.isEmpty(),
-            onClick = { onIntent(PlayIntent.SayTo(emptySet())) },
-            style = Paper.type.button,
-            enabled = turn.enabled,
-        )
-        turn.listeners.forEach { listener ->
-            ChoicePill(
-                stringResource(R.string.play_say_only_to, listener.name),
-                picked = listener.picked,
-                onClick = {
-                    onIntent(PlayIntent.SayTo(if (listener.picked) picked - listener.id else picked + listener.id))
-                },
-                style = Paper.type.button,
-                enabled = turn.enabled,
-            )
-        }
+private fun SceneText(scene: SceneLine, onIntent: (PlayIntent) -> Unit) {
+    val time = scene.time
+    val names = scene.with.takeIf { it.isNotEmpty() }?.let { namesOf(it) }
+    val text = when {
+        time != null && names != null -> stringResource(R.string.play_scene_time_with, time, names)
+        time != null -> stringResource(R.string.play_scene_time_alone, time)
+        names != null -> stringResource(R.string.play_scene_with, names)
+        else -> stringResource(R.string.play_scene_alone)
     }
+    Text(
+        text,
+        style = Paper.type.caption.copy(fontSize = 13.sp),
+        color = Paper.colors.muted,
+        modifier = Modifier
+            .heightIn(min = 32.dp)
+            .clickable(
+                onClickLabel = stringResource(R.string.play_scene_open),
+                role = Role.Button,
+                onClick = { onIntent(PlayIntent.OpenPeople) },
+            )
+            .wrapContentHeight(Alignment.CenterVertically),
+    )
+}
+
+/** "Ilse", "Ilse and Oren", "Ilse, Oren and Kael". */
+@Composable
+private fun namesOf(names: List<String>): String = if (names.size == 1) {
+    names.single()
+} else {
+    stringResource(R.string.play_scene_names, names.dropLast(1).joinToString(", "), names.last())
 }
 
 private fun TurnMode.label(): Int = when (this) {

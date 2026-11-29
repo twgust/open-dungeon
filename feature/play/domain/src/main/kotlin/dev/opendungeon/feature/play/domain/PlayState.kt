@@ -5,7 +5,6 @@ import dev.opendungeon.domain.context.Recap
 import dev.opendungeon.domain.drafting.DraftingError
 import dev.opendungeon.domain.story.Beat
 import dev.opendungeon.domain.story.BeatId
-import dev.opendungeon.domain.story.CharacterId
 import dev.opendungeon.domain.story.ContentLimits
 import dev.opendungeon.domain.story.SetupRevision
 import dev.opendungeon.domain.story.StoryId
@@ -59,6 +58,11 @@ public data class PlayState(
     val setup: SetupRevision = SetupRevision("", "", "", ContentLimits()),
     /** Where the story stood when the player left it, on return after a break, until put away or the story moves. */
     val recap: Recap? = null,
+    /**
+     * Where the next turn is played, once the story has told anything of it: everyone there perceives what the player
+     * does and says, and nobody else does.
+     */
+    val scene: SceneLine? = null,
     /** Back was pressed while a model writes: leaving stops it, so the player is asked first. */
     val confirmingLeave: Boolean = false,
 )
@@ -70,7 +74,10 @@ public data class PlayBeat(
     val text: String,
     val look: Look,
     val mode: TurnMode = TurnMode.Do,
-    /** For a turn said to some alone, their names; empty for one said aloud, and for everything else. */
+    /**
+     * For a turn said to some alone, from before who heard a line was left to the scene, their names; empty for every
+     * other beat.
+     */
     val to: List<String> = emptyList(),
 ) {
     public enum class Look {
@@ -86,6 +93,14 @@ public data class PlayBeat(
         Rewritten,
     }
 }
+
+/**
+ * The scene the next turn is played in, as the player's character finds it.
+ *
+ * @property time when it is, in the story's own words; `null` while the story never said.
+ * @property with who is there besides the player's character, by name; empty when they are alone.
+ */
+public data class SceneLine(val time: String?, val with: List<String>)
 
 /** The model that writes the story by [name]; [own] when the player chose it for this story alone. */
 public data class ModelLine(val name: String, val own: Boolean)
@@ -114,12 +129,7 @@ public data class TurnField(
     val enabled: Boolean,
     val maxLength: Int,
     val mode: TurnMode = TurnMode.Do,
-    /** Whom a said turn can be said to alone, with whether it is: the cast, offered only while the turn is said. */
-    val listeners: List<Listener> = emptyList(),
 )
-
-/** Someone in the story a said turn can be said to alone. */
-public data class Listener(val id: CharacterId, val name: String, val picked: Boolean)
 
 public data class ComposerState(val kind: Kind, val text: String, val maxLength: Int) {
     public enum class Kind {

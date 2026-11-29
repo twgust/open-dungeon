@@ -3,8 +3,10 @@ package dev.opendungeon.feature.play.domain
 import dev.opendungeon.core.model.Outcome
 import dev.opendungeon.core.model.StorageError
 import dev.opendungeon.domain.assistant.EditResult
+import dev.opendungeon.domain.context.FollowScene
 import dev.opendungeon.domain.context.Recap
 import dev.opendungeon.domain.context.RecapStory
+import dev.opendungeon.domain.context.Scene
 import dev.opendungeon.domain.continuity.KeepLedger
 import dev.opendungeon.domain.drafting.BeatAsk
 import dev.opendungeon.domain.drafting.DraftingError
@@ -17,7 +19,6 @@ import dev.opendungeon.domain.generation.GenerationError
 import dev.opendungeon.domain.story.Beat
 import dev.opendungeon.domain.story.BeatId
 import dev.opendungeon.domain.story.Character
-import dev.opendungeon.domain.story.CharacterId
 import dev.opendungeon.domain.story.Composer
 import dev.opendungeon.domain.story.IdGenerator
 import dev.opendungeon.domain.story.LoreCard
@@ -80,6 +81,7 @@ internal class DefaultPlaySession(
     private val models: ResolveStoryModels,
     private val keepLedger: KeepLedger,
     private val recapStory: RecapStory,
+    private val scenes: FollowScene,
     private val typingSettles: Duration = TYPING_SETTLES,
 ) : PlaySession {
 
@@ -128,6 +130,12 @@ internal class DefaultPlaySession(
      */
     private var cards: Cards? = null
 
+    /**
+     * The scene the next turn is played in, followed as the ledger reads each beat: shown to the player, so they
+     * see who hears what they say, and naming whom a line was whispered to before whispers gave way to scenes.
+     */
+    private var scene: Scene = Scene.Untold
+
     init {
         scope.launch {
             try {
@@ -151,44 +159,50 @@ internal class DefaultPlaySession(
                     stored = opened
                     recap = recapStory(opened)
                     show(opened)
-                    follow(opened.id)
-                    followCards(opened.id)
+                    followAround(opened.id)
                     keep(opened.id)
                 }
             }
         }
     }
 
-    /** Follows the model that writes [story] for as long as the session lives: the player may change it any time. */
-    private fun follow(story: StoryId) {
-        scope.launch {
-            models.writer(story)
-                .catch { cause ->
-                    // A failing source is a bug below; play goes on without a model rather than die.
-                    if (cause is CancellationException || cause !is Exception) throw cause
-                    enqueue {
-                        drafting = null
-                        render()
-                        report(PlayFailure.Unexpected(cause))
-                    }
-                }
-                .collect { model ->
-                    enqueue {
-                        drafting = model
-                        render()
-                    }
-                }
+    /**
+     * Follows what play reads but never writes, for as long as the session lives: the model that writes the story,
+     * which the player may change any time; its people and lore cards as stored, which the people screen and the
+     * assistant edit; and the scene it stands in, which moves as the ledger reads each beat.
+     */
+    private fun followAround(story: StoryId) {
+        follow(models.writer(story), lost = null) { model ->
+            drafting = model
+            render()
+        }
+        val kept = repository.observe(story)
+            .filterNotNull()
+            .map { Cards(it.setup.protagonist, it.setup.cast, it.setup.lore) }
+            .distinctUntilChanged()
+        // Cards that can no longer be followed stay as last read.
+        follow<Cards?>(kept, lost = null) { it?.let(::takeCards) }
+        follow(scenes(story), lost = Scene.Untold) { now ->
+            scene = now
+            render()
         }
     }
 
-    /** Follows the people and lore cards of [story] as stored, for as long as the session lives. */
-    private fun followCards(story: StoryId) {
+    /**
+     * Takes every value of [source] on the loop. A source that fails is a bug below, so play goes on with [lost] in its
+     * place rather than die, and says so.
+     */
+    private fun <T> follow(source: Flow<T>, lost: T, take: (T) -> Unit) {
         scope.launch {
-            repository.observe(story)
-                .filterNotNull()
-                .map { Cards(it.setup.protagonist, it.setup.cast, it.setup.lore) }
-                .distinctUntilChanged()
-                .collect { kept -> enqueue { takeCards(kept) } }
+            source
+                .catch { cause ->
+                    if (cause is CancellationException || cause !is Exception) throw cause
+                    enqueue {
+                        take(lost)
+                        report(PlayFailure.Unexpected(cause))
+                    }
+                }
+                .collect { value -> enqueue { take(value) } }
         }
     }
 
@@ -227,11 +241,6 @@ internal class DefaultPlaySession(
 
     override fun chooseMode(mode: TurnMode) = type { current ->
         current.copy(unsent = current.unsent.copy(mode = mode))
-    }
-
-    override fun sayTo(people: Set<CharacterId>) = type { current ->
-        val cast = current.setup.cast.mapTo(HashSet(), Character::id)
-        current.copy(unsent = current.unsent.copy(to = people.filterTo(LinkedHashSet()) { it in cast }))
     }
 
     override fun advance() = enqueue {
@@ -428,7 +437,7 @@ internal class DefaultPlaySession(
     private suspend fun next(current: Story) {
         val turn = current.unsent.turn.trim()
         val beats = if (turn.isEmpty()) current.beats else current.beats + current.unsent.asBeat(BeatId(ids.next()))
-        val shown = current.copy(beats = beats, guide = null, unsent = current.unsent.copy(turn = "", to = emptySet()))
+        val shown = current.copy(beats = beats, guide = null, unsent = current.unsent.copy(turn = ""))
         startWriting(BeatAsk.Next(guide = current.guide), from = current, shown = shown)
     }
 
@@ -693,14 +702,13 @@ internal class DefaultPlaySession(
         val open = shown.unsent.composer
         return PlayState(
             story = story.id,
-            beats = beatsOf(shown, rewriting = run?.ask is BeatAsk.Again),
+            beats = beatsOf(shown, rewriting = run?.ask is BeatAsk.Again, scene = scene),
             writing = run?.let { Writing(again = it.ask is BeatAsk.Again, text = it.preview) },
             turn = TurnField(
                 text = shown.unsent.turn,
                 enabled = run == null,
                 maxLength = Story.MAX_TURN_LENGTH,
                 mode = shown.unsent.mode,
-                listeners = shown.listeners(),
             ),
             guide = shown.guide?.takeIf { open == null },
             composer = open?.let(::composerOf),
@@ -719,6 +727,7 @@ internal class DefaultPlaySession(
             cost = costOf(story),
             setup = SetupRevision.of(story.setup),
             recap = recap?.takeIf { run == null },
+            scene = sceneLineOf(scene),
             confirmingLeave = confirmingLeave,
         )
     }
@@ -826,7 +835,8 @@ public class DefaultPlaySessionFactory(
     private val models: ResolveStoryModels,
     private val keepLedger: KeepLedger,
     private val recapStory: RecapStory,
+    private val scenes: FollowScene,
 ) : PlaySession.Factory {
     override fun create(scope: CoroutineScope): PlaySession =
-        DefaultPlaySession(scope, repository, writeBeat, ids, models, keepLedger, recapStory)
+        DefaultPlaySession(scope, repository, writeBeat, ids, models, keepLedger, recapStory, scenes)
 }

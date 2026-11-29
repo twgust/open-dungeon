@@ -48,7 +48,7 @@ import dev.opendungeon.core.database.sync.SyncMarkEntity
         LedgerOpEntity::class,
         SyncMarkEntity::class,
     ],
-    version = 9,
+    version = 10,
     exportSchema = true,
     autoMigrations = [
         // 2 adds the model catalog, the chosen model and tunings: new tables only.
@@ -73,6 +73,8 @@ import dev.opendungeon.core.database.sync.SyncMarkEntity
         // 9 adds how each version of a beat was told, part by part, with who perceived each part: one nullable
         // column, so every earlier beat reads as told whole, perceived by everyone in its scene.
         AutoMigration(from = 8, to = 9),
+        // 10 drops whom the unsent turn is said to alone: see [WhisperMigration].
+        AutoMigration(from = 9, to = 10, spec = WhisperMigration::class),
     ],
 )
 @TypeConverters(StorageConverters::class)
