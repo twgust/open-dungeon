@@ -5,6 +5,7 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import dev.opendungeon.core.database.OpenDungeonDatabase
 import dev.opendungeon.core.model.Outcome
+import dev.opendungeon.core.model.StorageError
 import dev.opendungeon.domain.story.CastMember
 import dev.opendungeon.domain.story.Character
 import dev.opendungeon.domain.story.CharacterId
@@ -16,7 +17,6 @@ import dev.opendungeon.domain.story.Habit
 import dev.opendungeon.domain.story.Phrase
 import dev.opendungeon.domain.story.Property
 import dev.opendungeon.domain.story.Secret
-import dev.opendungeon.domain.story.StorageError
 import dev.opendungeon.domain.story.StoryDraft
 import dev.opendungeon.domain.story.Voice
 import kotlinx.coroutines.test.runTest

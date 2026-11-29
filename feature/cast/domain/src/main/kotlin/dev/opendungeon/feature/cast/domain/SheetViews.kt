@@ -155,7 +155,7 @@ internal object SheetViews {
         fun checks(): List<CheckLine> = ledger.checks.mapNotNull { check ->
             when (check) {
                 is Check.Unsure -> check.takeIf { it.learned.who == person.id }?.let {
-                    CheckLine.Unsure(it.learned.id, shown(it.entry), mark(it.learned.at))
+                    CheckLine.Unsure(it.learned.id, it.entry.id, shown(it.entry), mark(it.learned.at))
                 }
                 is Check.Detached -> check.op.detachedFor(person.id)
             }

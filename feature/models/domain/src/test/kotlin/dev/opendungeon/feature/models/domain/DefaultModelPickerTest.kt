@@ -6,6 +6,7 @@ import dev.opendungeon.core.model.ModelId
 import dev.opendungeon.core.model.ModelPricing
 import dev.opendungeon.core.model.ModelSort
 import dev.opendungeon.core.model.Outcome
+import dev.opendungeon.core.model.StorageError
 import dev.opendungeon.domain.openrouter.Catalog
 import dev.opendungeon.domain.openrouter.testing.FETCHED_AT
 import dev.opendungeon.domain.openrouter.testing.FakeModelCatalog
@@ -256,13 +257,13 @@ class DefaultModelPickerTest {
 
     @Test
     fun `a choice the device cannot store is taken back`() = runTest(UnconfinedTestDispatcher()) {
-        val setup = FakeModelSetup(chosen = hermes.id).apply { failure = DataError.Storage }
+        val setup = FakeModelSetup(chosen = hermes.id).apply { failure = DataError.Storage(StorageError.Full) }
         val picker = picker(setup = setup)
 
         picker.events.test {
             picker.choose(gemma.id)
 
-            assertEquals(PickerEvent.Failed(DataError.Storage), awaitItem())
+            assertEquals(PickerEvent.Failed(DataError.Storage(StorageError.Full)), awaitItem())
         }
         assertEquals(hermes.id, picker.state.value.chosen)
     }
@@ -330,7 +331,7 @@ class DefaultModelPickerTest {
 
         picker.events.test {
             picker.choose(gemini.id)
-            assertEquals(PickerEvent.Failed(DataError.Storage), awaitItem())
+            assertEquals(PickerEvent.Failed(DataError.Storage(StorageError.Full)), awaitItem())
         }
         assertEquals(null, picker.state.value.chosen)
     }

@@ -2,12 +2,12 @@ package dev.opendungeon.domain.story.testing
 
 import dev.opendungeon.core.model.ModelId
 import dev.opendungeon.core.model.Outcome
+import dev.opendungeon.core.model.StorageError
 import dev.opendungeon.domain.story.Character
 import dev.opendungeon.domain.story.DraftId
 import dev.opendungeon.domain.story.LoreCard
 import dev.opendungeon.domain.story.LoreId
 import dev.opendungeon.domain.story.Secret
-import dev.opendungeon.domain.story.StorageError
 import dev.opendungeon.domain.story.Story
 import dev.opendungeon.domain.story.StoryId
 import dev.opendungeon.domain.story.StoryRepository
@@ -73,9 +73,16 @@ public class InMemoryStories(vararg stories: Story) : StoryRepository {
             }
         }
 
-    override suspend fun putLore(story: StoryId, card: LoreCard): Outcome<Unit, StorageError> =
+    override suspend fun putLore(story: StoryId, card: LoreCard, before: LoreId?): Outcome<Unit, StorageError> =
         write("lore ${story.value}: ${card.id.value}") {
-            setup(story) { it.withLore(card) }
+            setup(story) { setup ->
+                val at = setup.lore.indexOfFirst { it.id == before }
+                if (at < 0 || setup.lore.any { it.id == card.id }) {
+                    setup.withLore(card)
+                } else {
+                    setup.copy(lore = setup.lore.toMutableList().apply { add(at, card) })
+                }
+            }
         }
 
     override suspend fun removeLore(story: StoryId, lore: LoreId): Outcome<Unit, StorageError> =

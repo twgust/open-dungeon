@@ -52,12 +52,13 @@ import dev.opendungeon.core.designsystem.component.OwnPill
 import dev.opendungeon.core.designsystem.component.PaperField
 import dev.opendungeon.core.designsystem.component.PaperNotices
 import dev.opendungeon.core.designsystem.component.SheetButton
+import dev.opendungeon.core.model.StorageError
 import dev.opendungeon.core.ui.CollectEffects
 import dev.opendungeon.domain.story.CharacterId
-import dev.opendungeon.domain.story.StorageError
 import dev.opendungeon.domain.story.StoryId
 import dev.opendungeon.feature.cast.domain.LoreRow
 import dev.opendungeon.feature.cast.domain.PersonRow
+import dev.opendungeon.feature.cast.domain.Removed
 import dev.zacsweers.metrox.viewmodel.metroViewModel
 
 @Composable
@@ -71,6 +72,7 @@ fun PeopleRoute(
     val notices = remember { SnackbarHostState() }
     val failed = stringResource(R.string.cast_failed)
     val full = stringResource(R.string.cast_failed_full)
+    val undoFailed = stringResource(R.string.cast_undo_failed)
     LaunchedEffect(viewModel, story) { viewModel.onIntent(PeopleIntent.Open(story)) }
     CollectEffects(viewModel.effects) { effect ->
         when (effect) {
@@ -79,6 +81,10 @@ fun PeopleRoute(
             is PeopleEffect.ShowFailure -> {
                 notices.currentSnackbarData?.dismiss()
                 notices.showSnackbar(if (effect.error == StorageError.Full) full else failed)
+            }
+            is PeopleEffect.ShowUndoFailure -> {
+                notices.currentSnackbarData?.dismiss()
+                notices.showSnackbar(if (effect.error == StorageError.Full) full else undoFailed)
             }
         }
     }
@@ -156,7 +162,11 @@ internal fun PeopleScreen(
                         )
                     }
                     items(sheet.lore, key = { "lore-" + it.card.id.value }) { row ->
-                        LoreEntry(row, onClick = { card = row.card.id.value })
+                        LoreEntry(
+                            row,
+                            onClick = { card = row.card.id.value },
+                            onTakeOff = { onIntent(PeopleIntent.TakeOff(row.card.id)) },
+                        )
                         HorizontalDivider(color = colors.divider)
                     }
                     item {
@@ -169,10 +179,13 @@ internal fun PeopleScreen(
                 }
             }
         }
-        PaperNotices(notices, Modifier.align(Alignment.BottomCenter))
+        Column(Modifier.align(Alignment.BottomCenter)) {
+            PaperNotices(notices)
+            UndoBar(state.removed, onUndo = { onIntent(PeopleIntent.Undo) })
+        }
     }
     card?.let { open ->
-        OpenCard(open, state.sheet?.lore, onIntent, onClose = { card = null })
+        OpenCard(open, state.sheet?.lore, state.removed, onIntent, onClose = { card = null })
     }
     if (adding) {
         AddPersonSheet(
@@ -284,7 +297,13 @@ private fun PersonEntry(person: PersonRow, onClick: () -> Unit) {
  * off meanwhile closes its sheet rather than turn into a new one.
  */
 @Composable
-private fun OpenCard(open: String, lore: List<LoreRow>?, onIntent: (PeopleIntent) -> Unit, onClose: () -> Unit) {
+private fun OpenCard(
+    open: String,
+    lore: List<LoreRow>?,
+    removed: Removed?,
+    onIntent: (PeopleIntent) -> Unit,
+    onClose: () -> Unit,
+) {
     val row = lore?.firstOrNull { it.card.id.value == open }
     val gone = lore != null && row == null && open != NEW_CARD
     LaunchedEffect(gone, onClose) { if (gone) onClose() }
@@ -297,11 +316,14 @@ private fun OpenCard(open: String, lore: List<LoreRow>?, onIntent: (PeopleIntent
             onIntent(PeopleIntent.PutLore(id, kind, name, description))
         },
         onNote = { text, verb -> id?.let { onIntent(PeopleIntent.NoteLore(it, text, verb)) } },
-        onRetract = { onIntent(PeopleIntent.Retract(it)) },
-        onRemove = {
+        onNeverSo = { onIntent(PeopleIntent.NeverSo(it)) },
+        onTakeOff = {
             onClose()
-            id?.let { onIntent(PeopleIntent.RemoveLore(it)) }
+            id?.let { onIntent(PeopleIntent.TakeOff(it)) }
         },
+        // A card's own removal closes its sheet, so only what was taken out of it is offered back here.
+        removed = removed?.takeUnless { it is Removed.Card },
+        onUndo = { onIntent(PeopleIntent.Undo) },
         onDismiss = onClose,
     )
 }

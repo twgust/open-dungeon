@@ -248,6 +248,37 @@ class LedgerFoldTest {
         }
 
         @Test
+        fun `a withdrawn retraction never happened, and the fact holds again as it was`() {
+            val retract = LedgerOp.Retract(id(), Source.Player, fair.id)
+            val withdrawn = fold(base + retract + LedgerOp.Withdraw(id(), Source.Player, retract.id))
+            assertEquals(fold(base).entries, withdrawn.entries)
+            assertEquals(fold(base).knowledgeOf(helga), withdrawn.knowledgeOf(helga))
+            assertTrue(withdrawn.checks.isEmpty())
+        }
+
+        @Test
+        fun `a withdrawn unperceive gives back what they knew`() {
+            val forgot = LedgerOp.Unperceive(id(), Source.Player, PerceptionId("helga-lina"))
+            assertFalse(fold(base + forgot).knows(helga, lina.id))
+            val ledger = fold(base + forgot + LedgerOp.Withdraw(id(), Source.Player, forgot.id))
+            assertTrue(ledger.knows(helga, lina.id))
+        }
+
+        @Test
+        fun `only a correction can be withdrawn, so a withdrawal of anything else does nothing`() {
+            val placed = base.first()
+            val retract = LedgerOp.Retract(id(), Source.Player, fair.id)
+            val withdrawal = LedgerOp.Withdraw(id(), Source.Player, retract.id)
+            val ledger = fold(
+                base + retract + withdrawal +
+                    LedgerOp.Withdraw(id(), Source.Player, placed.id) +
+                    LedgerOp.Withdraw(id(), Source.Player, withdrawal.id),
+            )
+            assertEquals(fold(base).entries, ledger.entries)
+            assertEquals(fold(base).points, ledger.points)
+        }
+
+        @Test
         fun `a property cannot be amended onto a fact about nobody`() {
             val fix = LedgerOp.Amend(id(), Source.Player, fair.id, "Saturday", "Day")
             assertEquals(listOf<Check>(Check.Detached(fix)), fold(base + fix).checks)

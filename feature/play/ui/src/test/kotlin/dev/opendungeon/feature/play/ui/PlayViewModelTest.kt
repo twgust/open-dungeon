@@ -1,6 +1,7 @@
 package dev.opendungeon.feature.play.ui
 
 import app.cash.turbine.test
+import dev.opendungeon.core.model.StorageError
 import dev.opendungeon.domain.assistant.AssistantState
 import dev.opendungeon.domain.assistant.EditResult
 import dev.opendungeon.domain.assistant.ProposalId
@@ -10,7 +11,6 @@ import dev.opendungeon.domain.story.BeatId
 import dev.opendungeon.domain.story.CharacterId
 import dev.opendungeon.domain.story.ContentLimits
 import dev.opendungeon.domain.story.SetupRevision
-import dev.opendungeon.domain.story.StorageError
 import dev.opendungeon.domain.story.StoryId
 import dev.opendungeon.domain.story.StoryStyle
 import dev.opendungeon.domain.story.TurnMode

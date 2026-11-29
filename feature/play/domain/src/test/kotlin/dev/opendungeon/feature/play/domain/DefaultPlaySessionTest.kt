@@ -1,6 +1,7 @@
 package dev.opendungeon.feature.play.domain
 
 import app.cash.turbine.test
+import dev.opendungeon.core.model.StorageError
 import dev.opendungeon.domain.drafting.BeatAsk
 import dev.opendungeon.domain.drafting.DraftingError
 import dev.opendungeon.domain.generation.GenerationError
@@ -9,7 +10,6 @@ import dev.opendungeon.domain.story.BeatId
 import dev.opendungeon.domain.story.Character
 import dev.opendungeon.domain.story.CharacterId
 import dev.opendungeon.domain.story.Composer
-import dev.opendungeon.domain.story.StorageError
 import dev.opendungeon.domain.story.Story
 import dev.opendungeon.domain.story.StoryId
 import dev.opendungeon.domain.story.StorySetup

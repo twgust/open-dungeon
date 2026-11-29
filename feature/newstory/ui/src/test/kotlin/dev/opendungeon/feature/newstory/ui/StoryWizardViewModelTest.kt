@@ -1,11 +1,11 @@
 package dev.opendungeon.feature.newstory.ui
 
 import app.cash.turbine.test
+import dev.opendungeon.core.model.StorageError
 import dev.opendungeon.domain.story.CharacterLine
 import dev.opendungeon.domain.story.CreationStep
 import dev.opendungeon.domain.story.DraftId
 import dev.opendungeon.domain.story.Sentence
-import dev.opendungeon.domain.story.StorageError
 import dev.opendungeon.domain.story.StoryId
 import dev.opendungeon.feature.newstory.domain.Choice
 import dev.opendungeon.feature.newstory.domain.DraftEdit

@@ -1,6 +1,7 @@
 package dev.opendungeon.tools.continuity.beats
 
 import dev.opendungeon.core.model.Outcome
+import dev.opendungeon.core.model.StorageError
 import dev.opendungeon.domain.ledger.Audience
 import dev.opendungeon.domain.ledger.How
 import dev.opendungeon.domain.ledger.LedgerOp
@@ -17,7 +18,6 @@ import dev.opendungeon.domain.story.Character
 import dev.opendungeon.domain.story.CharacterId
 import dev.opendungeon.domain.story.Hearers
 import dev.opendungeon.domain.story.Phrase
-import dev.opendungeon.domain.story.StorageError
 import dev.opendungeon.domain.story.Story
 import dev.opendungeon.domain.story.StoryId
 import dev.opendungeon.domain.story.StorySetup

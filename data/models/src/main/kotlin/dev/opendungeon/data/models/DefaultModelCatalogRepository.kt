@@ -5,6 +5,7 @@ import dev.opendungeon.core.database.model.CatalogFetchEntity
 import dev.opendungeon.core.database.model.CatalogRankEntity
 import dev.opendungeon.core.database.model.RankingDao
 import dev.opendungeon.core.database.model.StoredCatalogRow
+import dev.opendungeon.core.database.orWhenUnreadable
 import dev.opendungeon.core.model.DataError
 import dev.opendungeon.core.model.ModelEndpoint
 import dev.opendungeon.core.model.ModelId
@@ -40,7 +41,7 @@ public class DefaultModelCatalogRepository(
         // A row that no longer reads back is a catalog that has to be fetched again, not a shorter one.
         if (models.size != stored.size) return@map null
         Catalog(models, Instant.fromEpochMilliseconds(fetch.fetchedAtMillis))
-    }.distinctUntilChanged()
+    }.orWhenUnreadable(null).distinctUntilChanged()
 
     override suspend fun refresh(): Outcome<Unit, DataError> = remote.fetchModels(sort = null).flatMap { models ->
         val rows = models.mapIndexed { position, model -> model.toEntity(position) }

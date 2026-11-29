@@ -15,6 +15,7 @@ import dev.opendungeon.domain.story.Hearers
 import dev.opendungeon.domain.story.SentenceBuilder
 import dev.opendungeon.domain.story.Speaker
 import dev.opendungeon.domain.story.Story
+import dev.opendungeon.domain.story.StoryStyle
 import dev.opendungeon.domain.story.Telling
 import dev.opendungeon.domain.story.Told
 import dev.zacsweers.metro.AppScope
@@ -26,6 +27,7 @@ import dev.zacsweers.metro.Provides
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.FlowCollector
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.takeWhile
 import java.math.BigDecimal
 
 /** What the player asked a model to write in play. */
@@ -48,7 +50,8 @@ public interface WriteBeat {
     /**
      * A cold flow: nothing is requested until it is collected, and cancelling the collector cancels the
      * request. It ends with exactly one [WritingProgress.Written] or [WritingProgress.Failed]. Every text it
-     * reports is the whole beat so far, trimmed, and never longer than [Story.MAX_BEAT_LENGTH].
+     * reports is the whole beat so far, trimmed, and never longer than [Story.MAX_BEAT_LENGTH]. The beat it writes,
+     * everyone's words together, keeps to the length the story's style asks for, and ends on a whole sentence.
      */
     public operator fun invoke(story: Story, ask: BeatAsk, model: DraftingModel): Flow<WritingProgress>
 }
@@ -115,45 +118,46 @@ public class DefaultWriteBeat(
         }
     }
 
-    /** A beat the narrator writes whole, everyone's words included. */
+    /**
+     * A beat the narrator writes whole, everyone's words included. What runs past the beat's length is not shown, and
+     * the beat ends on its last whole sentence that fits.
+     */
     private suspend fun FlowCollector<WritingProgress>.whole(
         messages: List<ChatMessage>,
         story: Story,
         model: DraftingModel,
     ) {
-        val written = StringBuilder()
-        var shown = ""
-        generator.stream(request(messages, story, model)).collect { event ->
-            when (event) {
-                is TextEvent.Delta -> {
-                    written.append(event.text)
-                    val beat = written.toString().cleaned()
-                    // Whitespace and an opening quote arrive on their own now and then; only news is reported.
-                    if (beat.isNotEmpty() && beat != shown) {
-                        shown = beat
-                        emit(WritingProgress.Writing(beat))
-                    }
-                }
-                is TextEvent.Reasoning -> Unit
-                is TextEvent.Completed -> {
-                    val beat = written.toString().cleaned()
-                    emit(
-                        if (beat.isEmpty()) {
-                            WritingProgress.Failed(DraftingError.Unusable)
-                        } else {
-                            WritingProgress.Written(beat, event.usage?.cost)
-                        },
-                    )
-                }
-                is TextEvent.Failed -> emit(WritingProgress.Failed(DraftingError.Generation(event.error)))
-            }
+        val budget = BeatBudget.of(story.style.length)
+        val read = generator.streamCapped(
+            request = request(messages, story, model, budget.tokens),
+            chars = budget.chars,
+            bounded = BeatBudget.isBounded(model),
+            clean = { it.cleaned() },
+            onText = { emit(WritingProgress.Writing(it)) },
+        )
+        when (read) {
+            null -> Unit
+            is CappedText.Failed -> emit(WritingProgress.Failed(DraftingError.Generation(read.error)))
+            is CappedText.Done -> emit(
+                if (read.text.isEmpty()) {
+                    WritingProgress.Failed(DraftingError.Unusable)
+                } else {
+                    WritingProgress.Written(read.text, read.cost)
+                },
+            )
         }
     }
 
-    private fun request(messages: List<ChatMessage>, story: Story, model: DraftingModel) = TextRequest(
+    /** A request for [model] that may write [tokensLeft] more readable tokens of the beat. */
+    private fun request(
+        messages: List<ChatMessage>,
+        story: Story,
+        model: DraftingModel,
+        tokensLeft: Int,
+    ): TextRequest = TextRequest(
         model = model.model,
         messages = messages,
-        tuning = model.tuning,
+        tuning = BeatBudget.ceiling(model, tokensLeft),
         sessionId = story.id.value,
     )
 
@@ -161,6 +165,10 @@ public class DefaultWriteBeat(
      * One beat narrated in voices: the narrator writes until it cues someone, that person speaks from their own
      * perspective, and the narrator goes on from what they did, until it ends the beat or [MOST_VOICES] have spoken.
      * Everyone the narrator cues joins the scene, so later voices perceive them.
+     *
+     * The beat's length holds for all of them together: each person is given a share of what is left, by how much the
+     * player wants people to talk, nobody is cued once too little is left for a line, and what runs past the length is
+     * cut back to its last whole sentence that fits.
      */
     private inner class Voiced(
         private val story: Story,
@@ -172,6 +180,11 @@ public class DefaultWriteBeat(
         private val present = present.toMutableSet()
         private val parts = mutableListOf<Told>()
         private var cost: BigDecimal? = null
+        private val budget = BeatBudget.of(story.style.length)
+        private val bounded = BeatBudget.isBounded(model)
+
+        /** How much of the beat the player reads so far, in characters. */
+        private val toldSoFar: Int get() = told(parts)?.text?.length ?: 0
 
         suspend fun write(out: FlowCollector<WritingProgress>, first: List<ChatMessage>) {
             var asked: List<ChatMessage>? = first
@@ -182,33 +195,51 @@ public class DefaultWriteBeat(
             while (asked != null) {
                 val narrated = narrate(out, asked, afterLine) ?: return
                 parts += narrated.text.parts.freshAfter(parts)
-                val speaker = narrated.text.cue?.takeUnless { voices == MOST_VOICES }?.let(::speakerFor)
-                asked = if (narrated.text.quoted) {
+                val left = budget.tokensLeft(toldSoFar)
+                val speaker = narrated.text.cue
+                    ?.takeUnless { voices == MOST_VOICES || left < LEAST_LINE }
+                    ?.let(::speakerFor)
+                asked = if (narrated.full) {
+                    // It ran to the beat's length: the beat ends there, whatever it cued after.
+                    null
+                } else if (narrated.text.quoted) {
                     // It began to write someone's words: the beat keeps what came before, and the narrator is asked
                     // to hand that moment over, a few times at most, after which the beat ends where it was cut.
                     afterLine = false
                     cut = true
-                    prompt.handOver(asked, narrated.raw.upToQuote()).takeIf { ++handedOver <= MOST_HAND_OVERS }
+                    prompt.handOver(asked, narrated.raw.upToQuote(), budget.wordsLeft(toldSoFar))
+                        .takeIf { ++handedOver <= MOST_HAND_OVERS && left >= LEAST_LINE }
                 } else if (speaker == null) {
                     null
                 } else {
                     // A cue that picks up right where a cut left off goes on that line.
                     val ownLine = narrated.text.cueOnOwnLine && !(cut && narrated.text.parts.isEmpty())
                     cut = false
-                    val line = speakAs(out, speaker, ownLine) ?: return
-                    parts += line
-                    voices++
-                    afterLine = line.opensParagraph
-                    prompt.goOn(
-                        asked,
-                        narrated.raw.upToCue(),
-                        nameOf(speaker) ?: narrated.text.cue.orEmpty(),
-                        line.text,
-                        last =
-                            voices == MOST_VOICES,
-                    )
+                    val line = speakAs(out, speaker, ownLine, share(left)) ?: return
+                    // Someone who only says again what they said in this beat has nothing more to add: it ends there.
+                    if (parts.echoes(line)) {
+                        null
+                    } else {
+                        parts += line
+                        voices++
+                        afterLine = line.opensParagraph
+                        // A line that leaves too little for the narrator to go on with ends the beat on it.
+                        prompt.goOn(
+                            asked,
+                            narrated.raw.upToCue(),
+                            nameOf(speaker) ?: narrated.text.cue.orEmpty(),
+                            line.text,
+                            last = voices == MOST_VOICES,
+                            wordsLeft = budget.wordsLeft(toldSoFar),
+                        ).takeIf { budget.tokensLeft(toldSoFar) >= LEAST_LINE }
+                    }
                 }
             }
+            // A beat keeps to its length, and never ends mid-sentence: not where the narrator was cut, nor where it
+            // stopped short.
+            val whole = parts.toList().fitting(budget.chars).endingWhole()
+            parts.clear()
+            parts += whole
             finish(out)
         }
 
@@ -226,22 +257,27 @@ public class DefaultWriteBeat(
         ): Narrated? {
             val raw = StringBuilder()
             var shown = ""
+            var full = false
             var failed = false
-            generator.stream(request(messages, story, model)).collect { event ->
+            val request = request(messages, story, model, budget.tokensLeft(toldSoFar))
+            // Past the beat's length nothing more is shown; a request with a ceiling is read to its end for its price.
+            generator.stream(request).takeWhile { !full || bounded }.collect { event ->
                 when (event) {
                     is TextEvent.Delta -> {
                         raw.append(event.text)
                         val partial = NarratorText.read(raw.toString(), finished = false, opensParagraph = afterLine)
                         // Nothing after a cue is shown: it was written without hearing what the person said.
                         val text = told(parts + partial.parts.freshAfter(parts))
-                        if (text != null && text.text != shown) {
+                        full = full || (text?.text?.length ?: 0) > budget.chars
+                        if (!full && text != null && text.text != shown) {
                             shown = text.text
                             out.emit(WritingProgress.Writing(text.text, text))
                         }
                     }
                     is TextEvent.Reasoning -> Unit
                     is TextEvent.Completed -> spend(event.usage?.cost)
-                    is TextEvent.Failed -> {
+                    // Past the beat's length nothing more was needed, so a failure there loses nothing.
+                    is TextEvent.Failed -> if (!full) {
                         failed = true
                         out.emit(WritingProgress.Failed(DraftingError.Generation(event.error)))
                     }
@@ -249,11 +285,19 @@ public class DefaultWriteBeat(
             }
             if (failed) return null
             val text = raw.toString()
-            return Narrated(text, NarratorText.read(text, finished = true, opensParagraph = afterLine))
+            return Narrated(text, NarratorText.read(text, finished = true, opensParagraph = afterLine), full)
         }
 
-        /** What [speaker] says and does, streamed into the beat as it comes; `null` once it failed and said so. */
-        private suspend fun speakAs(out: FlowCollector<WritingProgress>, speaker: Speaker, ownLine: Boolean): Told? {
+        /**
+         * What [speaker] says and does, in at most [allowance] tokens, streamed into the beat as it comes; `null` once
+         * it failed and said so.
+         */
+        private suspend fun speakAs(
+            out: FlowCollector<WritingProgress>,
+            speaker: Speaker,
+            ownLine: Boolean,
+            allowance: Int,
+        ): Told? {
             (speaker as? Speaker.Person)?.let { present += it.id }
             val perspective = perspectives(story, speaker, present, upTo)
             // Someone the story has not met perceives only what is done in the open.
@@ -265,7 +309,7 @@ public class DefaultWriteBeat(
             }
             var line: Told? = null
             var failed = false
-            speak(story.id, Cue(perspective, moment, story.style), model).collect { progress ->
+            speak(story.id, Cue(perspective, moment, story.style, allowance), model).collect { progress ->
                 when (progress) {
                     is WritingProgress.Writing -> {
                         val told = told(parts + Told(progress.text, speaker = speaker, opensParagraph = ownLine))
@@ -283,6 +327,16 @@ public class DefaultWriteBeat(
             }
             return line.takeUnless { failed }
         }
+
+        /**
+         * The share of the [left] tokens a person's part may take, by how much the player wants people to talk: the
+         * rest is the narrator's, to answer it and end the beat.
+         */
+        private fun share(left: Int): Int = when (story.style.dialogue) {
+            StoryStyle.Dialogue.Sparse -> left / THIRDS
+            StoryStyle.Dialogue.Balanced -> left / 2
+            StoryStyle.Dialogue.Rich -> left * 2 / THIRDS
+        }.coerceAtLeast(LEAST_LINE)
 
         private suspend fun finish(out: FlowCollector<WritingProgress>) {
             val telling = told(parts)
@@ -315,8 +369,8 @@ public class DefaultWriteBeat(
         }
     }
 
-    /** One stretch of narration: its words as written, and as read into parts. */
-    private class Narrated(val raw: String, val text: NarratorText)
+    /** One stretch of narration: its words as written, as read into parts, and whether it ran to the beat's length. */
+    private class Narrated(val raw: String, val text: NarratorText, val full: Boolean)
 
     /**
      * Trimmed, and cut at the longest beat. Models asked for bare prose still wrap it in quotes now and then;
@@ -339,14 +393,24 @@ public class DefaultWriteBeat(
         /** How often a narrator that began to write someone's words is asked to hand them over instead, in one beat. */
         const val MOST_HAND_OVERS = 2
 
+        /** Tokens below which a beat has no room left for anyone's line, nor for a narrator to answer one. */
+        const val LEAST_LINE = 12
+
+        /** A person's part of what is left: a third with little talk, a half, or two thirds with much. */
+        const val THIRDS = 3
+
         /**
-         * [this], the narrator's next stretch, without what it opens by writing again: asked to go on after a cut or a
-         * line, a narrator now and then starts over with what it already wrote, more or less word for word.
+         * [this], the narrator's next stretch, without what it writes again: asked to go on after a cut or a line, a
+         * narrator now and then starts over with what it already wrote, more or less word for word.
          */
         fun List<Told>.freshAfter(before: List<Told>): List<Told> {
             val written = before.filter { it.speaker == null }.map { words(it.text) }
-            return dropWhile { part -> written.any { alike(words(part.text), it) } }
+            return filterNot { part -> part.speaker == null && written.any { alike(words(part.text), it) } }
         }
+
+        /** Whether [line] is one its speaker already said in this beat, more or less word for word. */
+        fun List<Told>.echoes(line: Told): Boolean =
+            any { it.speaker != null && it.speaker == line.speaker && alike(words(it.text), words(line.text)) }
 
         private fun words(text: String): Set<String> =
             text.lowercase().split(NON_WORD).filterTo(HashSet()) { it.length > 2 }
@@ -365,7 +429,49 @@ public class DefaultWriteBeat(
         private const val ALIKE_OF = 5
 
         /** The narrator's words up to where it began to quote someone. */
-        fun String.upToQuote(): String = substring(0, NarratorText.firstQuote(this) ?: length)
+        fun String.upToQuote(): String = NarratorText.marked(this).let {
+            it.substring(
+                0,
+                NarratorText.firstQuote(it) ?: it.length,
+            )
+        }
+
+        private val SENTENCE_END = Regex("""[.!?\u2026][\u201D"')\]]*(?=\s|$)""")
+
+        /**
+         * [this] ending on a whole sentence: narration cut mid-sentence at its end is trimmed back to its last whole
+         * sentence, and parts with none are left out, back to the last line someone spoke. The end of a beat that
+         * stopped where the narrator began to write someone's words.
+         */
+        fun List<Told>.endingWhole(): List<Told> {
+            val last = lastOrNull()?.takeIf { it.speaker == null } ?: return this
+            val end = SENTENCE_END.findAll(last.text).lastOrNull()?.range?.last
+            if (end == last.text.lastIndex) return this
+            val whole = end?.let { last.text.substring(0, it + 1).trim() }.orEmpty()
+            return if (whole.isEmpty()) dropLast(1).endingWhole() else dropLast(1) + last.copy(text = whole)
+        }
+
+        /**
+         * [this], cut to the beat's [chars]: parts that fit are kept whole, and the first that runs past is cut back
+         * to its last whole sentence that fits, or left out when none does. The first part alone is never left out:
+         * when not even its first sentence fits, that sentence is kept.
+         */
+        fun List<Told>.fitting(chars: Int): List<Told> {
+            val kept = mutableListOf<Told>()
+            for (part in this) {
+                val before = if (kept.isEmpty()) 0 else Telling(kept).text.length + PARAGRAPH_BREAK
+                if (before + part.text.length > chars) {
+                    val room = chars - before
+                    val cut = Sentences.within(part.text, room)?.takeIf { kept.isEmpty() || it.length <= room }
+                    return if (cut == null) kept else kept + part.copy(text = cut)
+                }
+                kept += part
+            }
+            return kept
+        }
+
+        /** The most a telling puts between two parts: a blank line. */
+        private const val PARAGRAPH_BREAK = 2
 
         /** The narrator's words up to and including its cue: what it is reminded it wrote. */
         fun String.upToCue(): String {

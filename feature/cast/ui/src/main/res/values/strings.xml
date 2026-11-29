@@ -122,4 +122,15 @@
 
     <string name="cast_failed">That change could not be saved. Try again.</string>
     <string name="cast_failed_full">The phone is full, so that change could not be saved.</string>
+    <!-- Removing in place, each removal offered back for a few seconds. -->
+    <string name="cast_remove">Remove %1$s</string>
+    <string name="cast_remove_this">Remove this</string>
+    <string name="cast_undo">Undo</string>
+    <string name="cast_removed_fact">Struck from the story.</string>
+    <string name="cast_removed_knowing">%1$s never knew it.</string>
+    <string name="cast_removed_knowing_someone">They never knew it.</string>
+    <string name="cast_removed_card">%1$s taken off.</string>
+    <string name="cast_undo_failed">That could not be brought back. Try again.</string>
+    <string name="cast_forget_note">Only they forget it. Whoever else knows it still does.</string>
+    <string name="cast_never_so_note">Struck from the story, for everyone.</string>
 </resources>

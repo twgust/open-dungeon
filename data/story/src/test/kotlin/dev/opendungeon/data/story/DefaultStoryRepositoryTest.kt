@@ -7,6 +7,7 @@ import app.cash.turbine.test
 import dev.opendungeon.core.database.OpenDungeonDatabase
 import dev.opendungeon.core.model.ModelId
 import dev.opendungeon.core.model.Outcome
+import dev.opendungeon.core.model.StorageError
 import dev.opendungeon.domain.story.Beat
 import dev.opendungeon.domain.story.BeatId
 import dev.opendungeon.domain.story.Character
@@ -25,7 +26,6 @@ import dev.opendungeon.domain.story.Property
 import dev.opendungeon.domain.story.Secret
 import dev.opendungeon.domain.story.SetupRevision
 import dev.opendungeon.domain.story.Speaker
-import dev.opendungeon.domain.story.StorageError
 import dev.opendungeon.domain.story.Story
 import dev.opendungeon.domain.story.StoryDraft
 import dev.opendungeon.domain.story.StoryId
@@ -224,6 +224,29 @@ class DefaultStoryRepositoryTest {
         repository.removeLore(salt.id, mill.id)
         assertEquals(listOf(key), repository.story(salt.id).value()?.setup?.lore)
         assertIs<Outcome.Success<Unit>>(repository.putLore(StoryId("gone"), key), "a story gone writes nothing")
+    }
+
+    @Test
+    fun `a lore card put back before another takes its old place, and before one not there goes last`() = runTest {
+        val mill = LoreCard(LoreId("mill"), LoreKind.Place, "The Old Mill")
+        val key = LoreCard(LoreId("key"), LoreKind.Thing, "Maren's key")
+        val crow = LoreCard(LoreId("crow"), LoreKind.Group, "The Crow Court")
+        repository.begin(salt.copy(setup = salt.setup.copy(lore = listOf(mill, key, crow))), from = DraftId("none"))
+
+        repository.removeLore(salt.id, key.id)
+        repository.putLore(salt.id, key, before = crow.id)
+        assertEquals(listOf(mill, key, crow), repository.story(salt.id).value()?.setup?.lore)
+
+        repository.removeLore(salt.id, mill.id)
+        repository.putLore(salt.id, mill, before = LoreId("gone"))
+        assertEquals(listOf(key, crow, mill), repository.story(salt.id).value()?.setup?.lore)
+
+        repository.putLore(salt.id, crow.copy(name = "The Crows"), before = key.id)
+        assertEquals(
+            listOf(key, crow.copy(name = "The Crows"), mill),
+            repository.story(salt.id).value()?.setup?.lore,
+            "a card still there is written in its own place",
+        )
     }
 
     @Test

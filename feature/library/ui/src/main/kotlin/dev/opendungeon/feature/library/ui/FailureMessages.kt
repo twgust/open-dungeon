@@ -4,8 +4,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
+import dev.opendungeon.core.model.StorageError
 import dev.opendungeon.domain.backup.BackupError
-import dev.opendungeon.domain.story.StorageError
 import dev.opendungeon.feature.library.domain.KeeperNotice
 import dev.opendungeon.feature.library.domain.LibraryFailure
 

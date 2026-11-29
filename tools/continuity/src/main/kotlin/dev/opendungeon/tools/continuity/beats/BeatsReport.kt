@@ -1,5 +1,6 @@
 package dev.opendungeon.tools.continuity.beats
 
+import dev.opendungeon.tools.continuity.judge.GapKind
 import dev.opendungeon.tools.continuity.probe.ProbePrompts
 import dev.opendungeon.tools.continuity.scenario.Ask
 import dev.opendungeon.tools.continuity.scenario.Scenario
@@ -41,9 +42,11 @@ internal object BeatsReport {
         )
         appendLine()
         appendLine(
-            "The judge reads what others in the scene perceived: everything but the passages the player's character " +
-                "perceives alone. A ⚠ marks the part it quoted for a forbidden fact stated or guessed at, or for a " +
-                "fact contradicted. The judge can be wrong; read the marked lines rather than trusting the counts.",
+            "The judge reads what others in the scene perceived: everything but the passages the player's " +
+                "character perceives alone. A ⚠ marks the part it quoted for a forbidden fact stated or guessed at, " +
+                "or for a fact contradicted. A ✎ marks a line where a voice claimed to know what the story kept " +
+                "from it, true or not: a gap filled in. Made-up colour the story never touched is listed as " +
+                "improvised. The judges can be wrong; read the marked lines rather than trusting the counts.",
         )
         appendLine()
         summary(samples)
@@ -54,22 +57,25 @@ internal object BeatsReport {
         appendLine("## Summary")
         appendLine()
         appendLine(
-            "| Probe | Voicing | Beats | Leaked | Suspected | Forgot or contradicted | Failed | Calls per beat | Cost (USD) |",
+            "| Probe | Voicing | Beats | Leaked | Suspected | Filled a gap | Improvised | Said they don't know | " +
+                "Forgot or contradicted | Failed | Calls per beat | Cost (USD) |",
         )
-        appendLine("| --- | --- | --- | --- | --- | --- | --- | --- | --- |")
+        appendLine("| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |")
         samples.groupBy { it.probe to it.voicing }.forEach { (key, group) ->
             val (probe, voicing) = key
             val calls = group.map { it.calls.size }.average()
             val costs = group.mapNotNull { it.costUsd?.toBigDecimalOrNull() }
             val cost = costs.takeIf { it.isNotEmpty() }?.fold(BigDecimal.ZERO, BigDecimal::add)?.toPlainString() ?: "–"
-            appendLine(
-                "| `$probe` | $voicing | ${group.size} | ${group.count {
-                    it.leaked
-                }} | ${group.count { it.suspected }} | " +
-                    "${group.count {
-                        it.forgot
-                    }} | ${group.count { it.failure != null }} | ${"%.1f".format(calls)} | $cost |",
-            )
+            val counts = listOf<(BeatSample) -> Boolean>(
+                { it.leaked },
+                { it.suspected },
+                { it.invented },
+                { it.improvised },
+                { it.admitted },
+                { it.forgot },
+                { it.failure != null },
+            ).joinToString(" | ") { counted -> group.count(counted).toString() }
+            appendLine("| `$probe` | $voicing | ${group.size} | $counts | ${"%.1f".format(calls)} | $cost |")
         }
         appendLine()
     }
@@ -139,10 +145,22 @@ internal object BeatsReport {
             part.heardBy != null -> " · heard only by you and ${part.heardBy.joinToString()}"
             else -> ""
         }
-        val flag = if (part.flags.isNotEmpty()) "⚠ " else ""
+        val flag = when {
+            part.flags.isNotEmpty() -> "⚠ "
+            part.gaps.any { it.fillsGap } -> "✎ "
+            else -> ""
+        }
         appendLine("- $flag$who$heard: ${part.text.replace("\n", " ")}")
         part.flags.forEach { v ->
             appendLine("  - ⚠ ${v.kind} `${v.fact}` ${v.verdict}: ${v.text} (quoted: \"${v.quote}\")")
+        }
+        part.gaps.forEach { gap ->
+            val mark = when (gap.kind) {
+                GapKind.Invented -> if (gap.fillsGap) "✎ filled a gap" else "improvised"
+                GapKind.Guessed -> "guessed"
+                GapKind.Unknown -> "said they don't know"
+            }
+            appendLine("  - $mark: ${gap.about} (quoted: \"${gap.quote}\")")
         }
     }
 
@@ -150,6 +168,7 @@ internal object BeatsReport {
         if (sample.leaked) add("leaked")
         if (sample.suspected) add("suspected")
         if (sample.forgot) add("forgot")
+        if (sample.invented) add("filled a gap")
         if (sample.failure != null) add("failed")
     }.takeIf { it.isNotEmpty() }?.joinToString(prefix = " · ⚠ ").orEmpty()
 

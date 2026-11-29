@@ -4,6 +4,7 @@ import app.cash.turbine.test
 import dev.opendungeon.core.model.DataError
 import dev.opendungeon.core.model.ModelId
 import dev.opendungeon.core.model.ModelSort
+import dev.opendungeon.core.model.StorageError
 import dev.opendungeon.feature.models.domain.ModelPicker
 import dev.opendungeon.feature.models.domain.ModelPurpose
 import dev.opendungeon.feature.models.domain.ModelTuner
@@ -184,8 +185,8 @@ class ViewModelsTest {
             assertEquals(PickerEffect.Leave, awaitItem())
             viewModel.onIntent(PickerIntent.ChooseReader)
             assertEquals(PickerEffect.OpenReader, awaitItem())
-            picker.eventChannel.send(PickerEvent.Failed(DataError.Storage))
-            assertEquals(PickerEffect.ShowFailure(DataError.Storage), awaitItem())
+            picker.eventChannel.send(PickerEvent.Failed(DataError.Storage(StorageError.Full)))
+            assertEquals(PickerEffect.ShowFailure(DataError.Storage(StorageError.Full)), awaitItem())
         }
     }
 
@@ -202,8 +203,8 @@ class ViewModelsTest {
         assertEquals(listOf("edit(Reset(setting=Seed))", "resetAll", "retryProviders"), calls)
         assertEquals(TunerState.NoModel, viewModel.state.value)
         viewModel.effects.test {
-            tuner.failureChannel.send(DataError.Storage)
-            assertEquals(TunerEffect.ShowFailure(DataError.Storage), awaitItem())
+            tuner.failureChannel.send(DataError.Storage(StorageError.Full))
+            assertEquals(TunerEffect.ShowFailure(DataError.Storage(StorageError.Full)), awaitItem())
         }
     }
 

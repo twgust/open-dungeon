@@ -7,6 +7,7 @@ import app.cash.turbine.test
 import dev.opendungeon.core.database.OpenDungeonDatabase
 import dev.opendungeon.core.database.play.StoryEntity
 import dev.opendungeon.core.model.Outcome
+import dev.opendungeon.core.model.StorageError
 import dev.opendungeon.domain.ledger.Audience
 import dev.opendungeon.domain.ledger.Certainty
 import dev.opendungeon.domain.ledger.Fact
@@ -22,7 +23,6 @@ import dev.opendungeon.domain.ledger.StoryTime
 import dev.opendungeon.domain.story.BeatId
 import dev.opendungeon.domain.story.CharacterId
 import dev.opendungeon.domain.story.LoreId
-import dev.opendungeon.domain.story.StorageError
 import dev.opendungeon.domain.story.StoryId
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -111,6 +111,7 @@ class DefaultLedgerRepositoryTest {
             LedgerOp.Meet(OpId("15"), Source.Scraper(noon), noon, CharacterId("lina"), "Lina", "the neighbour's niece"),
             LedgerOp.Meet(OpId("16"), Source.Scraper(noon), noon, CharacterId("guard"), null, "a guard"),
             LedgerOp.Dismiss(OpId("17"), Source.Player, OpId("9")),
+            LedgerOp.Withdraw(OpId("18"), Source.Player, OpId("12")),
         )
 
         assertEquals(Outcome.Success(Unit), repository.append(story, ops.take(5)))

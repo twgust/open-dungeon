@@ -78,6 +78,15 @@ public sealed interface LedgerOp {
      * stays in the log and still does nothing, so a dismissal changes no part of the story.
      */
     public data class Dismiss(override val id: OpId, override val source: Source, val op: OpId) : LedgerOp
+
+    /**
+     * A correction, [op], is taken back as if it had never been written: a fact said never
+     * to be so holds again, a perception said never to have happened is back. It is how a removal is undone without
+     * ever taking an op out of the log, so every device that holds the log folds the same story from it.
+     *
+     * Only a correction can be withdrawn; one naming anything else, a withdrawal included, does nothing.
+     */
+    public data class Withdraw(override val id: OpId, override val source: Source, val op: OpId) : LedgerOp
 }
 
 /** Who wrote an op. For the same target, a later op from the player or the assistant wins. */
@@ -98,6 +107,6 @@ public val LedgerOp.isCorrection: Boolean
     get() = when (this) {
         is LedgerOp.Scene, is LedgerOp.Establish, is LedgerOp.Perceive, is LedgerOp.Meet -> false
         is LedgerOp.Amend, is LedgerOp.Redate, is LedgerOp.Retract, is LedgerOp.Unperceive, is LedgerOp.Confirm,
-        is LedgerOp.Dismiss,
+        is LedgerOp.Dismiss, is LedgerOp.Withdraw,
         -> true
     }

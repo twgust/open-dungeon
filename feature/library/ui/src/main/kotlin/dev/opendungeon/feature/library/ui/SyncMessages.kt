@@ -3,7 +3,7 @@ package dev.opendungeon.feature.library.ui
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
-import dev.opendungeon.domain.story.StorageError
+import dev.opendungeon.core.model.StorageError
 import dev.opendungeon.domain.sync.SyncError
 import dev.opendungeon.feature.library.domain.KeeperNotice
 

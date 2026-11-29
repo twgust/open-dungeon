@@ -2,6 +2,7 @@ package dev.opendungeon.domain.story
 
 import dev.opendungeon.core.model.ModelId
 import dev.opendungeon.core.model.Outcome
+import dev.opendungeon.core.model.StorageError
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
@@ -42,7 +43,7 @@ class BeginStoryTest {
         override suspend fun addPerson(story: StoryId, card: Character): Outcome<Unit, StorageError> =
             Outcome.Success(Unit)
 
-        override suspend fun putLore(story: StoryId, card: LoreCard): Outcome<Unit, StorageError> =
+        override suspend fun putLore(story: StoryId, card: LoreCard, before: LoreId?): Outcome<Unit, StorageError> =
             Outcome.Success(Unit)
 
         override suspend fun removeLore(story: StoryId, lore: LoreId): Outcome<Unit, StorageError> =

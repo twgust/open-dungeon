@@ -17,6 +17,7 @@ android {
 }
 
 dependencies {
+    api(projects.core.model)
     api(libs.androidx.room.runtime)
     api(libs.kotlinx.coroutines.core)
     implementation(libs.kotlinx.serialization.json)

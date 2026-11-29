@@ -1,8 +1,8 @@
 package dev.opendungeon.domain.ledger
 
 import dev.opendungeon.core.model.Outcome
+import dev.opendungeon.core.model.StorageError
 import dev.opendungeon.domain.story.BeatId
-import dev.opendungeon.domain.story.StorageError
 import dev.opendungeon.domain.story.StoryId
 import kotlinx.coroutines.flow.Flow
 

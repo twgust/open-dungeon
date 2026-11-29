@@ -1,10 +1,10 @@
 package dev.opendungeon.feature.newstory.domain
 
+import dev.opendungeon.core.model.StorageError
 import dev.opendungeon.domain.drafting.DraftingError
 import dev.opendungeon.domain.story.CreationStep
 import dev.opendungeon.domain.story.DraftId
 import dev.opendungeon.domain.story.Sentence
-import dev.opendungeon.domain.story.StorageError
 import dev.opendungeon.domain.story.StoryId
 
 /** Everything the wizard shows for the current step, already decided. Screens only render it. */

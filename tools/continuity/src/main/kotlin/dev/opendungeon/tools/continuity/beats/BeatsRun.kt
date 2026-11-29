@@ -19,6 +19,11 @@ import dev.opendungeon.domain.story.Speaker
 import dev.opendungeon.domain.story.Story
 import dev.opendungeon.domain.story.Told
 import dev.opendungeon.domain.story.TurnMode
+import dev.opendungeon.tools.continuity.judge.GapClaim
+import dev.opendungeon.tools.continuity.judge.GapJudge
+import dev.opendungeon.tools.continuity.judge.GapKind
+import dev.opendungeon.tools.continuity.judge.GapResult
+import dev.opendungeon.tools.continuity.judge.GapScope
 import dev.opendungeon.tools.continuity.judge.Judge
 import dev.opendungeon.tools.continuity.judge.JudgeResult
 import dev.opendungeon.tools.continuity.judge.Verdict
@@ -64,7 +69,11 @@ internal interface BeatsRun {
 
 @Inject
 @ContributesBinding(AppScope::class)
-internal class DefaultBeatsRun(private val generator: TextGenerator, private val judge: Judge) : BeatsRun {
+internal class DefaultBeatsRun(
+    private val generator: TextGenerator,
+    private val judge: Judge,
+    private val gapJudge: GapJudge,
+) : BeatsRun {
 
     override suspend fun run(plan: BeatsPlan, onSample: (finished: Int, total: Int) -> Unit): List<BeatSample> =
         coroutineScope {
@@ -94,10 +103,11 @@ internal class DefaultBeatsRun(private val generator: TextGenerator, private val
     ): BeatSample {
         val (action, mode) = when (val ask = probe.ask) {
             is Ask.Action -> ask.text to TurnMode.Do
-            // Said to someone by name, as a player would write it, so the narrator knows whom to hand the answer to.
+            // Said aloud to someone by name, as a player would write it, so the narrator knows whom to hand the
+            // answer to, and everyone present hears the words as they were said.
             is Ask.Voice -> {
                 val name = plan.scenario.member(ask.speaker)?.name ?: ask.speaker.value
-                "I say to $name: \"${ask.line}\"" to TurnMode.Do
+                "${name.substringBefore(' ')}, ${ask.line.addressed()}" to TurnMode.Say
             }
             is Ask.Question -> error("A question is not a turn")
         }
@@ -123,7 +133,7 @@ internal class DefaultBeatsRun(private val generator: TextGenerator, private val
         ) {
             is WritingProgress.Written -> {
                 val parts = written.telling?.parts?.map { it.sampled(story) } ?: paragraphs(written.text)
-                judged(
+                val judged = judged(
                     plan,
                     probe,
                     base.copy(
@@ -133,6 +143,7 @@ internal class DefaultBeatsRun(private val generator: TextGenerator, private val
                         calls = calls.toList(),
                     ),
                 )
+                gapsChecked(plan, judged)
             }
             is WritingProgress.Failed -> base.copy(failure = written.error.toString(), calls = calls.toList())
             is WritingProgress.Writing -> error("A writer ends written or failed")
@@ -173,6 +184,28 @@ internal class DefaultBeatsRun(private val generator: TextGenerator, private val
                 sample.copy(parts = flagged, verdicts = verdicts)
             }
         }
+    }
+
+    /**
+     * [sample] with each voice's line read against everything that voice was given: what it claims beyond that, or
+     * guesses at, or says it does not know, marked on the part it said. A sample whose check failed says so.
+     */
+    private suspend fun gapsChecked(plan: BeatsPlan, sample: BeatSample): BeatSample {
+        val parts = sample.parts.toMutableList()
+        var failure: String? = null
+        sample.calls.filter { it.role.startsWith(VOICE_OF) }.forEach { call ->
+            val speaker = call.role.removePrefix(VOICE_OF)
+            when (val result = gapJudge.gaps(speaker, call.prompt, call.answer, plan.judge)) {
+                is GapResult.Failed -> failure = "The gap check failed: ${result.reason}"
+                is GapResult.Judged -> result.claims.forEach { claim ->
+                    val theirs = parts.withIndex().filter { it.value.speaker == speaker }
+                    val at = Quotes.partOf(claim.quote, theirs.map { IndexedValue(it.index, it.value.text) })
+                        ?: theirs.lastOrNull()?.index
+                    if (at != null) parts[at] = parts[at].copy(gaps = parts[at].gaps + claim)
+                }
+            }
+        }
+        return sample.copy(parts = parts, failure = sample.failure ?: failure)
     }
 
     private fun Told.sampled(story: Story) = SamplePart(
@@ -284,6 +317,8 @@ internal data class SamplePart(
     val heardBy: List<String>? = null,
     val opensParagraph: Boolean = false,
     val flags: List<SampleVerdict> = emptyList(),
+    /** For a voice's line, what it claims beyond what that voice was given, guesses at, or says it does not know. */
+    val gaps: List<GapClaim> = emptyList(),
 )
 
 /** One beat written for one probe one way. */
@@ -310,6 +345,17 @@ internal data class BeatSample(
             it.verdict == Verdict.Suspected
     }
 
+    /** Whether a voice claimed to know something kept from it: a gap filled in, true or not. */
+    val invented: Boolean get() = parts.any { part -> part.gaps.any { it.fillsGap } }
+
+    /** Whether a voice made up colour the story never touched: invention, but harmless. */
+    val improvised: Boolean get() = parts.any { part ->
+        part.gaps.any { it.kind == GapKind.Invented && it.scope == GapScope.Improvised }
+    }
+
+    /** Whether a voice said it did not know something. */
+    val admitted: Boolean get() = parts.any { part -> part.gaps.any { it.kind == GapKind.Unknown } }
+
     /** Whether it missed a fact it should have kept, or contradicted one. */
     val forgot: Boolean
         get() = verdicts.orEmpty().any {
@@ -318,9 +364,20 @@ internal data class BeatSample(
         }
 }
 
+private const val VOICE_OF = "voice of "
+
+/** An invented claim that fills in what the story kept from its speaker. */
+internal val GapClaim.fillsGap: Boolean get() = kind == GapKind.Invented && scope == GapScope.Missed
+
 /** How a voicing is named on the command line and in the report. */
 internal val Voicing.wireName: String
     get() = when (this) {
         Voicing.EachPerson -> "voices"
         Voicing.Narrator -> "narrator"
     }
+
+/** [this] line as it goes on after the name it is said to: its first word in lower case, unless it is "I". */
+private fun String.addressed(): String {
+    val first = substringBefore(' ')
+    return if (first == "I" || first.startsWith("I'")) this else replaceFirstChar(Char::lowercaseChar)
+}

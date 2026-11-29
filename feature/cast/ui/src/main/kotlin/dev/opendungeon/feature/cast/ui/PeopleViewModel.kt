@@ -3,11 +3,13 @@ package dev.opendungeon.feature.cast.ui
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dev.opendungeon.core.model.Outcome
+import dev.opendungeon.core.model.StorageError
 import dev.opendungeon.core.mvi.MviViewModel
-import dev.opendungeon.domain.story.StorageError
 import dev.opendungeon.domain.story.StoryId
 import dev.opendungeon.feature.cast.domain.CastBook
 import dev.opendungeon.feature.cast.domain.LoreBook
+import dev.opendungeon.feature.cast.domain.RemovalFailure
+import dev.opendungeon.feature.cast.domain.Removals
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesIntoMap
 import dev.zacsweers.metro.Inject
@@ -19,16 +21,30 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 
 /**
- * A translator: the book's people sheet becomes UI state, taps become navigation, and adding someone or writing a
- * lore card goes to the book.
+ * A translator: the book's people sheet and what the removals offer back become UI state, taps become navigation,
+ * adding someone or writing a lore card goes to the book, and taking something out goes to the removals.
  */
 @Inject
 @ViewModelKey
 @ContributesIntoMap(AppScope::class, binding = binding<ViewModel>())
-class PeopleViewModel(private val book: CastBook, private val cards: LoreBook) :
+class PeopleViewModel(private val book: CastBook, private val cards: LoreBook, removalsFactory: Removals.Factory) :
     MviViewModel<PeopleUiState, PeopleIntent, PeopleEffect>(PeopleUiState()) {
 
     private var following: Pair<StoryId, Job>? = null
+
+    private val removals = removalsFactory.create(viewModelScope)
+
+    init {
+        removals.offered.onEach { removed -> reduce { copy(removed = removed) } }.launchIn(viewModelScope)
+        removals.failures.onEach { failure ->
+            sendEffect(
+                when (failure) {
+                    is RemovalFailure.Remove -> PeopleEffect.ShowFailure(failure.error)
+                    is RemovalFailure.Undo -> PeopleEffect.ShowUndoFailure(failure.error)
+                },
+            )
+        }.launchIn(viewModelScope)
+    }
 
     override fun onIntent(intent: PeopleIntent) = when (intent) {
         is PeopleIntent.Open -> open(intent.story)
@@ -37,10 +53,16 @@ class PeopleViewModel(private val book: CastBook, private val cards: LoreBook) :
         is PeopleIntent.PutLore -> change {
             cards.putLore(it, intent.lore, intent.kind, intent.name, intent.description)
         }
-        is PeopleIntent.RemoveLore -> change { cards.removeLore(it, intent.lore) }
+        is PeopleIntent.TakeOff -> remove { removals.takeOff(it, intent.lore) }
         is PeopleIntent.NoteLore -> change { cards.noteLore(it, intent.lore, intent.text, intent.verb) }
-        is PeopleIntent.Retract -> change { book.retract(it, intent.fact) }
+        is PeopleIntent.NeverSo -> remove { removals.neverSo(it, intent.fact) }
+        PeopleIntent.Undo -> removals.undo()
         PeopleIntent.Back -> sendEffect(PeopleEffect.Leave)
+    }
+
+    /** Runs [removal] on the story shown; what it took is offered back through the state. */
+    private fun remove(removal: (StoryId) -> Unit) {
+        following?.first?.let(removal)
     }
 
     /** Runs [write] on the story shown; the sheet follows by itself, so only a failure is told. */
@@ -68,7 +90,7 @@ class PeopleViewModel(private val book: CastBook, private val cards: LoreBook) :
         if (following?.first == story) return
         following?.second?.cancel()
         val job = book.people(story)
-            .onEach { sheet -> reduce { PeopleUiState(sheet = sheet, missing = sheet == null) } }
+            .onEach { sheet -> reduce { copy(sheet = sheet, missing = sheet == null) } }
             .launchIn(viewModelScope)
         following = story to job
     }

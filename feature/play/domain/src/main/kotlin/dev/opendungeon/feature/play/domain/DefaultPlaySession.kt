@@ -1,6 +1,7 @@
 package dev.opendungeon.feature.play.domain
 
 import dev.opendungeon.core.model.Outcome
+import dev.opendungeon.core.model.StorageError
 import dev.opendungeon.domain.assistant.EditResult
 import dev.opendungeon.domain.context.FollowScene
 import dev.opendungeon.domain.context.Recap
@@ -22,7 +23,6 @@ import dev.opendungeon.domain.story.Composer
 import dev.opendungeon.domain.story.IdGenerator
 import dev.opendungeon.domain.story.LoreCard
 import dev.opendungeon.domain.story.SetupRevision
-import dev.opendungeon.domain.story.StorageError
 import dev.opendungeon.domain.story.Story
 import dev.opendungeon.domain.story.StoryId
 import dev.opendungeon.domain.story.StoryRepository

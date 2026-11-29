@@ -3,10 +3,7 @@ package dev.opendungeon.feature.library.ui
 import android.text.format.DateUtils
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -45,10 +42,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.input.ImeAction
@@ -68,6 +62,7 @@ import dev.opendungeon.core.designsystem.component.InkButton
 import dev.opendungeon.core.designsystem.component.PaperField
 import dev.opendungeon.core.designsystem.component.PaperNotices
 import dev.opendungeon.core.designsystem.component.SheetButton
+import dev.opendungeon.core.designsystem.component.UndoNotice
 import dev.opendungeon.core.ui.CollectEffects
 import dev.opendungeon.core.ui.rememberEditedText
 import dev.opendungeon.core.ui.rememberNow
@@ -275,24 +270,11 @@ private fun BottomBar(undoOffered: Boolean, onIntent: (LibraryIntent) -> Unit, m
             .padding(vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        AnimatedVisibility(
-            visible = undoOffered,
-            enter = fadeIn(),
-            exit = fadeOut(),
-            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    stringResource(R.string.library_deleted),
-                    style = Paper.type.caption.copy(fontSize = 13.sp),
-                    color = Paper.colors.faint,
-                    modifier = Modifier.padding(start = 4.dp, end = 2.dp),
-                )
-                GhostTextButton(stringResource(R.string.library_undo), onClick = {
-                    onIntent(LibraryIntent.Undo)
-                }, emphasised = true)
-            }
-        }
+        UndoNotice(
+            message = stringResource(R.string.library_deleted).takeIf { undoOffered },
+            undo = stringResource(R.string.library_undo),
+            onUndo = { onIntent(LibraryIntent.Undo) },
+        )
         Spacer(Modifier.weight(1f))
         InkButton(stringResource(R.string.library_new_story), onClick = { onIntent(LibraryIntent.NewStory) })
     }

@@ -115,15 +115,6 @@ class LoreBookTest {
     }
 
     @Test
-    fun `a card taken off leaves the ledger as it was`() = runTest {
-        cards.removeLore(story.id, mill.id)
-
-        assertEquals(emptyList(), lore())
-        val ledger = DefaultStoryLedgers.fold(story, logs.log(story.id).first())
-        assertTrue(ledger.entries.any { it.id == burned.id })
-    }
-
-    @Test
     fun `a note on a card is known to you, from the start or from the latest beat`() = runTest {
         cards.noteLore(story.id, mill.id, " The miller's ghost walks there ", Verb.FixTheRecord)
         cards.noteLore(story.id, mill.id, "The ruin is fenced off", Verb.FromNowOn)

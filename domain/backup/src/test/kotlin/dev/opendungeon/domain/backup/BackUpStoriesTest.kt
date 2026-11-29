@@ -1,6 +1,7 @@
 package dev.opendungeon.domain.backup
 
 import dev.opendungeon.core.model.Outcome
+import dev.opendungeon.core.model.StorageError
 import dev.opendungeon.domain.ledger.LedgerOp
 import dev.opendungeon.domain.ledger.OpId
 import dev.opendungeon.domain.ledger.Source
@@ -8,7 +9,6 @@ import dev.opendungeon.domain.ledger.StoryTime
 import dev.opendungeon.domain.ledger.testing.InMemoryLedgers
 import dev.opendungeon.domain.story.Beat
 import dev.opendungeon.domain.story.BeatId
-import dev.opendungeon.domain.story.StorageError
 import dev.opendungeon.domain.story.Story
 import dev.opendungeon.domain.story.StoryId
 import dev.opendungeon.domain.story.StorySetup

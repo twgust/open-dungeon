@@ -1,9 +1,9 @@
 package dev.opendungeon.domain.backup
 
 import dev.opendungeon.core.model.Outcome
+import dev.opendungeon.core.model.StorageError
 import dev.opendungeon.core.model.map
 import dev.opendungeon.domain.ledger.LedgerRepository
-import dev.opendungeon.domain.story.StorageError
 import dev.opendungeon.domain.story.StoryRepository
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding

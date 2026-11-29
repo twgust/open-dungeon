@@ -1,15 +1,9 @@
 package dev.opendungeon.data.models
 
-import android.database.sqlite.SQLiteException
+import dev.opendungeon.core.database.roomStorage
 import dev.opendungeon.core.model.DataError
 import dev.opendungeon.core.model.Outcome
+import dev.opendungeon.core.model.mapError
 
-/**
- * Runs database work and folds SQLite's failures into [DataError.Storage]. Only SQLite's own exceptions
- * are caught: anything else Room throws, such as a missing migration, is a bug.
- */
-internal inline fun <T> storage(block: () -> T): Outcome<T, DataError> = try {
-    Outcome.Success(block())
-} catch (_: SQLiteException) {
-    Outcome.Failure(DataError.Storage)
-}
+/** Runs database work as [roomStorage] does, its failures said as [DataError.Storage]. */
+internal inline fun <T> storage(block: () -> T): Outcome<T, DataError> = roomStorage(block).mapError(DataError::Storage)
