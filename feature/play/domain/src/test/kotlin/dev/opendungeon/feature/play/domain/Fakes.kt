@@ -3,8 +3,10 @@ package dev.opendungeon.feature.play.domain
 import dev.opendungeon.core.model.ModelId
 import dev.opendungeon.core.model.Outcome
 import dev.opendungeon.core.model.Tuning
+import dev.opendungeon.domain.context.FollowScene
 import dev.opendungeon.domain.context.Recap
 import dev.opendungeon.domain.context.RecapStory
+import dev.opendungeon.domain.context.Scene
 import dev.opendungeon.domain.continuity.KeepLedger
 import dev.opendungeon.domain.drafting.BeatAsk
 import dev.opendungeon.domain.drafting.DraftingError
@@ -154,6 +156,17 @@ internal class FakeDrafter(model: DraftingModel? = storyteller, own: Boolean = f
     }
 
     override fun reader(story: StoryId): Flow<DraftingModel?> = error("Play never reads")
+}
+
+/** The scene a test sets, for every story it is asked about, recording which. */
+internal class FakeScenes(scene: Scene = Scene.Untold) : FollowScene {
+    val scene = MutableStateFlow(scene)
+    val following = mutableListOf<StoryId>()
+
+    override fun invoke(story: StoryId): Flow<Scene> {
+        following += story
+        return scene
+    }
 }
 
 /** The recap a test sets, for every story it is asked about, recording which. */

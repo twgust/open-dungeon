@@ -6,11 +6,17 @@
     <string name="play_you">YOU</string>
     <string name="play_you_hint">What you do (optional)</string>
     <string name="play_say_hint">What you say aloud</string>
-    <!-- Said to everyone in earshot, as opposed to some alone. -->
-    <string name="play_say_aloud">Aloud</string>
-    <!-- Said to this one person alone, out of others' hearing. %1$s is their name. -->
-    <string name="play_say_only_to">To %1$s</string>
-    <!-- A line said to some alone, on the page. %1$s: their names; %2$s: the line, in quotes. -->
+    <!-- Where the next turn is played. %1$s: the story's time for it, e.g. "Sunday noon"; %2$s: who is there. -->
+    <string name="play_scene_time_with">%1$s · with %2$s</string>
+    <string name="play_scene_time_alone">%1$s · alone</string>
+    <!-- Who is there with the player's character, when the story never said when it is. %1$s: their names. -->
+    <string name="play_scene_with">With %1$s</string>
+    <string name="play_scene_alone">Alone</string>
+    <!-- Names in a row: %1$s the first ones, comma separated; %2$s the last one. -->
+    <string name="play_scene_names">%1$s and %2$s</string>
+    <string name="play_scene_open">See who is here</string>
+    <!-- A line said to some alone in a story from before scenes decided who hears, on the page. %1$s: their names;
+         %2$s: the line, in quotes. -->
     <string name="play_said_to">To %1$s, quietly: %2$s</string>
     <string name="play_think_hint">What you think. Nobody hears it</string>
     <string name="play_story_hint">Write what happens next, in the story\'s own words</string>
