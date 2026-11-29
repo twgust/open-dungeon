@@ -32,9 +32,22 @@ internal data class PlayerTurn(val mode: StallScene.Mode, val text: String)
 internal class ModelPlayer(private val generator: StructuredGenerator) : SimulatedPlayer {
 
     override suspend fun next(story: Story, how: String, model: ModelChoice): Outcome<PlayerTurn, GenerationError> {
+        val asked = listOf(ChatMessage.System(SYSTEM), ChatMessage.User(ask(story, how)))
+        // A player never sends an empty turn; a model that answers with one is asked once more.
+        val first = type(asked, model)
+        if (first !is Outcome.Success || first.value.text.isNotEmpty()) return first
+        val again = type(asked + ChatMessage.Assistant(EMPTY) + ChatMessage.User(NOT_EMPTY), model)
+        return when {
+            again is Outcome.Success && again.value.text.isEmpty() ->
+                Outcome.Failure(GenerationError.SchemaMismatch("The player typed nothing, twice"))
+            else -> again
+        }
+    }
+
+    private suspend fun type(messages: List<ChatMessage>, model: ModelChoice): Outcome<PlayerTurn, GenerationError> {
         val request = StructuredRequest(
             model = model.model,
-            messages = listOf(ChatMessage.System(SYSTEM), ChatMessage.User(ask(story, how))),
+            messages = messages,
             serializer = PlayerTurn.serializer(),
             descriptions = DESCRIPTIONS,
             examples = listOf(PlayerTurn(StallScene.Mode.Do, "I grab the lamp off the wall and hold it out.")),
@@ -80,6 +93,9 @@ internal class ModelPlayer(private val generator: StructuredGenerator) : Simulat
             Play your character the way you are told you play them, every turn, while reacting to what just happened in the story as a person in that moment would. Do not repeat your earlier turns word for word.
             Write only your own character's action, words or thought. Never write what happens because of it, nor what anyone else says or does: that is the narrator's.
             """.trimIndent()
+
+        const val EMPTY = "{\"mode\": \"say\", \"text\": \"\"}"
+        const val NOT_EMPTY = "That turn is empty. Type what you do, say or think: one or two sentences."
 
         val DESCRIPTIONS = mapOf(
             "PlayerTurn.mode" to "do, say or think",

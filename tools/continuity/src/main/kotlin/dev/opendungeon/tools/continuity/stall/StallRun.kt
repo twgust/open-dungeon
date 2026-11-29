@@ -25,8 +25,8 @@ import dev.opendungeon.domain.story.DefaultSentenceBuilder
 import dev.opendungeon.domain.story.Hearers
 import dev.opendungeon.domain.story.IdGenerator
 import dev.opendungeon.domain.story.Speaker
-import dev.opendungeon.domain.story.Story
 import dev.opendungeon.domain.story.StoryId
+import dev.opendungeon.domain.story.StorySetup
 import dev.opendungeon.domain.story.TurnMode
 import dev.opendungeon.tools.continuity.beats.BeatCall
 import dev.opendungeon.tools.continuity.beats.Quotes
@@ -127,7 +127,7 @@ internal class DefaultStallRun(
         private val how = scene.player
         private var story = scene.story()
 
-        val entries = story.beats.map { RolloutEntry.of(it, story, number = null) }.toMutableList()
+        val entries = story.beats.map { RolloutEntry.of(it, story.setup, number = null) }.toMutableList()
         var cost: BigDecimal = BigDecimal.ZERO
             private set
         var readFailures = 0
@@ -146,11 +146,11 @@ internal class DefaultStallRun(
             }
             val turnBeat = Beat(BeatId("round-$round-turn"), Beat.Kind.Turn, turn.text, turn.mode.turn)
             story = story.copy(beats = story.beats + turnBeat)
-            entries += RolloutEntry.of(turnBeat, story, number = null)
+            entries += RolloutEntry.of(turnBeat, story.setup, number = null)
 
             val calls = Collections.synchronizedList(mutableListOf<BeatCall>())
             val written = writer(ledger, Recording(generator, calls), voicing)(
-                story.copy(setup = story.setup.withNewcomers(DefaultStoryLedgers.fold(story, ledger.ops.value))),
+                story.copy(setup = met()),
                 BeatAsk.Next(),
                 writerModel,
             ).last()
@@ -165,14 +165,18 @@ internal class DefaultStallRun(
                         tellings = listOfNotNull(written.telling?.takeIf { it.text == written.text }),
                     )
                     story = story.copy(beats = story.beats + beat)
-                    entries += RolloutEntry.of(beat, story, number = round).copy(calls = calls.toList())
                     read(beat.id)
+                    // Read first, so someone the beat brought in is called by the name it gave them.
+                    entries += RolloutEntry.of(beat, met(), number = round).copy(calls = calls.toList())
                     null
                 }
                 is WritingProgress.Failed -> "The beat writer failed in round $round: ${written.error}"
                 is WritingProgress.Writing -> error("A writer ends written or failed")
             }
         }
+
+        /** The setup with everyone the story has met so far, as play shows it to the writer. */
+        private fun met(): StorySetup = story.setup.withNewcomers(DefaultStoryLedgers.fold(story, ledger.ops.value))
 
         private suspend fun read(beat: BeatId) {
             val before = DefaultStoryLedgers.fold(story, ledger.ops.value)
@@ -274,7 +278,11 @@ internal data class RolloutEntry(
     val mode: String? = null,
     val parts: List<RolloutPart>,
     val verdict: Momentum? = null,
+    /** What the judge saw bearing down when the beat began. */
+    val pressure: String? = null,
     val changed: String? = null,
+    /** Whether something the world did reached "you" in this beat. */
+    val landedOnYou: Boolean? = null,
     val stalling: List<String> = emptyList(),
     val overriding: List<String> = emptyList(),
     val calls: List<BeatCall> = emptyList(),
@@ -294,20 +302,23 @@ internal data class RolloutEntry(
         return copy(
             parts = marked,
             verdict = judgement.verdict,
+            pressure = judgement.pressure.takeIf(String::isNotBlank),
             changed = judgement.changed.takeIf(String::isNotBlank),
+            landedOnYou = judgement.landedOnYou,
             stalling = judgement.stalling,
             overriding = judgement.overriding,
         )
     }
 
     companion object {
-        fun of(beat: Beat, story: Story, number: Int?): RolloutEntry {
+        /** [beat] as a rollout shows it, naming whoever speaks in it as [setup] calls them. */
+        fun of(beat: Beat, setup: StorySetup, number: Int?): RolloutEntry {
             val parts = beat.telling?.parts?.map { told ->
                 RolloutPart(
                     text = told.text,
                     speaker = when (val who = told.speaker) {
                         is Speaker.Person ->
-                            story.setup.people.firstOrNull { it.id == who.id }?.let { it.name ?: it.role }
+                            setup.people.firstOrNull { it.id == who.id }?.let { it.name ?: it.role }
                                 ?: who.id.value
                         is Speaker.Unnamed -> who.name
                         null -> null

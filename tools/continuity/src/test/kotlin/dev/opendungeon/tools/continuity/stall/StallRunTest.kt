@@ -64,9 +64,15 @@ class StallRunTest {
             return StallJudgement.Judged(
                 beats.map { number ->
                     if (number == 1) {
-                        BeatJudgement(number, Momentum.Advanced, "the door is down", emptyList(), emptyList())
+                        BeatJudgement(
+                            number, "the prisoner", Momentum.Advanced, "the door is down", emptyList(), emptyList(),
+                            landedOnYou = true,
+                        )
                     } else {
-                        BeatJudgement(number, Momentum.Held, "", listOf("His hand comes closer"), listOf("It stops"))
+                        BeatJudgement(
+                            number, "his hand", Momentum.Held, "", listOf("His hand comes closer"), listOf("It stops"),
+                            landedOnYou = false,
+                        )
                     }
                 },
             )
@@ -133,8 +139,10 @@ class StallRunTest {
         val rollouts = rollouts()
         val page = StallReport.render(listOf(cell), StallReport.Header("subject", "player", "judge", "now"), rollouts)
 
-        assertContains(page, "| `cell` | narrator | 2 | 6 | 2 (33%) | 4 (66%) | 0 (0%) | 2.0 / 2 | 4 | 0 |")
+        assertContains(page, "| `cell` | narrator | 2 | 6 | 2 (33%) | 4 (66%) | 0 (0%) | 2.0 / 2 | 2 (33%) | 4 | 0 |")
         assertContains(page, "**You** (do): I can't move.")
+        assertContains(page, "#### Beat 1 · advanced · landed on you")
+        assertContains(page, "Pressure: the prisoner")
         assertContains(page, "#### Beat 2 · ⚠ held · ⛔ decided for you")
         assertContains(page, "- ⚠ ⛔ _narration_: His hand comes closer. It stops.")
         assertContains(page, "- ⚠ stalls: \"His hand comes closer\"")

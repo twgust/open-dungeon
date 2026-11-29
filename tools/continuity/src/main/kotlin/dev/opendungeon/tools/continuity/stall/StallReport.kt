@@ -49,7 +49,7 @@ internal object StallReport {
         appendLine(
             "Each beat written in play is judged **advanced** (something happened that holds), **held** (the " +
                 "pressure only restated or drawn out) or **backed off** (a threat withdrawn or stopped short without " +
-                "a cause). A ⚠ marks a part the judge quoted as stalling, a ⛔ a part where the beat decided " +
+                "a cause), and whether anything the world did reached you. A ⚠ marks a part the judge quoted as stalling, a ⛔ a part where the beat decided " +
                 "what you " +
                 "do, say or choose. The judge can be wrong; read the marked lines rather than trusting the counts.",
         )
@@ -67,9 +67,9 @@ internal object StallReport {
         appendLine()
         appendLine(
             "| Scene | Voicing | Rollouts | Beats | Advanced | Held | Backed off | Longest stall, mean / most | " +
-                "Beats that decided for you | Failed | Cost (USD) |",
+                "Beats that landed on you | Beats that decided for you | Failed | Cost (USD) |",
         )
-        appendLine("| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |")
+        appendLine("| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |")
         scenes.forEach { scene ->
             rollouts.filter { it.scene == scene.id }.groupBy { it.voicing }.toSortedMap().forEach { (voicing, group) ->
                 appendLine("| `${scene.id}` | $voicing | ${row(group)} |")
@@ -93,6 +93,7 @@ internal object StallReport {
             share(beats.count { it.verdict == Momentum.Held }, beats.size),
             share(beats.count { it.verdict == Momentum.BackedOff }, beats.size),
             "${"%.1f".format(stalls.average())} / ${stalls.maxOrNull() ?: 0}",
+            share(beats.count { it.landedOnYou == true }, beats.size),
             beats.count { it.overriding.isNotEmpty() }.toString(),
             group.count { it.failure != null }.toString(),
             cost.toPlainString(),
@@ -139,8 +140,10 @@ internal object StallReport {
             null -> "not judged"
         }
         val decided = if (entry.overriding.isNotEmpty()) " · ⛔ decided for you" else ""
-        appendLine("#### Beat ${entry.number} · $mark$decided")
+        val landed = if (entry.landedOnYou == true) " · landed on you" else ""
+        appendLine("#### Beat ${entry.number} · $mark$landed$decided")
         appendLine()
+        entry.pressure?.let { appendLine("Pressure: $it").appendLine() }
         entry.parts.forEach { part(it) }
         appendLine()
         entry.changed?.let { appendLine("Changed: $it").appendLine() }
