@@ -9,6 +9,8 @@ import dev.opendungeon.core.model.Outcome
 import dev.opendungeon.core.model.map
 import dev.opendungeon.domain.story.Character
 import dev.opendungeon.domain.story.DraftId
+import dev.opendungeon.domain.story.LoreCard
+import dev.opendungeon.domain.story.LoreId
 import dev.opendungeon.domain.story.StorageError
 import dev.opendungeon.domain.story.Story
 import dev.opendungeon.domain.story.StoryId
@@ -96,6 +98,13 @@ public class DefaultStoryRepository(private val dao: StoryDao, private val clock
             card.newcomerEntity(story, position)
         }
     }.map {}
+
+    override suspend fun putLore(story: StoryId, card: LoreCard): Outcome<Unit, StorageError> = storage {
+        dao.putLore(story.value, card.id.value) { position -> card.toEntity(story, position) }
+    }
+
+    override suspend fun removeLore(story: StoryId, lore: LoreId): Outcome<Unit, StorageError> =
+        storage { dao.removeLore(story.value, lore.value) }
 
     override suspend fun rename(id: StoryId, title: String): Outcome<Unit, StorageError> =
         storage { dao.rename(id.value, title) }

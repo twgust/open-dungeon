@@ -12,6 +12,7 @@ import dev.opendungeon.domain.ledger.withNewcomers
 import dev.opendungeon.domain.story.Beat
 import dev.opendungeon.domain.story.Character
 import dev.opendungeon.domain.story.CharacterId
+import dev.opendungeon.domain.story.LoreCard
 import dev.opendungeon.domain.story.Story
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
@@ -39,7 +40,7 @@ public class DefaultAssembleNarration(private val ledgers: LedgerRepository) : A
         // Everyone the story has brought in so far, met in play or cast at the start, as they are now.
         val setup = told.setup.withNewcomers(ledger).asOf(ledger)
         val recent = Window.of(told.beats, ledger)
-        val memory = Recall(setup.people, ledger, recent).memory()
+        val memory = Recall(setup.people, setup.lore, ledger, recent).memory()
         return NarrationContext(
             setup = setup,
             recent = recent,
@@ -83,10 +84,16 @@ internal object Window {
 
 /**
  * The facts a narrator is given beside the window: every fact so far that the player's character knows, held now
- * or replaced since, except a property that holds now, which the person's card already shows. When they outgrow [BUDGET] characters, those
- * about the people in the scene are kept first, then the newest; the rest are counted, not shown.
+ * or replaced since, except a property that holds now, which the person's card already shows. When they outgrow
+ * [BUDGET] characters, those about the people in the scene or the cards it names are kept first, then the newest;
+ * the rest are counted, not shown.
  */
-internal class Recall(private val people: List<Character>, private val ledger: Ledger, private val recent: List<Beat>) {
+internal class Recall(
+    private val people: List<Character>,
+    private val lore: List<LoreCard>,
+    private val ledger: Ledger,
+    private val recent: List<Beat>,
+) {
 
     class Remembered(val kept: List<Memory>, val leftOut: Int)
 
@@ -96,13 +103,16 @@ internal class Recall(private val people: List<Character>, private val ledger: L
             !(entry.fact.property != null && entry.holdsAt(now)) &&
                 ledger.knows(ledger.you, entry.id, now, includeUnsure = true)
         }
-        val involved = involved()
+        val words = recent.flatMapTo(HashSet()) { beat -> beat.text.lowercase().split(NON_LETTER) }
+        val involved = involved(words)
+        val named = lore.filter { it.name.namedIn(words) }.mapTo(HashSet()) { it.id }
         val chosen = HashSet<Entry>()
         var left = BUDGET
         candidates.withIndex()
             .sortedWith(
-                compareByDescending<IndexedValue<Entry>> { (_, entry) -> entry.fact.about.any(involved::contains) }
-                    .thenByDescending { it.index },
+                compareByDescending<IndexedValue<Entry>> { (_, entry) ->
+                    entry.fact.about.any(involved::contains) || entry.fact.concerns.any(named::contains)
+                }.thenByDescending { it.index },
             )
             .forEach { (_, entry) ->
                 val cost = entry.fact.text.length + (entry.fact.property?.length ?: 0) + LINE_OVERHEAD
@@ -116,19 +126,18 @@ internal class Recall(private val people: List<Character>, private val ledger: L
     }
 
     /** Who is in the scene: present in a beat of the window, or named in it. */
-    private fun involved(): Set<CharacterId> {
+    private fun involved(words: Set<String>): Set<CharacterId> {
         val window = recent.mapTo(HashSet()) { it.id }
         val present = ledger.points
             .filter { (it.moment as? Moment.At)?.beat in window }
             .flatMapTo(HashSet()) { ledger.present(it) }
-        val words = recent.flatMapTo(HashSet()) { beat -> beat.text.lowercase().split(NON_LETTER) }
-        val named = people
-            .filter { person ->
-                person.name.orEmpty().lowercase().split(NON_LETTER).any { it.length > 1 && it in words }
-            }
-            .mapTo(HashSet()) { it.id }
+        val named = people.filter { it.name.orEmpty().namedIn(words) }.mapTo(HashSet()) { it.id }
         return present + named + ledger.you
     }
+
+    /** Whether a part of this name is among [words]. */
+    private fun String.namedIn(words: Set<String>): Boolean =
+        lowercase().split(NON_LETTER).any { it.length > 1 && it in words }
 
     private fun Entry.memory(now: Point) = Memory(
         text = fact.text,

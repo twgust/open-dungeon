@@ -24,6 +24,9 @@ import dev.opendungeon.domain.story.Character
 import dev.opendungeon.domain.story.CharacterId
 import dev.opendungeon.domain.story.DefaultSentenceBuilder
 import dev.opendungeon.domain.story.Habit
+import dev.opendungeon.domain.story.LoreCard
+import dev.opendungeon.domain.story.LoreId
+import dev.opendungeon.domain.story.LoreKind
 import dev.opendungeon.domain.story.Phrase
 import dev.opendungeon.domain.story.Property
 import dev.opendungeon.domain.story.Secret
@@ -169,6 +172,21 @@ class WriteBeatTest {
         val onTurn = story.copy(beats = story.beats.dropLast(1))
 
         assertFailsWith<IllegalArgumentException> { write(onTurn, BeatAsk.Again(), drafter).toList() }
+    }
+
+    @Test
+    fun `the lore cards are listed after the people, as the player wrote them`() = runTest {
+        val cards = listOf(
+            LoreCard(LoreId("mill"), LoreKind.Place, "The Old Mill", "Burned down the summer Mom left"),
+            LoreCard(LoreId("guild"), LoreKind.Group, "The Ferrymen"),
+        )
+        val ask = prompted(story.copy(setup = story.setup.copy(lore = cards)), BeatAsk.Next())
+
+        assertTrue(
+            "Places, things and lore in the story:\n- The Old Mill (a place): Burned down the summer Mom left\n" +
+                "- The Ferrymen (a group)" in ask,
+        )
+        assertFalse("Places, things and lore" in prompted(story, BeatAsk.Next()), "left out while there are none")
     }
 
     @Test

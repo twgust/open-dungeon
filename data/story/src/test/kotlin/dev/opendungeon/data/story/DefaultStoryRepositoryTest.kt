@@ -16,6 +16,9 @@ import dev.opendungeon.domain.story.ContentLimits
 import dev.opendungeon.domain.story.DraftId
 import dev.opendungeon.domain.story.Feature
 import dev.opendungeon.domain.story.Habit
+import dev.opendungeon.domain.story.LoreCard
+import dev.opendungeon.domain.story.LoreId
+import dev.opendungeon.domain.story.LoreKind
 import dev.opendungeon.domain.story.Phrase
 import dev.opendungeon.domain.story.Property
 import dev.opendungeon.domain.story.Secret
@@ -184,6 +187,26 @@ class DefaultStoryRepositoryTest {
         val shorter = revised.copy(beats = revised.beats.dropLast(1))
         repository.save(shorter)
         assertNull(repository.story(salt.id).value()?.revisedAfter)
+    }
+
+    @Test
+    fun `lore cards are written in place or after the others, kept apart from play, and taken off`() = runTest {
+        val mill = LoreCard(LoreId("mill"), LoreKind.Place, "The Old Mill", "Where the river bends")
+        val key = LoreCard(LoreId("key"), LoreKind.Thing, "Maren's key")
+        repository.begin(salt.copy(setup = salt.setup.copy(lore = listOf(mill))), from = DraftId("none"))
+
+        repository.putLore(salt.id, key)
+        repository.putLore(salt.id, mill.copy(name = "The Burned Mill", description = null))
+        // A copy of the story from before the cards changed, as play holds it.
+        repository.save(salt.copy(guide = "Maren lies."))
+        assertEquals(
+            listOf(mill.copy(name = "The Burned Mill", description = null), key),
+            repository.story(salt.id).value()?.setup?.lore,
+        )
+
+        repository.removeLore(salt.id, mill.id)
+        assertEquals(listOf(key), repository.story(salt.id).value()?.setup?.lore)
+        assertIs<Outcome.Success<Unit>>(repository.putLore(StoryId("gone"), key), "a story gone writes nothing")
     }
 
     @Test

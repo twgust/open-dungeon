@@ -40,8 +40,8 @@ public enum class Verb {
 }
 
 /**
- * The people of a story, to look at and to change. Sheets follow the story and its ledger as both change, play
- * included. Every change is the player's and goes into the ledger log or the card; nothing is overwritten that
+ * The people of a story, to look at and to change, and the places, things and lore it keeps cards for, to look at;
+ * [LoreBook] changes those. Sheets follow the story and its ledger as both change, play included. Every change is the player's and goes into the ledger log or the card; nothing is overwritten that
  * the story could still need. Changes do nothing when what they name is gone.
  */
 public interface CastBook {

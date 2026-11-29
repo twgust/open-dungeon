@@ -9,6 +9,8 @@ import dev.opendungeon.domain.generation.TextGenerator
 import dev.opendungeon.domain.generation.TextRequest
 import dev.opendungeon.domain.story.Beat
 import dev.opendungeon.domain.story.BeatId
+import dev.opendungeon.domain.story.LoreCard
+import dev.opendungeon.domain.story.LoreKind
 import dev.opendungeon.domain.story.SentenceBuilder
 import dev.opendungeon.domain.story.Story
 import dev.opendungeon.domain.story.StoryStyle
@@ -133,6 +135,7 @@ internal class BeatPrompt(private val brief: StoryBrief, private val guide: Nami
                     append("\n\nPeople in the story:")
                     people.forEach { append("\n- ${it.sheet()}") }
                 }
+                lore(context.setup.lore)
                 append("\n\n")
                 append(guide.notes(context.setup, heading = NEWCOMERS))
                 memory(context)
@@ -152,6 +155,24 @@ internal class BeatPrompt(private val brief: StoryBrief, private val guide: Nami
             },
         ),
     )
+
+    /** The places, things, groups and lore the player keeps cards for, as they wrote them. Left out while none. */
+    private fun StringBuilder.lore(cards: List<LoreCard>) {
+        if (cards.isEmpty()) return
+        append("\n\nPlaces, things and lore in the story:")
+        cards.forEach { card ->
+            append("\n- ").append(card.name).append(" (").append(card.kind.word).append(')')
+            card.description?.let { append(": ").append(it) }
+        }
+    }
+
+    private val LoreKind.word: String
+        get() = when (this) {
+            LoreKind.Place -> "a place"
+            LoreKind.Thing -> "a thing"
+            LoreKind.Group -> "a group"
+            LoreKind.Lore -> "lore"
+        }
 
     /**
      * What the story established, each fact dated: since when it holds, or from when until when it held. Left out
@@ -245,7 +266,7 @@ internal class BeatPrompt(private val brief: StoryBrief, private val guide: Nami
             """
             You narrate an interactive story. The player plays its main character, who is addressed as "you", in the second person and the present tense.
             You write one beat at a time, as long as the player asks, that moves the story on from exactly where it stands. When the story ends on the player's turn, the beat answers that turn.
-            Use only what the story gives you and what follows from it. Keep the people as they are written, and bring them in by name.
+            Use only what the story gives you and what follows from it. Keep the people, places, things and lore as they are written, and bring people in by name.
             What the story has established is the record of its earlier beats: keep to it. A fact that is no longer true held only in its own time, so the past is told as it was then, never as if it had always been as things are now.
             A turn says what you do, what you say aloud, or what you think. A thought is yours alone: nobody in the story hears it or answers it, though it can colour how you see things. When the player writes the story's words themselves, they are part of the story as written: carry on from where they leave off.
             Never decide what the player does, says, thinks or feels beyond what their turns state. Stop at a moment the player can answer.

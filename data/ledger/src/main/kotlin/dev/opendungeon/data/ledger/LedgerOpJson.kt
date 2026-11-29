@@ -14,6 +14,7 @@ import dev.opendungeon.domain.ledger.Source
 import dev.opendungeon.domain.ledger.StoryTime
 import dev.opendungeon.domain.story.BeatId
 import dev.opendungeon.domain.story.CharacterId
+import dev.opendungeon.domain.story.LoreId
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
@@ -116,6 +117,7 @@ private data class FactBody(
     val since: String? = null,
     val replaces: String? = null,
     val audience: String = PRIVATE,
+    val concerns: List<String> = emptyList(),
 )
 
 @Serializable
@@ -215,6 +217,7 @@ private fun Fact.toBody() = FactBody(
         Audience.Visible -> VISIBLE
         Audience.Private -> PRIVATE
     },
+    concerns = concerns.map { it.value }.sorted(),
 )
 
 /** An unknown audience reads as private: nobody is wrongly taken to know it. */
@@ -230,6 +233,7 @@ private fun FactBody.toFact(): Fact = Fact(
         VISIBLE -> Audience.Visible
         else -> Audience.Private
     },
+    concerns = concerns.mapTo(LinkedHashSet(), ::LoreId),
 )
 
 private fun Perception.toBody() = PerceptionBody(

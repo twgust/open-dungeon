@@ -36,6 +36,7 @@ public interface StoryDao {
     public suspend fun begin(stored: StoredStory, draftId: String) {
         upsertStory(stored.story)
         insertCharacters(stored.characters)
+        upsertLore(stored.lore)
         upsertBeats(stored.beats)
         deleteDraft(draftId)
     }
@@ -119,6 +120,32 @@ public interface StoryDao {
         insertCharacters(listOf(person(nextPosition(storyId, slot))))
         return true
     }
+
+    /**
+     * Writes [card] in place of the lore card with its id, or adds it after the others, in one transaction so two
+     * adds never take the same place. [card] is given its position. Nothing is written for a story no longer stored.
+     */
+    @Transaction
+    public suspend fun putLore(storyId: String, id: String, card: (position: Int) -> StoryLoreEntity) {
+        if (!exists(storyId)) return
+        val position = lore(storyId, id)?.position ?: nextLorePosition(storyId)
+        upsertLore(listOf(card(position)))
+    }
+
+    @Query("SELECT EXISTS(SELECT 1 FROM story WHERE id = :id)")
+    public suspend fun exists(id: String): Boolean
+
+    @Query("SELECT * FROM story_lore WHERE story_id = :storyId AND id = :id")
+    public suspend fun lore(storyId: String, id: String): StoryLoreEntity?
+
+    @Query("SELECT COALESCE(MAX(position) + 1, 0) FROM story_lore WHERE story_id = :storyId")
+    public suspend fun nextLorePosition(storyId: String): Int
+
+    @Upsert
+    public suspend fun upsertLore(cards: List<StoryLoreEntity>)
+
+    @Query("DELETE FROM story_lore WHERE story_id = :storyId AND id = :id")
+    public suspend fun removeLore(storyId: String, id: String)
 
     @Query("SELECT COALESCE(MAX(position) + 1, 0) FROM story_character WHERE story_id = :storyId AND slot = :slot")
     public suspend fun nextPosition(storyId: String, slot: String): Int

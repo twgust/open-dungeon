@@ -4,6 +4,7 @@ import dev.opendungeon.domain.generation.ChatMessage
 import dev.opendungeon.domain.ledger.Audience
 import dev.opendungeon.domain.ledger.Entry
 import dev.opendungeon.domain.story.Character
+import dev.opendungeon.domain.story.LoreKind
 import dev.opendungeon.domain.story.TurnMode
 
 /**
@@ -30,6 +31,8 @@ internal object ReadPrompt {
             append("\n- ").append(handle).append(": ").append(person(character, frame))
         }
 
+        lore(frame)
+
         append("\n\nThe ledger, by handle")
         if (frame.shown.size < frame.holding) append(", the facts that still hold which bear most on this beat")
         append(":")
@@ -50,6 +53,17 @@ internal object ReadPrompt {
         append("\n\nBeat ").append(frame.number).append(", the beat to read:")
         frame.turn?.let { append('\n').append(turnMark(it.mode)).append('\n').append(it.text) }
         append("\n[Story]\n").append(frame.narration)
+    }
+
+    /** The story's lore cards by handle, as the player wrote them; left out while it keeps none. */
+    private fun StringBuilder.lore(frame: ReadingFrame) {
+        if (frame.lore.isEmpty()) return
+        append("\n\nPlaces, things and lore, by handle:")
+        frame.lore.forEach { (handle, card) ->
+            append("\n- ").append(handle).append(": ").append(card.name)
+            append(" (").append(card.kind.word).append(')')
+            card.description?.let { append(": ").append(it) }
+        }
     }
 
     /** What a turn is, by how the player meant it: a thought is perceived by you alone, own words are story. */
@@ -79,8 +93,18 @@ internal object ReadPrompt {
                 "known by " + names(knowers, frame)
             }
         }
-        return "(since $since; $who) ${entry.fact.text}"
+        val concerns = entry.fact.concerns.mapNotNull(frame::handle).sorted()
+        val about = if (concerns.isEmpty()) "" else "; concerns " + concerns.joinToString()
+        return "(since $since; $who$about) ${entry.fact.text}"
     }
+
+    private val LoreKind.word: String
+        get() = when (this) {
+            LoreKind.Place -> "a place"
+            LoreKind.Thing -> "a thing"
+            LoreKind.Group -> "a group"
+            LoreKind.Lore -> "lore"
+        }
 
     private fun names(handles: List<String>, frame: ReadingFrame): String = handles.joinToString { handle ->
         if (handle == ReadingFrame.YOU) "you" else "${frame.cast[handle]?.name ?: handle} ($handle)"
@@ -103,6 +127,7 @@ internal object ReadPrompt {
           - knownBy: who else surely perceived it as it happened. Those present perceived what was said and done openly; a thought or something done unseen is known by no one else; a whisper only by those who heard it.
           - unsureOf: who may have perceived it when the story leaves it unclear, such as someone in the next room. They are checked by the player, so use it rather than guess either way.
           - public: true for what everyone in the setting knows, whether or not they were there: something done before a crowd, such as a death in a full tavern; news that spreads; a fact of the setting anyone would know.
+          - concerns: the places, things and lore it is about, by their handles l1 onward, whatever else it is about: the mill that burned, who holds the ring now. Empty for a fact about none of them, and for a property, which is someone's.
           - replaces: only when this fact makes a ledger fact no longer true, the two being states of the same thing, such as whether a plan still stands. Most facts replace nothing.
         - tell: when someone learns a ledger fact this beat because they were told, shown, overheard it or worked it out: its handle, who learned it, who told them, and whether it is unclear that they took it in.
         """.trimIndent()

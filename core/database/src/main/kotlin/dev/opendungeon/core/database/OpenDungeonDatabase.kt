@@ -18,6 +18,7 @@ import dev.opendungeon.core.database.play.BeatEntity
 import dev.opendungeon.core.database.play.StoryCharacterEntity
 import dev.opendungeon.core.database.play.StoryDao
 import dev.opendungeon.core.database.play.StoryEntity
+import dev.opendungeon.core.database.play.StoryLoreEntity
 import dev.opendungeon.core.database.story.DraftCharacterEntity
 import dev.opendungeon.core.database.story.StoryDraftDao
 import dev.opendungeon.core.database.story.StoryDraftEntity
@@ -40,6 +41,7 @@ import dev.opendungeon.core.database.story.StoryDraftEntity
         ModelTuningEntity::class,
         StoryEntity::class,
         StoryCharacterEntity::class,
+        StoryLoreEntity::class,
         BeatEntity::class,
         LedgerOpEntity::class,
     ],
@@ -61,7 +63,8 @@ import dev.opendungeon.core.database.story.StoryDraftEntity
         AutoMigration(from = 6, to = 7),
         // 8 adds how each turn and the unsent turn are meant, the versions of a beat written again, and each story's
         // style and author's note: nullable columns, so every earlier turn reads as done, every earlier beat as
-        // written once, and every earlier story as written in the default style with no note.
+        // written once, and every earlier story as written in the default style with no note. It also adds each
+        // story's lore cards as a new table, what writing cost, and where the setup was last revised.
         AutoMigration(from = 7, to = 8),
     ],
 )

@@ -4,6 +4,7 @@ import dev.opendungeon.domain.ledger.FactId
 import dev.opendungeon.domain.ledger.PerceptionId
 import dev.opendungeon.domain.story.Character
 import dev.opendungeon.domain.story.CharacterId
+import dev.opendungeon.domain.story.LoreCard
 import dev.opendungeon.domain.story.StoryId
 
 /*
@@ -12,13 +13,32 @@ import dev.opendungeon.domain.story.StoryId
  * unless the sheet is in the author's view.
  */
 
-/** Everyone in a story, the player's character first. */
+/** Everyone in a story, the player's character first, and the places, things and lore it keeps cards for. */
 public data class PeopleSheet(
     val story: StoryId,
     val title: String?,
     val people: List<PersonRow>,
     /** How many things in the story's ledger wait for the player to check. */
     val checks: Int,
+    /** In the order the player added them. */
+    val lore: List<LoreRow> = emptyList(),
+)
+
+/** A lore card with what the story has made true of it, as far as the player's character knows. */
+public data class LoreRow(
+    val card: LoreCard,
+    /** Oldest first, those no longer true included and marked. What the player has not learned is left out. */
+    val facts: List<LoreFact>,
+)
+
+/** Something the ledger holds of a lore card. */
+public data class LoreFact(
+    val fact: FactId,
+    val text: String,
+    val since: TimeMark,
+    /** When it stopped holding; `null` while it holds. */
+    val until: TimeMark?,
+    val by: Author,
 )
 
 /** One person on the people list. */

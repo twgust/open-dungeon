@@ -55,6 +55,7 @@ import dev.opendungeon.core.designsystem.component.SheetButton
 import dev.opendungeon.core.ui.CollectEffects
 import dev.opendungeon.domain.story.CharacterId
 import dev.opendungeon.domain.story.StoryId
+import dev.opendungeon.feature.cast.domain.LoreRow
 import dev.opendungeon.feature.cast.domain.PersonRow
 import dev.zacsweers.metrox.viewmodel.metroViewModel
 
@@ -85,7 +86,8 @@ fun PeopleRoute(
 
 /**
  * Stateless: everyone in the story, the player's character first, each with what is true of them now, then a way
- * to bring someone new in.
+ * to bring someone new in; then the story's places, things and lore, each card opening to write it and to see what
+ * the story has made true of it.
  */
 @Composable
 internal fun PeopleScreen(
@@ -97,6 +99,8 @@ internal fun PeopleScreen(
     BackHandler { onIntent(PeopleIntent.Back) }
     val colors = Paper.colors
     var adding by rememberSaveable { mutableStateOf(false) }
+    // The card open, by id, so the sheet follows the card as it changes; NEW_CARD for one being written.
+    var card by rememberSaveable { mutableStateOf<String?>(null) }
     Box(modifier.fillMaxSize().background(colors.paper).safeDrawingPadding()) {
         Column(Modifier.fillMaxSize()) {
             Row(
@@ -142,10 +146,32 @@ internal fun PeopleScreen(
                             modifier = Modifier.padding(top = 20.dp),
                         )
                     }
+                    item {
+                        Text(
+                            stringResource(R.string.cast_lore),
+                            style = Paper.type.cardName.copy(fontSize = 26.sp, lineHeight = 1.1.em),
+                            color = colors.ink,
+                            modifier = Modifier.padding(top = 40.dp, bottom = 6.dp).semantics { heading() },
+                        )
+                    }
+                    items(sheet.lore, key = { "lore-" + it.card.id.value }) { row ->
+                        LoreEntry(row, onClick = { card = row.card.id.value })
+                        HorizontalDivider(color = colors.divider)
+                    }
+                    item {
+                        OwnPill(
+                            stringResource(R.string.cast_lore_add),
+                            onClick = { card = NEW_CARD },
+                            modifier = Modifier.padding(top = 20.dp),
+                        )
+                    }
                 }
             }
         }
         PaperNotices(notices, Modifier.align(Alignment.BottomCenter))
+    }
+    card?.let { open ->
+        OpenCard(open, state.sheet?.lore, onIntent, onClose = { card = null })
     }
     if (adding) {
         AddPersonSheet(
@@ -251,6 +277,36 @@ private fun PersonEntry(person: PersonRow, onClick: () -> Unit) {
         }
     }
 }
+
+/**
+ * The sheet of the card [open], or of a new one for [NEW_CARD], following the card as [lore] changes. A card taken
+ * off meanwhile closes its sheet rather than turn into a new one.
+ */
+@Composable
+private fun OpenCard(open: String, lore: List<LoreRow>?, onIntent: (PeopleIntent) -> Unit, onClose: () -> Unit) {
+    val row = lore?.firstOrNull { it.card.id.value == open }
+    val gone = lore != null && row == null && open != NEW_CARD
+    LaunchedEffect(gone, onClose) { if (gone) onClose() }
+    if (gone || (lore == null && open != NEW_CARD)) return
+    val id = row?.card?.id
+    LoreSheet(
+        row = row,
+        onPut = { kind, name, description ->
+            onClose()
+            onIntent(PeopleIntent.PutLore(id, kind, name, description))
+        },
+        onNote = { text, verb -> id?.let { onIntent(PeopleIntent.NoteLore(it, text, verb)) } },
+        onRetract = { onIntent(PeopleIntent.Retract(it)) },
+        onRemove = {
+            onClose()
+            id?.let { onIntent(PeopleIntent.RemoveLore(it)) }
+        },
+        onDismiss = onClose,
+    )
+}
+
+/** The open card's key while a new one is being written: no card has an empty id. */
+private const val NEW_CARD = ""
 
 /** A page with nothing to show but why. */
 @Composable

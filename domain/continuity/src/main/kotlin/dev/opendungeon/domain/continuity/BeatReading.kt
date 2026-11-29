@@ -44,6 +44,8 @@ internal data class BeatReading(
             "Record.visible" to "True when anyone who sees the people it is about can tell, such as a new scar",
             "Record.knownBy" to "Handles of the cast who surely perceived it as it happened, besides you",
             "Record.unsureOf" to "Handles of the cast who may have perceived it, when the story leaves it unclear",
+            "Record.concerns" to
+                "Handles of the places, things and lore it is about, such as l1; empty when it is about none of them",
             "Record.replaces" to
                 "The handle of the ledger fact this one makes no longer true, such as f4; empty for most",
             "Newcomer.handle" to "A handle for them in this answer, such as new1, used wherever this answer names them",
@@ -71,11 +73,12 @@ internal data class BeatReading(
                     visible = true,
                     knownBy = listOf("c2"),
                     unsureOf = emptyList(),
+                    concerns = emptyList(),
                     replaces = "f2",
                 ),
                 RecordReading(
                     key = "n2",
-                    text = "Saga promised to keep your secret from Helga",
+                    text = "Saga promised to keep your secret from Helga until the Midsummer fair",
                     about = listOf("c2"),
                     involved = listOf("c2", "you"),
                     property = "",
@@ -83,6 +86,7 @@ internal data class BeatReading(
                     visible = false,
                     knownBy = listOf("c2"),
                     unsureOf = listOf("c3"),
+                    concerns = listOf("l1"),
                     replaces = "",
                 ),
             ),
@@ -103,6 +107,7 @@ internal data class RecordReading(
     val visible: Boolean,
     val knownBy: List<String>,
     val unsureOf: List<String>,
+    val concerns: List<String>,
     val replaces: String,
 )
 

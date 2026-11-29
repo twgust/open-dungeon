@@ -21,6 +21,7 @@ import dev.opendungeon.domain.ledger.Source
 import dev.opendungeon.domain.ledger.StoryTime
 import dev.opendungeon.domain.story.BeatId
 import dev.opendungeon.domain.story.CharacterId
+import dev.opendungeon.domain.story.LoreId
 import dev.opendungeon.domain.story.StorageError
 import dev.opendungeon.domain.story.StoryId
 import kotlinx.coroutines.flow.first
@@ -84,7 +85,11 @@ class DefaultLedgerRepositoryTest {
             LedgerOp.Scene(OpId("1"), Source.Scraper(dawn), dawn, StoryTime("Sunday, dawn"), setOf(helga), "12:345"),
             LedgerOp.Scene(OpId("2"), Source.Scraper(noon), noon, null, emptySet()),
             LedgerOp.Establish(OpId("3"), Source.Scraper(dawn), girl),
-            LedgerOp.Establish(OpId("4"), Source.Creation, Fact(FactId("fair"), "The fair was Saturday")),
+            LedgerOp.Establish(
+                OpId("4"),
+                Source.Creation,
+                Fact(FactId("fair"), "The fair was Saturday", concerns = setOf(LoreId("square"), LoreId("fair"))),
+            ),
             LedgerOp.Perceive(OpId("5"), Source.Scraper(dawn), told),
             LedgerOp.Perceive(
                 OpId("6"),

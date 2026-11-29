@@ -4,11 +4,14 @@ import dev.opendungeon.core.model.ModelId
 import dev.opendungeon.core.model.Outcome
 import dev.opendungeon.domain.story.Character
 import dev.opendungeon.domain.story.DraftId
+import dev.opendungeon.domain.story.LoreCard
+import dev.opendungeon.domain.story.LoreId
 import dev.opendungeon.domain.story.Secret
 import dev.opendungeon.domain.story.StorageError
 import dev.opendungeon.domain.story.Story
 import dev.opendungeon.domain.story.StoryId
 import dev.opendungeon.domain.story.StoryRepository
+import dev.opendungeon.domain.story.StorySetup
 import dev.opendungeon.domain.story.StorySummary
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
@@ -70,6 +73,21 @@ public class InMemoryStories(vararg stories: Story) : StoryRepository {
             }
         }
 
+    override suspend fun putLore(story: StoryId, card: LoreCard): Outcome<Unit, StorageError> =
+        write("lore ${story.value}: ${card.id.value}") {
+            setup(story) { it.withLore(card) }
+        }
+
+    override suspend fun removeLore(story: StoryId, lore: LoreId): Outcome<Unit, StorageError> =
+        write("unlore ${story.value}: ${lore.value}") {
+            setup(story) { it.withoutLore(lore) }
+        }
+
+    private fun setup(story: StoryId, change: (StorySetup) -> StorySetup) {
+        val entry = stored.value[story] ?: return
+        stored.value += story to entry.copy(story = entry.story.copy(setup = change(entry.story.setup)))
+    }
+
     override suspend fun story(id: StoryId): Outcome<Story?, StorageError> =
         Outcome.Success(stored.value[id]?.takeUnless(Entry::trashed)?.story)
 
@@ -80,8 +98,10 @@ public class InMemoryStories(vararg stories: Story) : StoryRepository {
 
     override suspend fun save(story: Story): Outcome<Unit, StorageError> = write("save ${story.id.value}") {
         val before = stored.value[story.id] ?: return@write
-        // As the database does: a save writes play and the revisable choices, never the people, title or model.
-        val people = before.story.setup.let { story.setup.copy(protagonist = it.protagonist, cast = it.cast) }
+        // As the database does: a save writes play and the revisable choices, never the people, lore, title or model.
+        val people = before.story.setup.let {
+            story.setup.copy(protagonist = it.protagonist, cast = it.cast, lore = it.lore)
+        }
         val kept = story.copy(setup = people, title = before.story.title, model = before.story.model)
         stored.value += story.id to Entry(kept, ++clock)
     }

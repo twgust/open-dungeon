@@ -122,6 +122,8 @@ public data class StorySetup(
     override val limits: ContentLimits = ContentLimits(),
     override val premise: Phrase? = null,
     val cast: List<Character> = emptyList(),
+    /** The places, things, groups and lore the player keeps cards for, in the order added. */
+    val lore: List<LoreCard> = emptyList(),
 ) : StoryChoices {
     override val castInStory: List<Character> get() = cast
 
@@ -136,6 +138,14 @@ public data class StorySetup(
         fun Character.updated() = if (id == card.id) card.copy(properties = properties, secret = secret) else this
         return copy(protagonist = protagonist?.updated(), cast = cast.map { it.updated() })
     }
+
+    /** [card] in place of the card with its id, or added after the others when there is none. */
+    public fun withLore(card: LoreCard): StorySetup = copy(
+        lore = if (lore.any { it.id == card.id }) lore.map { if (it.id == card.id) card else it } else lore + card,
+    )
+
+    /** Without the card [id]; unchanged when there is none. */
+    public fun withoutLore(id: LoreId): StorySetup = copy(lore = lore.filterNot { it.id == id })
 
     public companion object {
         /** The choices [draft] holds, with the people left out of the story dropped. */

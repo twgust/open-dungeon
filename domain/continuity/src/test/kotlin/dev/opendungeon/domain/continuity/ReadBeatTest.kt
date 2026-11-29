@@ -18,6 +18,10 @@ import dev.opendungeon.domain.ledger.Source
 import dev.opendungeon.domain.ledger.StoryTime
 import dev.opendungeon.domain.story.Beat
 import dev.opendungeon.domain.story.BeatId
+import dev.opendungeon.domain.story.LoreCard
+import dev.opendungeon.domain.story.LoreId
+import dev.opendungeon.domain.story.LoreKind
+import dev.opendungeon.domain.story.Story
 import dev.opendungeon.domain.story.TurnMode
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -55,7 +59,8 @@ class ReadBeatTest {
         unsureOf: List<String> = emptyList(),
         replaces: String = "",
         key: String = "",
-    ) = RecordReading(key, text, about, involved, property, public, visible, knownBy, unsureOf, replaces)
+        concerns: List<String> = emptyList(),
+    ) = RecordReading(key, text, about, involved, property, public, visible, knownBy, unsureOf, concerns, replaces)
 
     private val reading = BeatReading(
         time = " ",
@@ -83,8 +88,9 @@ class ReadBeatTest {
     private suspend fun read(
         answer: Outcome<Any, GenerationError> = Outcome.Success(reading),
         before: Ledger = ledger,
+        story: Story = linden,
     ) = ScriptedStructuredGenerator(answer).let { generator ->
-        generator to DefaultReadBeat(generator, CountingIds())(linden, before, noon, reader)
+        generator to DefaultReadBeat(generator, CountingIds())(story, before, noon, reader)
     }
 
     @Test
@@ -209,6 +215,36 @@ class ReadBeatTest {
         assertTrue("The last scene: Sunday, dawn; present besides you: Ingrid Lind (c1)." in ask)
         val beat = "Beat 2, the beat to read:\n[The player's turn: what you do]\nI text Saga to come over.\n[Story]"
         assertTrue(beat in ask)
+    }
+
+    @Test
+    fun `lore cards are named by handle, and a fact concerns the cards its reading names`() = runTest {
+        val mill = LoreCard(LoreId("mill"), LoreKind.Place, "The Old Mill", "Burned down the summer Mom left")
+        val key = LoreCard(LoreId("key"), LoreKind.Thing, "Grandpa's key")
+        val story = linden.copy(setup = linden.setup.copy(lore = listOf(mill, key)))
+        val answer = reading.copy(
+            record = listOf(
+                record(
+                    "Saga hid Grandpa's key in the Old Mill",
+                    involved = listOf("c3"),
+                    concerns = listOf("l2", "[L1]", "l9"),
+                ),
+                record("in the Old Mill", about = listOf("c3"), property = "Where", concerns = listOf("l1")),
+            ),
+            tell = emptyList(),
+        )
+
+        val (generator, outcome) = read(Outcome.Success(answer), story = story)
+        val facts = assertIs<Outcome.Success<List<LedgerOp>>>(outcome).value
+            .filterIsInstance<LedgerOp.Establish>().map { it.fact }
+
+        assertEquals(setOf(key.id, mill.id), facts[0].concerns, "a handle that names no card is left out")
+        assertEquals(emptySet(), facts[1].concerns, "a property is someone's, not a card's")
+        val ask = (generator.requests.single().messages.last() as ChatMessage.User).text
+        assertTrue(
+            "Places, things and lore, by handle:\n- l1: The Old Mill (a place): Burned down the summer Mom left\n" +
+                "- l2: Grandpa's key (a thing)" in ask,
+        )
     }
 
     @Test

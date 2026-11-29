@@ -19,6 +19,8 @@ import dev.opendungeon.domain.story.BeatId
 import dev.opendungeon.domain.story.Character
 import dev.opendungeon.domain.story.DraftId
 import dev.opendungeon.domain.story.IdGenerator
+import dev.opendungeon.domain.story.LoreCard
+import dev.opendungeon.domain.story.LoreId
 import dev.opendungeon.domain.story.StorageError
 import dev.opendungeon.domain.story.Story
 import dev.opendungeon.domain.story.StoryId
@@ -88,6 +90,12 @@ internal class InMemoryStories(vararg stories: Story) : StoryRepository {
 
     override suspend fun addPerson(story: StoryId, card: Character): Outcome<Unit, StorageError> =
         error("Play never adds a person")
+
+    override suspend fun putLore(story: StoryId, card: LoreCard): Outcome<Unit, StorageError> =
+        error("Play never writes lore")
+
+    override suspend fun removeLore(story: StoryId, lore: LoreId): Outcome<Unit, StorageError> =
+        error("Play never writes lore")
 
     override suspend fun save(story: Story): Outcome<Unit, StorageError> {
         if (failSaves > 0) {

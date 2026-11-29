@@ -35,6 +35,12 @@ class BeginStoryTest {
         override suspend fun addPerson(story: StoryId, card: Character): Outcome<Unit, StorageError> =
             Outcome.Success(Unit)
 
+        override suspend fun putLore(story: StoryId, card: LoreCard): Outcome<Unit, StorageError> =
+            Outcome.Success(Unit)
+
+        override suspend fun removeLore(story: StoryId, lore: LoreId): Outcome<Unit, StorageError> =
+            Outcome.Success(Unit)
+
         override suspend fun rename(id: StoryId, title: String): Outcome<Unit, StorageError> = Outcome.Success(Unit)
 
         override suspend fun setModel(id: StoryId, model: ModelId?): Outcome<Unit, StorageError> = Outcome.Success(Unit)

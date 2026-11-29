@@ -5,6 +5,7 @@ import dev.opendungeon.core.database.play.StoredStory
 import dev.opendungeon.core.database.play.StoryCharacterEntity
 import dev.opendungeon.core.database.play.StoryEntity
 import dev.opendungeon.core.database.play.StoryListing
+import dev.opendungeon.core.database.play.StoryLoreEntity
 import dev.opendungeon.core.database.play.StoryProgress
 import dev.opendungeon.core.model.ModelId
 import dev.opendungeon.domain.story.Beat
@@ -13,6 +14,9 @@ import dev.opendungeon.domain.story.Character
 import dev.opendungeon.domain.story.CharacterId
 import dev.opendungeon.domain.story.Composer
 import dev.opendungeon.domain.story.ContentLimits
+import dev.opendungeon.domain.story.LoreCard
+import dev.opendungeon.domain.story.LoreId
+import dev.opendungeon.domain.story.LoreKind
 import dev.opendungeon.domain.story.Phrase
 import dev.opendungeon.domain.story.Secret
 import dev.opendungeon.domain.story.Story
@@ -36,7 +40,35 @@ internal fun Story.toStored(updatedAt: Long): StoredStory = StoredStory(
     characters = listOfNotNull(setup.protagonist?.toEntity(id, StorySlot.PROTAGONIST, position = 0)) +
         setup.cast.mapIndexed { index, person -> person.toEntity(id, StorySlot.CAST, position = index) },
     beats = beatEntities(),
+    lore = setup.lore.mapIndexed { index, card -> card.toEntity(id, position = index) },
 )
+
+internal fun LoreCard.toEntity(story: StoryId, position: Int) = StoryLoreEntity(
+    id = id.value,
+    storyId = story.value,
+    position = position,
+    kind = kind.storageName,
+    name = name,
+    description = description,
+)
+
+/** A card whose name was blanked outside the app cannot be built, so it is left out rather than fail the story. */
+private fun StoryLoreEntity.toCard(): LoreCard? = name.takeIf(String::isNotBlank)?.let {
+    LoreCard(
+        id = LoreId(id),
+        kind = LoreKind.entries.firstOrNull { kind -> kind.storageName == this.kind } ?: LoreKind.Lore,
+        name = it,
+        description = description?.takeIf(String::isNotBlank),
+    )
+}
+
+private val LoreKind.storageName: String
+    get() = when (this) {
+        LoreKind.Place -> "place"
+        LoreKind.Thing -> "thing"
+        LoreKind.Group -> "group"
+        LoreKind.Lore -> "lore"
+    }
 
 internal fun Story.toEntity(updatedAt: Long): StoryEntity {
     val progress = toProgress(updatedAt)
@@ -143,6 +175,7 @@ internal fun StoredStory.toDomain(): Story? {
             ),
             premise = story.premise?.toPhrase(),
             cast = bySlot[StorySlot.CAST].orEmpty().map { it.toCharacter() },
+            lore = lore.sortedBy(StoryLoreEntity::position).mapNotNull { it.toCard() },
         ),
         beats = beats,
         guide = story.guide,

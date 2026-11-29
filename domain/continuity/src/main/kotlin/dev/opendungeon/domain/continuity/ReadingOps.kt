@@ -15,6 +15,7 @@ import dev.opendungeon.domain.ledger.Source
 import dev.opendungeon.domain.ledger.StoryTime
 import dev.opendungeon.domain.story.CharacterId
 import dev.opendungeon.domain.story.IdGenerator
+import dev.opendungeon.domain.story.LoreId
 import dev.opendungeon.domain.story.Property
 
 /**
@@ -104,6 +105,8 @@ internal class ReadingOps(private val frame: ReadingFrame, private val ids: IdGe
             property = previous?.fact?.property ?: property,
             since = at,
             replaces = replaces?.takeIf { it !in replaced },
+            // A property is someone's alone: what it says of a place or a thing is a plain fact of its own.
+            concerns = if (property == null) record.concerns.lore() else emptySet(),
             audience = when {
                 record.public -> Audience.Public
                 record.visible -> Audience.Visible
@@ -123,6 +126,8 @@ internal class ReadingOps(private val frame: ReadingFrame, private val ids: IdGe
         LedgerOp.Perceive(op(), source, Perception(PerceptionId(ids.next()), fact, who, at, how, certainty))
 
     private fun op() = OpId(ids.next())
+
+    private fun List<String>.lore(): Set<LoreId> = mapNotNullTo(LinkedHashSet(), frame::loreCard)
 
     private fun List<String>.people(): Set<CharacterId> = mapNotNullTo(LinkedHashSet(), ::person)
 

@@ -40,7 +40,24 @@ internal object SheetViews {
                 met = person.id in read.met,
             )
         }
-        return PeopleSheet(read.story.id, read.story.title, rows, ledger.checks.size)
+        return PeopleSheet(read.story.id, read.story.title, rows, ledger.checks.size, lore(read))
+    }
+
+    /** Each card with the facts that concern it which the player's character knows, unsure ones included. */
+    private fun lore(read: StoryLedger): List<LoreRow> {
+        val ledger = read.ledger
+        val known = ledger.entries.filter { entry ->
+            entry.fact.concerns.isNotEmpty() && ledger.knows(read.you, entry.id, includeUnsure = true)
+        }
+        return read.story.setup.lore.map { card ->
+            LoreRow(
+                card = card,
+                facts = known.filter { card.id in it.fact.concerns }.map { entry ->
+                    val until = entry.until?.let(::mark)
+                    LoreFact(entry.id, entry.fact.text, mark(entry.since), until, entry.source.author())
+                },
+            )
+        }
     }
 
     /** [person]'s sheet at the point of order [at], or now when [at] is `null`; `null` when they are not in it. */

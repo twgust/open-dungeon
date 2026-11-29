@@ -10,11 +10,13 @@ import dev.opendungeon.domain.story.Beat
 import dev.opendungeon.domain.story.BeatId
 import dev.opendungeon.domain.story.Character
 import dev.opendungeon.domain.story.CharacterId
+import dev.opendungeon.domain.story.LoreCard
+import dev.opendungeon.domain.story.LoreId
 import dev.opendungeon.domain.story.Story
 
 /**
  * One beat as a reader sees it: the words to read, the ledger as it stood just before them, and short handles
- * for the people and facts it may name, so a model never copies a long id. The same frame turns the answer
+ * for the people, lore cards and facts it may name, so a model never copies a long id. The same frame turns the answer
  * back into ids, so a handle means one thing from the prompt to the ops.
  */
 internal class ReadingFrame(val story: Story, val ledger: Ledger, val beat: BeatId, shownLimit: Int = SHOWN) {
@@ -48,6 +50,17 @@ internal class ReadingFrame(val story: Story, val ledger: Ledger, val beat: Beat
      */
     val cast: Map<String, Character> = story.setup.withNewcomers(ledger, before).cast.withIndex()
         .associate { (i, person) -> "c${i + 1}" to person }
+
+    /** The story's lore cards by handle, "l1" onward, in the order the player added them. */
+    val lore: Map<String, LoreCard> = story.setup.lore.withIndex().associate { (i, card) -> "l${i + 1}" to card }
+
+    private val loreHandles: Map<LoreId, String> = lore.entries.associate { (handle, card) -> card.id to handle }
+
+    /** The handle of the card [lore], or `null` when the story keeps no such card. */
+    fun handle(lore: LoreId): String? = loreHandles[lore]
+
+    /** The card [handle] names, or `null` when it names none. */
+    fun loreCard(handle: String): LoreId? = lore[handle.trim().removeSurrounding("[", "]").lowercase()]?.id
 
     private val handleOf: Map<CharacterId, String> = cast.entries.associate { (handle, person) -> person.id to handle }
 
@@ -92,9 +105,10 @@ internal class ReadingFrame(val story: Story, val ledger: Ledger, val beat: Beat
         val involved = cast.values
             .filter { person -> person.id in present || person.handles().any(words::contains) }
             .mapTo(HashSet()) { it.id }
+        val named = lore.values.filter { card -> card.handles().any(words::contains) }.mapTo(HashSet()) { it.id }
         holdingFacts.withIndex()
             .sortedWith(
-                compareByDescending<IndexedValue<Entry>> { (_, entry) -> entry.bearing(involved) }
+                compareByDescending<IndexedValue<Entry>> { (_, entry) -> entry.bearing(involved, named) }
                     .thenByDescending { it.index },
             )
             .take(shownLimit)
@@ -110,12 +124,18 @@ internal class ReadingFrame(val story: Story, val ledger: Ledger, val beat: Beat
     /** The fact [handle] names among those shown, or `null`. */
     fun fact(handle: String): Entry? = shown[handle.trim().removeSurrounding("[", "]").lowercase()]
 
-    private fun Entry.bearing(involved: Set<CharacterId>): Int =
-        involved.count { who -> who in fact.about || ledger.knows(who, id, before, includeUnsure = true) }
+    /** How many of those in the scene or named it is about or known to, and how many of the cards named it concerns. */
+    private fun Entry.bearing(involved: Set<CharacterId>, named: Set<LoreId>): Int =
+        involved.count { who -> who in fact.about || ledger.knows(who, id, before, includeUnsure = true) } +
+            fact.concerns.count(named::contains)
 
     /** The words a text names someone by: each part of their name, long enough not to be a common word. */
-    private fun Character.handles(): List<String> =
-        name.orEmpty().lowercase().split(NON_LETTER).filter { it.length >= MIN_HANDLE }
+    private fun Character.handles(): List<String> = name.orEmpty().words()
+
+    /** The words a text names a card by, as for a person. */
+    private fun LoreCard.handles(): List<String> = name.words()
+
+    private fun String.words(): List<String> = lowercase().split(NON_LETTER).filter { it.length >= MIN_HANDLE }
 
     companion object {
         const val YOU: String = "you"

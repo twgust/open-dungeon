@@ -7,6 +7,7 @@ import dev.opendungeon.core.mvi.MviViewModel
 import dev.opendungeon.domain.story.StorageError
 import dev.opendungeon.domain.story.StoryId
 import dev.opendungeon.feature.cast.domain.CastBook
+import dev.opendungeon.feature.cast.domain.LoreBook
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesIntoMap
 import dev.zacsweers.metro.Inject
@@ -17,11 +18,14 @@ import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 
-/** A translator: the book's people sheet becomes UI state, taps become navigation, and adding someone goes to the book. */
+/**
+ * A translator: the book's people sheet becomes UI state, taps become navigation, and adding someone or writing a
+ * lore card goes to the book.
+ */
 @Inject
 @ViewModelKey
 @ContributesIntoMap(AppScope::class, binding = binding<ViewModel>())
-class PeopleViewModel(private val book: CastBook) :
+class PeopleViewModel(private val book: CastBook, private val cards: LoreBook) :
     MviViewModel<PeopleUiState, PeopleIntent, PeopleEffect>(PeopleUiState()) {
 
     private var following: Pair<StoryId, Job>? = null
@@ -30,7 +34,24 @@ class PeopleViewModel(private val book: CastBook) :
         is PeopleIntent.Open -> open(intent.story)
         is PeopleIntent.OpenPerson -> sendEffect(PeopleEffect.OpenPerson(intent.person))
         is PeopleIntent.AddPerson -> add(intent.name, intent.role)
+        is PeopleIntent.PutLore -> change {
+            cards.putLore(it, intent.lore, intent.kind, intent.name, intent.description)
+        }
+        is PeopleIntent.RemoveLore -> change { cards.removeLore(it, intent.lore) }
+        is PeopleIntent.NoteLore -> change { cards.noteLore(it, intent.lore, intent.text, intent.verb) }
+        is PeopleIntent.Retract -> change { book.retract(it, intent.fact) }
         PeopleIntent.Back -> sendEffect(PeopleEffect.Leave)
+    }
+
+    /** Runs [write] on the story shown; the sheet follows by itself, so only a failure is told. */
+    private fun change(write: suspend (StoryId) -> Outcome<*, StorageError>) {
+        val story = following?.first ?: return
+        viewModelScope.launch {
+            val outcome = write(story)
+            if (outcome is Outcome.Failure) {
+                sendEffect(PeopleEffect.ShowFailure(full = outcome.error == StorageError.Full))
+            }
+        }
     }
 
     private fun add(name: String, role: String) {
