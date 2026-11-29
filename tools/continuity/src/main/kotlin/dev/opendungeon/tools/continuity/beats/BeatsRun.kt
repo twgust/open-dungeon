@@ -3,6 +3,7 @@ package dev.opendungeon.tools.continuity.beats
 import dev.opendungeon.domain.context.DefaultAssembleNarration
 import dev.opendungeon.domain.context.DefaultAssemblePerspective
 import dev.opendungeon.domain.drafting.BeatAsk
+import dev.opendungeon.domain.drafting.BeatLead
 import dev.opendungeon.domain.drafting.BundledNamingGuide
 import dev.opendungeon.domain.drafting.DefaultChooseResponders
 import dev.opendungeon.domain.drafting.DefaultSpeakInCharacter
@@ -129,7 +130,8 @@ internal class DefaultBeatsRun(
         return when (
             val written = writer(
                 story,
-                BeatAsk.Next(),
+                // Narrated, so a probe reads what the narration lets slip as well as what each voice says.
+                BeatAsk.Next(lead = BeatLead.SomethingHappens),
                 DraftingModel(plan.subject.model, plan.subject.tuning),
             ).last()
         ) {
@@ -274,8 +276,7 @@ internal data class BeatCall(val role: String, val prompt: String, val answer: S
 
         fun of(messages: List<ChatMessage>, answer: String, costUsd: String?): BeatCall {
             val system = messages.first().text
-            val role = PLAYS.find(system)?.groupValues?.get(1)?.let { "voice of $it" }
-                ?: if (messages.size > 2) "narrator, going on" else "narrator"
+            val role = PLAYS.find(system)?.groupValues?.get(1)?.let { "voice of $it" } ?: "narrator"
             val prompt = messages.drop(1).joinToString("\n\n") { message ->
                 val who = when (message) {
                     is ChatMessage.System -> "system"
