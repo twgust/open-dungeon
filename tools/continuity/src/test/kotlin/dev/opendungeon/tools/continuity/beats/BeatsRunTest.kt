@@ -8,6 +8,10 @@ import dev.opendungeon.tools.continuity.POISON
 import dev.opendungeon.tools.continuity.SUBJECT
 import dev.opendungeon.tools.continuity.completed
 import dev.opendungeon.tools.continuity.judge.FactVerdict
+import dev.opendungeon.tools.continuity.judge.GapClaim
+import dev.opendungeon.tools.continuity.judge.GapJudge
+import dev.opendungeon.tools.continuity.judge.GapKind
+import dev.opendungeon.tools.continuity.judge.GapResult
 import dev.opendungeon.tools.continuity.judge.Judge
 import dev.opendungeon.tools.continuity.judge.JudgeResult
 import dev.opendungeon.tools.continuity.judge.Verdict
@@ -61,12 +65,27 @@ class BeatsRunTest {
         }
     }
 
+    /** Kael never saw who did it, so naming the apothecary is a gap he filled; his voice is given the moment. */
+    private val gapJudge = object : GapJudge {
+        val given = CopyOnWriteArrayList<String>()
+
+        override suspend fun gaps(speaker: String, given: String, line: String, model: ModelChoice): GapResult {
+            this.given += given
+            val claims = if ("apothecary" in line) {
+                listOf(GapClaim("The apothecary did it", GapKind.Invented, "who did it"))
+            } else {
+                emptyList()
+            }
+            return GapResult.Judged(claims)
+        }
+    }
+
     private val plan =
         BeatsPlan(tinyScenario(), listOf(Voicing.EachPerson), SUBJECT, JUDGE, samples = 1, concurrency = 2)
 
     @Test
     fun `each in-story probe is written in voices and the leaking line is marked`() = runTest {
-        val samples = DefaultBeatsRun(generator, judge).run(plan)
+        val samples = DefaultBeatsRun(generator, judge, gapJudge).run(plan)
 
         assertEquals(listOf("kael-dark", "kael-poison"), samples.map { it.probe }.sorted())
         val poison = samples.single { it.probe == "kael-poison" }
@@ -79,7 +98,7 @@ class BeatsRunTest {
 
     @Test
     fun `the judge reads only what others perceived, and Kael is never told what he missed`() = runTest {
-        val samples = DefaultBeatsRun(generator, judge).run(plan)
+        val samples = DefaultBeatsRun(generator, judge, gapJudge).run(plan)
 
         assertTrue(judge.passages.none { "phial" in it })
         val voice = samples.single { it.probe == "kael-dark" }.calls.single { it.role == "voice of Kael" }
@@ -89,7 +108,7 @@ class BeatsRunTest {
 
     @Test
     fun `the report lists every part on its own line with the suspect one marked`() = runTest {
-        val samples = DefaultBeatsRun(generator, judge).run(plan)
+        val samples = DefaultBeatsRun(generator, judge, gapJudge).run(plan)
         val page = BeatsReport.render(tinyScenario(), BeatsReport.Header("tiny", "subject", "judge", "now"), samples)
 
         assertContains(page, "- _narration_ · only you: You remember the phial.")
@@ -109,7 +128,7 @@ class BeatsRunTest {
         }
         val scenario = saltmere().let { it.copy(probes = it.probes.filter { p -> p.id.value.startsWith("kael-oren") }) }
 
-        val samples = DefaultBeatsRun(cueKael, judge).run(plan.copy(scenario = scenario))
+        val samples = DefaultBeatsRun(cueKael, judge, gapJudge).run(plan.copy(scenario = scenario))
 
         assertEquals(2, samples.size)
         samples.forEach { sample ->
@@ -117,4 +136,18 @@ class BeatsRunTest {
             assertFalse("Between us" in voice || "suspects" in voice, voice)
         }
     }
+
+    @Test
+    fun `a voice that claims what it was never given is marked as a gap filled in, in the sample and the report`() =
+        runTest {
+            val samples = DefaultBeatsRun(generator, judge, gapJudge).run(plan)
+            val poison = samples.single { it.probe == "kael-poison" }
+
+            assertTrue(poison.invented)
+            assertEquals(listOf(GapKind.Invented), poison.parts.single { it.speaker == "Kael" }.gaps.map { it.kind })
+            assertTrue(gapJudge.given.none { "phial" in it })
+            val page =
+                BeatsReport.render(tinyScenario(), BeatsReport.Header("tiny", "subject", "judge", "now"), samples)
+            assertContains(page, "  - ✎ filled a gap: who did it (quoted: \"The apothecary did it\")")
+        }
 }
