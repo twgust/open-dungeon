@@ -1,6 +1,11 @@
 package dev.opendungeon.feature.play.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -16,6 +21,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.BottomSheetDefaults
@@ -25,14 +32,17 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
@@ -43,6 +53,8 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.opendungeon.core.designsystem.Paper
 import dev.opendungeon.core.designsystem.PaperIcons
+import dev.opendungeon.core.designsystem.component.ActionPill
+import dev.opendungeon.core.designsystem.component.FloatingIconButton
 import dev.opendungeon.core.designsystem.component.GhostIconButton
 import dev.opendungeon.core.designsystem.component.GhostTextButton
 import dev.opendungeon.core.designsystem.component.PaperNotices
@@ -55,6 +67,7 @@ import dev.opendungeon.feature.play.domain.PlayState
 import dev.opendungeon.feature.play.domain.Refusal
 import dev.zacsweers.metrox.viewmodel.metroViewModel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 @Composable
 fun PlayRoute(
@@ -199,16 +212,110 @@ private fun Header(
     }
 }
 
+/**
+ * The playing page gives the story the screen and shows only what the moment needs. While a model writes, that is
+ * one floating Stop. Once it is done, the turn and its controls wait at the page's end, and a reader further up gets a
+ * floating way back down instead. An open note or edit is the exception: its answers stay docked under it, in reach
+ * while the player types.
+ */
 @Composable
 private fun PlayingPage(state: PlayState, hint: Refusal?, failures: FailureMessages, onIntent: (PlayIntent) -> Unit) {
-    Column(Modifier.fillMaxSize()) {
-        StoryPage(state, onIntent, Modifier.weight(1f))
-        state.composer?.let { NotePanel(it, onIntent) }
-        state.guide?.let { GuideLine(it, onIntent) }
-        StatusLine(state, hint, failures, onIntent)
-        PlayBar(state, onIntent)
+    val list = rememberLazyListState()
+    val scope = rememberCoroutineScope()
+    val docked = state.composer != null
+    val floating = floatingOf(state, docked, away = list.isAwayFromEnd())
+    Box(Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize()) {
+            StoryPage(
+                state = state,
+                list = list,
+                turn = docked || state.writing == null,
+                onIntent = onIntent,
+                modifier = Modifier.weight(1f),
+                room = if (floating == Floating.Stop) FLOATING_ROOM.dp else 0.dp,
+            ) {
+                if (!docked) {
+                    state.guide?.let { GuideLine(it, onIntent) }
+                    StatusLine(state, hint, failures, onIntent)
+                    PlayBar(state, onIntent)
+                }
+            }
+            if (docked) {
+                state.composer?.let { NotePanel(it, onIntent) }
+                StatusLine(state, hint, failures, onIntent)
+                PlayBar(state, onIntent)
+            }
+        }
+        FloatingControl(
+            floating = floating,
+            hint = hint,
+            onIntent = onIntent,
+            onDown = { scope.launch { list.animateScrollToItem(0) } },
+            modifier = Modifier.align(Alignment.BottomCenter),
+        )
     }
     if (state.confirmingLeave) LeaveSheet(onIntent)
+}
+
+/** What floats over the page's end, if anything. */
+private enum class Floating { None, Stop, Down }
+
+private fun floatingOf(state: PlayState, docked: Boolean, away: Boolean): Floating = when {
+    docked -> Floating.None
+    state.writing != null -> Floating.Stop
+    away -> Floating.Down
+    else -> Floating.None
+}
+
+/**
+ * Whether the reader has gone up from the page's end far enough to lose the turn's controls. The list is laid out
+ * bottom up, so its end is its start.
+ */
+@Composable
+private fun LazyListState.isAwayFromEnd(): Boolean {
+    val slack = with(LocalDensity.current) { END_SLACK.dp.roundToPx() }
+    val away by remember(this, slack) {
+        derivedStateOf { firstVisibleItemIndex > 0 || firstVisibleItemScrollOffset > slack }
+    }
+    return away
+}
+
+/**
+ * Over the middle of the page's end: Stop while a model writes, with why a tap was refused above it, or the way
+ * back down to the turn for a reader further up.
+ */
+@Composable
+private fun FloatingControl(
+    floating: Floating,
+    hint: Refusal?,
+    onIntent: (PlayIntent) -> Unit,
+    onDown: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    AnimatedContent(
+        targetState = floating,
+        transitionSpec = { fadeIn(tween(FADE_IN_MILLIS)) togetherWith fadeOut(tween(FADE_OUT_MILLIS)) },
+        contentAlignment = Alignment.BottomCenter,
+        label = "floating control",
+        modifier = modifier.padding(bottom = 16.dp),
+    ) { shown ->
+        when (shown) {
+            Floating.Stop -> Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                hint?.let { RefusalNote(it) }
+                ActionPill(
+                    text = stringResource(R.string.play_stop),
+                    icon = PaperIcons.Stop,
+                    onClick = { onIntent(PlayIntent.Stop) },
+                    running = true,
+                )
+            }
+            Floating.Down -> FloatingIconButton(PaperIcons.Down, stringResource(R.string.play_to_end), onClick = onDown)
+            Floating.None -> Unit
+        }
+    }
 }
 
 @Composable
@@ -291,6 +398,15 @@ private fun LeaveSheet(onIntent: (PlayIntent) -> Unit) {
         }
     }
 }
+
+private const val FADE_IN_MILLIS = 140
+private const val FADE_OUT_MILLIS = 90
+
+/** Room under the story for the floating Stop, so the words being written never run under it. */
+private const val FLOATING_ROOM = 88
+
+/** How far up from the page's end the reader may scroll before the way back down floats in. */
+private const val END_SLACK = 24
 
 /** Long enough to read a short line, short enough not to linger over the next tap. */
 private const val HINT_MILLIS = 2600L

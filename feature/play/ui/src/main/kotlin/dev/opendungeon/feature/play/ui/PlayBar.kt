@@ -187,31 +187,27 @@ private fun lineOf(state: PlayState, hint: Refusal?): Line {
     }
 }
 
-/** The line above the bar: what is under way, what just changed with the way back, or what failed. */
+/**
+ * The line above the bar: what is under way, what just changed with the way back, or what failed. With nothing to say
+ * it takes no room.
+ */
 @Composable
 internal fun StatusLine(state: PlayState, hint: Refusal?, failures: FailureMessages, onIntent: (PlayIntent) -> Unit) {
+    val shown = lineOf(state, hint)
     AnimatedContent(
-        targetState = lineOf(state, hint),
+        targetState = shown,
         transitionSpec = { fadeIn(tween(FADE_IN_MILLIS)) togetherWith fadeOut(tween(FADE_OUT_MILLIS)) },
         contentKey = { it::class },
         label = "status line",
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = 48.dp)
+            .heightIn(min = if (shown == Line.Empty) 0.dp else 48.dp)
             .padding(start = 28.dp, end = 14.dp)
             .semantics { liveRegion = LiveRegionMode.Polite },
         contentAlignment = Alignment.CenterStart,
     ) { line ->
         when (line) {
-            is Line.Hint -> Note(
-                stringResource(
-                    when (line.reason) {
-                        Refusal.StopFirst -> R.string.play_stop_first
-                        Refusal.FinishEditFirst -> R.string.play_finish_edit_first
-                    },
-                ),
-                emphasised = true,
-            )
+            is Line.Hint -> RefusalNote(line.reason)
             is Line.Writing -> WritingNote(line.again)
             is Line.Failed -> FailureNotice(line.failed, failures, onIntent)
             is Line.Changed -> Row(verticalAlignment = Alignment.CenterVertically) {
@@ -230,6 +226,20 @@ internal fun StatusLine(state: PlayState, hint: Refusal?, failures: FailureMessa
             Line.Empty -> Unit
         }
     }
+}
+
+/** Why a tap did nothing, said back for a moment. */
+@Composable
+internal fun RefusalNote(reason: Refusal) {
+    Note(
+        stringResource(
+            when (reason) {
+                Refusal.StopFirst -> R.string.play_stop_first
+                Refusal.FinishEditFirst -> R.string.play_finish_edit_first
+            },
+        ),
+        emphasised = true,
+    )
 }
 
 private fun Status.Change.label(): Int = when (this) {
