@@ -243,7 +243,9 @@ internal class BeatPrompt(private val brief: StoryBrief, private val guide: Nami
             "The people in the scene answer: write only what they say and do, their words in double quotes and " +
                 "their actions between asterisks. No narration."
         const val SOMETHING_HAPPENS =
-            "Bring something new into the scene: an event, an arrival, a turn nobody there saw coming."
+            "Bring something new into the scene that grows out of what the story has set up here: an event, an " +
+                "arrival or a turn. Nothing from outside the scene that the story has not set in motion, and " +
+                "nothing that undoes what it established."
         const val DESCRIBE_SCENE =
             "Describe the scene as it stands: the place, who is where, what can be seen and heard. Nothing new happens."
         const val TIME_PASSES =
