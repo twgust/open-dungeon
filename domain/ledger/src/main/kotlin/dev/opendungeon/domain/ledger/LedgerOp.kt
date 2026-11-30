@@ -8,7 +8,8 @@ import dev.opendungeon.domain.story.CharacterId
  * reads a character ever writes a fact directly.
  *
  * The first four ops are things that happen in the story. The rest are corrections: they change the record of
- * what happened without happening in the story themselves, so they carry no moment of their own.
+ * what happened without happening in the story themselves, so they carry no moment of their own. A pin is one too:
+ * it changes what someone keeps in mind, never what happened.
  */
 public sealed interface LedgerOp {
     public val id: OpId
@@ -80,6 +81,19 @@ public sealed interface LedgerOp {
     public data class Dismiss(override val id: OpId, override val source: Source, val op: OpId) : LedgerOp
 
     /**
+     * [who] has [fact] always in mind, or no longer when not [pinned]: it goes into everything they are given to
+     * speak from, whatever else is left out for room. It changes nothing in the story; the latest pin of a fact
+     * for someone wins.
+     */
+    public data class Pin(
+        override val id: OpId,
+        override val source: Source,
+        val fact: FactId,
+        val who: CharacterId,
+        val pinned: Boolean,
+    ) : LedgerOp
+
+    /**
      * A correction, [op], is taken back as if it had never been written: a fact said never
      * to be so holds again, a perception said never to have happened is back. It is how a removal is undone without
      * ever taking an op out of the log, so every device that holds the log folds the same story from it.
@@ -107,6 +121,6 @@ public val LedgerOp.isCorrection: Boolean
     get() = when (this) {
         is LedgerOp.Scene, is LedgerOp.Establish, is LedgerOp.Perceive, is LedgerOp.Meet -> false
         is LedgerOp.Amend, is LedgerOp.Redate, is LedgerOp.Retract, is LedgerOp.Unperceive, is LedgerOp.Confirm,
-        is LedgerOp.Dismiss, is LedgerOp.Withdraw,
+        is LedgerOp.Dismiss, is LedgerOp.Withdraw, is LedgerOp.Pin,
         -> true
     }

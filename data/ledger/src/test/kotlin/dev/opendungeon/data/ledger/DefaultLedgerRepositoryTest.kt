@@ -112,6 +112,13 @@ class DefaultLedgerRepositoryTest {
             LedgerOp.Meet(OpId("16"), Source.Scraper(noon), noon, CharacterId("guard"), null, "a guard"),
             LedgerOp.Dismiss(OpId("17"), Source.Player, OpId("9")),
             LedgerOp.Withdraw(OpId("18"), Source.Player, OpId("12")),
+            LedgerOp.Establish(
+                OpId("19"),
+                Source.Player,
+                Fact(FactId("thief"), "Lina is the thief", setOf(CharacterId("lina")), untrue = true),
+            ),
+            LedgerOp.Pin(OpId("20"), Source.Player, FactId("thief"), helga, pinned = true),
+            LedgerOp.Pin(OpId("21"), Source.Player, girl.id, you, pinned = false),
         )
 
         assertEquals(Outcome.Success(Unit), repository.append(story, ops.take(5)))

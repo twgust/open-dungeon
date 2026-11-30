@@ -221,6 +221,27 @@ class AssemblePerspectiveTest {
     }
 
     @Test
+    fun `a belief is theirs alone to hold, and what they pinned goes in however much else they know`() = runTest {
+        val story = story(opening)
+        scene(1, setOf(helga.id))
+        establish(
+            Fact(FactId("thief"), "Pip is the thief", setOf(pip.id), untrue = true),
+            setOf(helga.id),
+        )
+        val words = "x".repeat(PerspectiveBudget.Default.knowledge)
+        establish(Fact(FactId("long"), "Old news $words", since = Moment.At(beat(1))), setOf(helga.id))
+        ledgers.append(id, listOf(LedgerOp.Pin(OpId("pin"), Source.Player, FactId("thief"), helga.id, true)))
+        val tight = PerspectiveBudget(scenes = 6_000, knowledge = 10)
+
+        val helgas = assemble(story, Speaker.Person(helga.id), setOf(helga.id), budget = tight)
+        val pips = assemble(story, Speaker.Person(pip.id), setOf(helga.id, pip.id))
+
+        assertEquals(listOf("Pip is the thief"), helgas.knowledge.map { it.text })
+        assertEquals(1, helgas.knowledgeLeftOut)
+        assertTrue(pips.knowledge.none { it.text == "Pip is the thief" })
+    }
+
+    @Test
     fun `others are seen by name, role, looks and what is known of them, never by what drives them`() = runTest {
         val story = story(opening)
         scene(1, setOf(helga.id, pip.id))

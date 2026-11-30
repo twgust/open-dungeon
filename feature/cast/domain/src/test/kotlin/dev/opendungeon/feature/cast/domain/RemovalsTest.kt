@@ -107,7 +107,7 @@ class RemovalsTest {
             .single { it.label == "Body" }.value
 
     private suspend fun sagaKnowsPlan(): Boolean =
-        checkNotNull(book.person(story.id, saga.id, at = null, authorView = false).first()).knows
+        checkNotNull(book.person(story.id, saga.id, at = null, authorView = false).first()).knows.all
             .any { it.fact == plan.id }
 
     private suspend fun cards(): List<LoreId> = checkNotNull(stories.story(story.id).value()).setup.lore.map { it.id }

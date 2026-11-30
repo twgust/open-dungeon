@@ -219,6 +219,20 @@ class AssembleNarrationTest {
     }
 
     @Test
+    fun `what the player's character has pinned is always kept, whatever the budget`() = runTest {
+        val long = story(40, length = 1_000)
+        read(through = 39)
+        establish(Fact(FactId("pip"), "Pip keeps bees", setOf(pip.id), since = Moment.At(beat(3))))
+        establish(Fact(FactId("fair"), "The fair is on Sunday", since = Moment.At(beat(5))))
+        ledgers.append(id, listOf(LedgerOp.Pin(OpId("pin"), Source.Player, FactId("pip"), you.id, pinned = true)))
+
+        val context = assemble(long, budget = ContextBudget(window = 4_000, memory = 0))
+
+        assertEquals(listOf("Pip keeps bees"), context.memory.map { it.text })
+        assertEquals(1, context.memoryLeftOut)
+    }
+
+    @Test
     fun `a small model's budget holds fewer beats and facts, and the newest beat always goes in`() = runTest {
         val long = story(40, length = 1_000)
         val small = ContextBudget(window = 4_000, memory = 0)

@@ -169,18 +169,18 @@ class CastBookTest {
     @Test
     fun `a sealed secret and what the player has not learned stay sealed until the author looks`() = runTest {
         assertEquals(ShownSecret.Sealed, sheet(helga).secret)
-        val diary = sheet(helga).knows.single { it.fact == CreationFacts.secretId(helga.id) }
+        val diary = sheet(helga).knows.all.single { it.fact == CreationFacts.secretId(helga.id) }
         assertNull(diary.text)
 
         val authored = sheet(helga, author = true)
         assertEquals(ShownSecret.Shown("Helga has read your diary", sealed = true), authored.secret)
-        assertEquals("Helga has read your diary", authored.knows.single { it.fact == diary.fact }.text)
+        assertEquals("Helga has read your diary", authored.knows.all.single { it.fact == diary.fact }.text)
     }
 
     @Test
     fun `what someone knows says how, and what they missed is listed`() = runTest {
         val helgaNow = sheet(helga)
-        val sawGirl = helgaNow.knows.single { it.fact == girl.id }
+        val sawGirl = helgaNow.knows.all.single { it.fact == girl.id }
         assertEquals(Learning.Saw, sawGirl.how)
         assertEquals("Alex · Body", sawGirl.about)
         assertEquals(
@@ -190,7 +190,7 @@ class CastBookTest {
         )
 
         val momNow = sheet(mom)
-        val boy = momNow.knows.single { it.fact == CreationFacts.propertyId(alex.id, "Body") }
+        val boy = momNow.knows.all.single { it.fact == CreationFacts.propertyId(alex.id, "Body") }
         assertTrue(boy.stale, "Mom knew her son, has not seen Alex since, and still thinks so")
         assertEquals(listOf(Surprise("Body", "a girl", "a boy")), momNow.surprises)
         val unsure = assertIs<CheckLine.Unsure>(momNow.checks.single())
@@ -224,17 +224,17 @@ class CastBookTest {
     @Test
     fun `knowledge is edited by knew all along and learns it now, and checks settle`() = runTest {
         book.knewAllAlong(story.id, helga.id, plan.id)
-        assertEquals(Learning.Witnessed, sheet(helga).knows.single { it.fact == plan.id }.how)
-        assertEquals(2, sheet(helga).knows.single { it.fact == plan.id }.since.order)
+        assertEquals(Learning.Witnessed, sheet(helga).knows.all.single { it.fact == plan.id }.how)
+        assertEquals(2, sheet(helga).knows.all.single { it.fact == plan.id }.since.order)
 
         book.learnsNow(story.id, pip.id, plan.id)
-        val pipKnows = sheet(pip).knows.single { it.fact == plan.id }
+        val pipKnows = sheet(pip).knows.all.single { it.fact == plan.id }
         assertEquals(Learning.Told(null), pipKnows.how)
         assertEquals(3, pipKnows.since.order)
 
         book.confirm(story.id, PerceptionId("p-plan-mom"))
         assertEquals(emptyList(), sheet(mom).checks)
-        assertTrue(sheet(mom).knows.single { it.fact == plan.id }.let { !it.unsure })
+        assertTrue(sheet(mom).knows.all.single { it.fact == plan.id }.let { !it.unsure })
     }
 
     @Test

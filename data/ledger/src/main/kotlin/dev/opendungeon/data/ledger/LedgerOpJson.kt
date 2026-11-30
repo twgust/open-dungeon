@@ -109,6 +109,10 @@ private sealed interface OpBody {
     data class Dismiss(override val source: SourceBody, val op: String) : OpBody
 
     @Serializable
+    @SerialName("pin")
+    data class Pin(override val source: SourceBody, val fact: String, val who: String, val pinned: Boolean) : OpBody
+
+    @Serializable
     @SerialName("withdraw")
     data class Withdraw(override val source: SourceBody, val op: String) : OpBody
 }
@@ -127,6 +131,7 @@ private data class FactBody(
     val replaces: String? = null,
     val audience: String = PRIVATE,
     val concerns: List<String> = emptyList(),
+    val untrue: Boolean = false,
 )
 
 @Serializable
@@ -168,6 +173,7 @@ private fun LedgerOp.toBody(): OpBody {
         is LedgerOp.Confirm -> OpBody.Confirm(source, perception.value)
         is LedgerOp.Dismiss -> OpBody.Dismiss(source, op.value)
         is LedgerOp.Withdraw -> OpBody.Withdraw(source, op.value)
+        is LedgerOp.Pin -> OpBody.Pin(source, fact.value, who.value, pinned)
     }
 }
 
@@ -192,6 +198,7 @@ private fun OpBody.toOp(id: OpId): LedgerOp? {
         is OpBody.Confirm -> LedgerOp.Confirm(id, source, PerceptionId(perception))
         is OpBody.Dismiss -> LedgerOp.Dismiss(id, source, OpId(op))
         is OpBody.Withdraw -> LedgerOp.Withdraw(id, source, OpId(op))
+        is OpBody.Pin -> LedgerOp.Pin(id, source, FactId(fact), CharacterId(who), pinned)
     }
 }
 
@@ -231,6 +238,7 @@ private fun Fact.toBody() = FactBody(
         Audience.Private -> PRIVATE
     },
     concerns = concerns.map { it.value }.sorted(),
+    untrue = untrue,
 )
 
 /** An unknown audience reads as private: nobody is wrongly taken to know it. */
@@ -247,6 +255,7 @@ private fun FactBody.toFact(): Fact = Fact(
         else -> Audience.Private
     },
     concerns = concerns.mapTo(LinkedHashSet(), ::LoreId),
+    untrue = untrue,
 )
 
 private fun Perception.toBody() = PerceptionBody(

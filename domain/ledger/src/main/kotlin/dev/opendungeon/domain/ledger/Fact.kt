@@ -32,6 +32,10 @@ public sealed interface Moment {
  * what they carry. The label is the player's or the story's own word, never a fixed list, so it fits a galactic
  * emperor as well as a talking cat. A fact without one is something that happened or something known, and may
  * concern places, things or lore the player keeps cards for.
+ *
+ * An [untrue] fact is a belief: it is not so in the story, and holds only in the heads of those who perceive it. Nobody
+ * sees it, nobody knows it without being told, and it never stands in for what is true, so it is private, is no
+ * property and replaces nothing.
  */
 public data class Fact(
     val id: FactId,
@@ -44,11 +48,15 @@ public data class Fact(
     val audience: Audience = Audience.Private,
     /** The lore cards it is about, besides any people: the mill that burned, the ring that changed hands. */
     val concerns: Set<LoreId> = emptySet(),
+    val untrue: Boolean = false,
 ) {
     init {
         require(text.isNotBlank()) { "A fact says something" }
         require(property == null || property.isNotBlank()) { "A property has a label" }
         require(property == null || about.isNotEmpty()) { "A property belongs to someone" }
+        require(!untrue || (audience == Audience.Private && property == null && replaces == null)) {
+            "A belief is private, no property, and replaces nothing"
+        }
     }
 }
 

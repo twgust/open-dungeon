@@ -71,6 +71,21 @@ public object PaperIcons {
         verticalLineTo(16f)
     }
 
+    /** A pushpin, for keeping something always in mind. */
+    public val Pin: ImageVector = stroked("Pin", pin)
+
+    /** The pushpin, filled: what is kept always in mind. */
+    public val Pinned: ImageVector = ImageVector.Builder("Pinned", 24.dp, 24.dp, 24f, 24f).apply {
+        path(
+            fill = SolidColor(Color.Black),
+            stroke = SolidColor(Color.Black),
+            strokeLineWidth = 1.5f,
+            strokeLineCap = StrokeCap.Round,
+            strokeLineJoin = StrokeJoin.Round,
+            pathBuilder = pin,
+        )
+    }.build()
+
     public val Pen: ImageVector = stroked("Pen") {
         moveTo(4f, 20f)
         horizontalLineTo(8f)
@@ -174,6 +189,20 @@ public object PaperIcons {
             close()
         }
     }.build()
+
+    /** The pin's head, its collar and its point, alike filled or not. */
+    private val pin: PathBuilder.() -> Unit
+        get() = {
+            moveTo(9f, 3.5f)
+            horizontalLineTo(15f)
+            lineTo(14f, 9.5f)
+            lineTo(17f, 12.5f)
+            horizontalLineTo(7f)
+            lineTo(10f, 9.5f)
+            close()
+            moveTo(12f, 12.5f)
+            verticalLineTo(20.5f)
+        }
 
     private fun stroked(name: String, pathBuilder: PathBuilder.() -> Unit): ImageVector =
         ImageVector.Builder(name, 24.dp, 24.dp, 24f, 24f).apply {

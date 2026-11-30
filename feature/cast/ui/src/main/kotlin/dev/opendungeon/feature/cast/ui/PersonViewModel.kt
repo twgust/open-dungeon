@@ -91,6 +91,8 @@ class PersonViewModel(private val book: CastBook, removalsFactory: Removals.Fact
                 is PersonIntent.LearnsNow -> book.learnsNow(story, person, intent.fact)
                 is PersonIntent.Confirm -> book.confirm(story, intent.perception)
                 is PersonIntent.Dismiss -> book.dismiss(story, intent.op)
+                is PersonIntent.AddKnowledge -> book.addKnowledge(story, person, intent.knowledge)
+                is PersonIntent.Pin -> book.pin(story, person, intent.fact, intent.pinned)
                 else -> return@launch
             }
             if (outcome is Outcome.Failure) sendEffect(PersonEffect.ShowFailure(outcome.error))
