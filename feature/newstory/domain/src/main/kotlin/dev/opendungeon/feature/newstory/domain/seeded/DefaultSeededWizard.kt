@@ -6,6 +6,7 @@ import dev.opendungeon.domain.drafting.DraftingError
 import dev.opendungeon.domain.drafting.DraftingModel
 import dev.opendungeon.domain.drafting.FillBlank
 import dev.opendungeon.domain.drafting.ResolveDraftingModel
+import dev.opendungeon.domain.drafting.ResolveFillModels
 import dev.opendungeon.domain.drafting.Seed
 import dev.opendungeon.domain.drafting.SeedCast
 import dev.opendungeon.domain.drafting.WriteOpening
@@ -52,7 +53,9 @@ import kotlin.random.Random
  * Seeds are dealt from the bundled deck, shuffled, from the shelf the player picked, and a model writes
  * more for that shelf only once the deck has none left on it. Until the player sets the limits, they
  * start where the seed on screen suggests: an [opt-in][Register.optIn] shelf's seeds start explicit. A seed is dealt with its blanks empty: the player fills each from the words it came with, or their
- * own, and a model writes more words for a blank only when the player asks for them. The limits are the custom wizard's own rules ([LimitsPolicy]),
+ * own, and a model writes more words for a blank only when the player asks for them. Each ask goes to the
+ * next of the [fill models][ResolveFillModels] in turn, the drafting model first, so asking again hears
+ * another voice rather than the same model circling its first ideas. The limits are the custom wizard's own rules ([LimitsPolicy]),
  * applied to an in-memory draft that also carries everything the model writes, so beginning the story
  * is the custom wizard's [BeginStory] too.
  *
@@ -73,6 +76,7 @@ internal class DefaultSeededWizard(
     private val ids: IdGenerator,
     private val random: Random,
     drafter: ResolveDraftingModel,
+    fillModels: ResolveFillModels,
 ) : SeededWizard {
 
     private val mutableState = MutableStateFlow<SeededState?>(null)
@@ -129,6 +133,12 @@ internal class DefaultSeededWizard(
     private var drafting: DraftingModel? = null
     private var draftingKnown = false
 
+    /** The models that take turns writing words for a blank, the drafting model first. */
+    private var fillTurns: List<DraftingModel> = emptyList()
+
+    /** How many times the player asked for more words, which says whose turn is next. */
+    private var fillAsks = 0
+
     private var confirmingLeave = false
 
     /** The story began: the wizard is done, and every verb after it is ignored. */
@@ -149,6 +159,15 @@ internal class DefaultSeededWizard(
                     }
                 }
                 .collect { model -> enqueue { onDrafter(model) } }
+        }
+        scope.launch {
+            fillModels()
+                .catch { cause ->
+                    // Without the turns, words still come from the drafting model.
+                    if (cause is CancellationException || cause !is Exception) throw cause
+                    enqueue { fillTurns = emptyList() }
+                }
+                .collect { turns -> enqueue { fillTurns = turns } }
         }
     }
 
@@ -180,11 +199,11 @@ internal class DefaultSeededWizard(
         val current = seed ?: return@enqueueOn
         if (work != null) return@enqueueOn
         val shown = current.blank(blank) ?: return@enqueueOn
-        val model = drafting ?: return@enqueueOn report(WizardFailure.Drafting(DraftingError.NoModel))
+        val model = nextFillModel() ?: return@enqueueOn report(WizardFailure.Drafting(DraftingError.NoModel))
         // The model is told every word offered so far, so it writes only new ones.
         val known = suggestions[blank].orEmpty().filterNot { it.equals(shown.fill, ignoreCase = true) }
         val asked = current.with(shown.copy(unused = known, used = emptyList()))
-        launchWork(Work.Filling(blank)) { run ->
+        launchWork(Work.Filling(blank, model)) { run ->
             val written = fillBlank(asked, blank, model)
             enqueue { onFilled(run, written) }
         }
@@ -443,6 +462,13 @@ internal class DefaultSeededWizard(
         render()
     }
 
+    /** The model whose turn it is to write words for a blank, or the drafting model while there are no turns. */
+    private fun nextFillModel(): DraftingModel? {
+        val turns = fillTurns.ifEmpty { listOfNotNull(drafting) }
+        if (turns.isEmpty()) return null
+        return turns[fillAsks++ % turns.size]
+    }
+
     private suspend fun onDrafter(model: DraftingModel?) {
         drafting = model
         draftingKnown = true
@@ -558,10 +584,13 @@ internal class DefaultSeededWizard(
                     SeededStep.People, SeededStep.Making -> false
                 },
             ),
-            writer = if (writes && draftingKnown) ModelLine(model = drafting?.model?.name, writing = !idle) else null,
+            writer = if (writes && draftingKnown) ModelLine(model = writerOf(running), writing = !idle) else null,
             confirmingLeave = confirmingLeave,
         )
     }
+
+    /** The name of the model writing [running], or of the drafting model when none or it writes. */
+    private fun writerOf(running: Work?): String? = ((running as? Work.Filling)?.model ?: drafting)?.model?.name
 
     private fun suggestionsOf(seed: Seed, key: String, running: Work?): Suggestions? {
         val blank = seed.blank(key) ?: return null
@@ -598,8 +627,8 @@ internal class DefaultSeededWizard(
     private sealed class Work {
         lateinit var job: Job
 
-        /** More words for [blank]. */
-        class Filling(val blank: String) : Work()
+        /** More words for [blank], written by [model]. */
+        class Filling(val blank: String, val model: DraftingModel) : Work()
 
         /** New seeds, once the deck is used up. */
         class Replacing : Work()
@@ -631,6 +660,7 @@ public class DefaultSeededWizardFactory internal constructor(
     private val limits: LimitsPolicy,
     private val ids: IdGenerator,
     private val drafter: ResolveDraftingModel,
+    private val fillModels: ResolveFillModels,
     private val random: Random,
 ) : SeededWizard.Factory {
 
@@ -645,7 +675,20 @@ public class DefaultSeededWizardFactory internal constructor(
         limits: LimitsPolicy,
         ids: IdGenerator,
         drafter: ResolveDraftingModel,
-    ) : this(deck, writeSeeds, fillBlank, castSeed, writeOpening, beginStory, limits, ids, drafter, Random.Default)
+        fillModels: ResolveFillModels,
+    ) : this(
+        deck,
+        writeSeeds,
+        fillBlank,
+        castSeed,
+        writeOpening,
+        beginStory,
+        limits,
+        ids,
+        drafter,
+        fillModels,
+        Random.Default,
+    )
 
     override fun create(scope: CoroutineScope): SeededWizard = DefaultSeededWizard(
         scope = scope,
@@ -659,5 +702,6 @@ public class DefaultSeededWizardFactory internal constructor(
         ids = ids,
         random = random,
         drafter = drafter,
+        fillModels = fillModels,
     )
 }
