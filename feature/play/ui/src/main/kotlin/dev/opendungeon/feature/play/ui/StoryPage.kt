@@ -101,8 +101,8 @@ import kotlin.time.Duration
  * player's turn. The list is laid out from the bottom up, so it opens on the newest beat and stays there
  * while a model writes, without scrolling the reader away from an older beat they went back to.
  *
- * The turn is part of the page, not pinned under it: it shows at the page's end, with [controls] under it, only
- * when [turn] says it is the player's to play, so reading further up gives the story the whole screen.
+ * The turn is part of the page, not pinned under it: [turnBox] shows at the page's end only when [turn] says it is
+ * the player's to play, so reading further up gives the story the whole screen.
  * [room] keeps the page's end clear of whatever floats over it.
  */
 @Composable
@@ -113,7 +113,7 @@ internal fun StoryPage(
     onIntent: (PlayIntent) -> Unit,
     modifier: Modifier = Modifier,
     room: Dp = 0.dp,
-    controls: @Composable () -> Unit = {},
+    turnBox: @Composable () -> Unit = {},
 ) {
     // Asking for a beat brings the bottom back into view: the reader wants to see it arrive.
     LaunchedEffect(state.writing != null) {
@@ -131,8 +131,7 @@ internal fun StoryPage(
             item(key = TURN_KEY, contentType = TURN_KEY) {
                 Column(Modifier.fillMaxWidth()) {
                     Rule()
-                    TurnInput(state.turn, state.scene, onIntent)
-                    controls()
+                    turnBox()
                 }
             }
         }
@@ -192,7 +191,7 @@ private val BeatStyle: TextStyle
  * when the player wrote the story's own words.
  */
 @Composable
-private fun styleOf(kind: Beat.Kind, mode: TurnMode): TextStyle =
+internal fun styleOf(kind: Beat.Kind, mode: TurnMode): TextStyle =
     if (kind == Beat.Kind.Turn && mode != TurnMode.Story) BeatStyle.copy(fontStyle = FontStyle.Italic) else BeatStyle
 
 /**
@@ -475,96 +474,6 @@ private fun WandTextButton(text: String, onClick: () -> Unit) {
         Icon(PaperIcons.Wand, contentDescription = null, tint = colors.ink, modifier = Modifier.size(16.dp))
         Text(text, style = Paper.type.button, color = colors.ink)
     }
-}
-
-/**
- * The player's next turn, under the story: where it is played, then how it is meant (done, said, thought or the
- * story's own words). It waits, read-only, while a model writes.
- */
-@Composable
-private fun TurnInput(turn: TurnField, scene: SceneLine?, onIntent: (PlayIntent) -> Unit) {
-    val text = rememberEditedText(turn.text) { onIntent(PlayIntent.TypeTurn(it)) }
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        scene?.let { SceneText(it, onIntent) }
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier.horizontalScroll(rememberScrollState()),
-        ) {
-            TurnMode.entries.forEach { mode ->
-                ChoicePill(
-                    stringResource(mode.label()),
-                    picked = turn.mode == mode,
-                    onClick = { onIntent(PlayIntent.ChooseMode(mode)) },
-                    style = Paper.type.button,
-                    enabled = turn.enabled,
-                )
-            }
-        }
-        PaperField(
-            state = text,
-            label = stringResource(R.string.play_you),
-            placeholder = stringResource(turn.mode.hint()),
-            style = styleOf(Beat.Kind.Turn, turn.mode),
-            maxLength = turn.maxLength,
-            readOnly = !turn.enabled,
-            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = 120.dp)
-                .alpha(if (turn.enabled) 1f else FADED_ALPHA),
-        )
-    }
-}
-
-/**
- * Where the next turn is played: when, and who is there to see and hear it. Tapping it opens the story's people, to
- * look closer at any of them.
- */
-@Composable
-private fun SceneText(scene: SceneLine, onIntent: (PlayIntent) -> Unit) {
-    val time = scene.time
-    val names = scene.with.takeIf { it.isNotEmpty() }?.let { namesOf(it) }
-    val text = when {
-        time != null && names != null -> stringResource(R.string.play_scene_time_with, time, names)
-        time != null -> stringResource(R.string.play_scene_time_alone, time)
-        names != null -> stringResource(R.string.play_scene_with, names)
-        else -> stringResource(R.string.play_scene_alone)
-    }
-    Text(
-        text,
-        style = Paper.type.caption.copy(fontSize = 13.sp),
-        color = Paper.colors.muted,
-        modifier = Modifier
-            .heightIn(min = 32.dp)
-            .clickable(
-                onClickLabel = stringResource(R.string.play_scene_open),
-                role = Role.Button,
-                onClick = { onIntent(PlayIntent.OpenPeople) },
-            )
-            .wrapContentHeight(Alignment.CenterVertically),
-    )
-}
-
-/** "Ilse", "Ilse and Oren", "Ilse, Oren and Kael". */
-@Composable
-private fun namesOf(names: List<String>): String = if (names.size == 1) {
-    names.single()
-} else {
-    stringResource(R.string.play_scene_names, names.dropLast(1).joinToString(", "), names.last())
-}
-
-private fun TurnMode.label(): Int = when (this) {
-    TurnMode.Do -> R.string.play_mode_do
-    TurnMode.Say -> R.string.play_mode_say
-    TurnMode.Think -> R.string.play_mode_think
-    TurnMode.Story -> R.string.play_mode_story
-}
-
-private fun TurnMode.hint(): Int = when (this) {
-    TurnMode.Do -> R.string.play_you_hint
-    TurnMode.Say -> R.string.play_say_hint
-    TurnMode.Think -> R.string.play_think_hint
-    TurnMode.Story -> R.string.play_story_hint
 }
 
 /** How far a beat is dragged sideways before it counts as a swipe. */

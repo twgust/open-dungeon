@@ -234,11 +234,7 @@ private fun PlayingPage(state: PlayState, hint: Refusal?, failures: FailureMessa
                 modifier = Modifier.weight(1f),
                 room = if (floating == Floating.Stop) FLOATING_ROOM.dp else 0.dp,
             ) {
-                if (!docked) {
-                    state.guide?.let { GuideLine(it, onIntent) }
-                    StatusLine(state, hint, failures, onIntent)
-                    PlayBar(state, onIntent)
-                }
+                TurnBox(state, hint, failures, onIntent, withActions = !docked)
             }
             if (docked) {
                 state.composer?.let { NotePanel(it, onIntent) }

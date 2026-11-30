@@ -44,6 +44,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
@@ -126,44 +127,6 @@ internal fun NotePanel(composer: ComposerState, onIntent: (PlayIntent) -> Unit) 
 
 private data class NoteCopy(val label: Int, val help: Int, val hint: Int)
 
-/** The direction waiting for the next beat. Tapping it edits it; the cross takes it back. */
-@Composable
-internal fun GuideLine(guide: String, onIntent: (PlayIntent) -> Unit) {
-    val colors = Paper.colors
-    Row(
-        Modifier.fillMaxWidth().topRule().padding(start = 28.dp, end = 14.dp, top = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Row(
-            Modifier
-                .weight(1f)
-                .heightIn(min = 48.dp)
-                .clickable(
-                    onClickLabel = stringResource(R.string.play_edit_guide),
-                    role = Role.Button,
-                    onClick = { onIntent(PlayIntent.OpenGuide) },
-                ),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(stringResource(R.string.play_guide), style = Paper.type.label, color = colors.muted)
-            Text(
-                guide,
-                style = Paper.type.body.copy(fontSize = 17.sp, fontStyle = FontStyle.Italic),
-                color = colors.inkSoft,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-        GhostIconButton(
-            PaperIcons.Close,
-            stringResource(R.string.play_remove_guide),
-            onClick = { onIntent(PlayIntent.RemoveGuide) },
-            iconSize = 13,
-        )
-    }
-}
-
 /** What the line above the bar says, in order of what matters most now. */
 private sealed interface Line {
     data class Hint(val reason: Refusal) : Line
@@ -197,7 +160,14 @@ private fun lineOf(state: PlayState, hint: Refusal?): Line {
  * it takes no room.
  */
 @Composable
-internal fun StatusLine(state: PlayState, hint: Refusal?, failures: FailureMessages, onIntent: (PlayIntent) -> Unit) {
+internal fun StatusLine(
+    state: PlayState,
+    hint: Refusal?,
+    failures: FailureMessages,
+    onIntent: (PlayIntent) -> Unit,
+    start: Dp = 28.dp,
+    end: Dp = 14.dp,
+) {
     val shown = lineOf(state, hint)
     AnimatedContent(
         targetState = shown,
@@ -207,7 +177,7 @@ internal fun StatusLine(state: PlayState, hint: Refusal?, failures: FailureMessa
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = if (shown == Line.Empty) 0.dp else 48.dp)
-            .padding(start = 28.dp, end = 14.dp)
+            .padding(start = start, end = end)
             .semantics { liveRegion = LiveRegionMode.Polite },
         contentAlignment = Alignment.CenterStart,
     ) { line ->
@@ -349,17 +319,7 @@ internal fun PlayBar(state: PlayState, onIntent: (PlayIntent) -> Unit) {
             )
         }
         when (val primary = state.primary) {
-            is Primary.Advance -> Row(
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                NarrateMenu(onNarrate = { onIntent(PlayIntent.Narrate(it)) })
-                InkButton(
-                    text = stringResource(if (primary.sends) R.string.play_send else R.string.play_continue),
-                    icon = PaperIcons.Wand,
-                    onClick = { onIntent(PlayIntent.Advance) },
-                )
-            }
+            is Primary.Advance -> ContinueButton(primary.sends, onIntent)
             is Primary.Submit -> InkButton(
                 text = stringResource(primary.action.label()),
                 icon = PaperIcons.Wand.takeIf { primary.action == SubmitAction.Retry },
@@ -375,46 +335,6 @@ internal fun PlayBar(state: PlayState, onIntent: (PlayIntent) -> Unit) {
         }
     }
 }
-
-/**
- * Beside Continue, which leaves the next beat to the people in the scene: the narrator opening it instead, by what the
- * player wants it to bring.
- */
-@Composable
-private fun NarrateMenu(onNarrate: (BeatLead) -> Unit) {
-    var open by rememberSaveable { mutableStateOf(false) }
-    Box {
-        GhostTextButton(stringResource(R.string.play_narrate), onClick = { open = true })
-        DropdownMenu(
-            expanded = open,
-            onDismissRequest = { open = false },
-            shape = RoundedCornerShape(16.dp),
-            containerColor = Paper.colors.card,
-        ) {
-            NARRATED.forEach { (lead, title, note) ->
-                DropdownMenuItem(
-                    text = {
-                        Column(Modifier.padding(vertical = 6.dp)) {
-                            Text(stringResource(title), style = Paper.type.button, color = Paper.colors.ink)
-                            Text(stringResource(note), style = Paper.type.caption, color = Paper.colors.muted)
-                        }
-                    },
-                    onClick = {
-                        open = false
-                        onNarrate(lead)
-                    },
-                )
-            }
-        }
-    }
-}
-
-/** Each way the narrator can open a beat, with its title and what it does. */
-private val NARRATED = listOf(
-    Triple(BeatLead.SomethingHappens, R.string.play_narrate_happens, R.string.play_narrate_happens_note),
-    Triple(BeatLead.DescribeScene, R.string.play_narrate_describe, R.string.play_narrate_describe_note),
-    Triple(BeatLead.TimePasses, R.string.play_narrate_time, R.string.play_narrate_time_note),
-)
 
 private fun SubmitAction.label(): Int = when (this) {
     SubmitAction.AddGuide -> R.string.play_add_guide

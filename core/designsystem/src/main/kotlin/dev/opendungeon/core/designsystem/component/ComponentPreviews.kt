@@ -54,6 +54,7 @@ private fun SentenceStepPreview() = OnPaper {
         DieButton("Surprise me", onClick = {})
         NextArrow("Next", onClick = {})
         FloatingIconButton(PaperIcons.Down, "To the end", onClick = {})
+        InkSplitButton("Continue", onClick = {}, moreDescription = "More", onMore = {}, icon = PaperIcons.Wand)
         BeginButton("Begin", onClick = {})
     }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {

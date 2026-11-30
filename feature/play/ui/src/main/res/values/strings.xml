@@ -198,7 +198,14 @@
     <string name="play_assistant_field_kind">Kind</string>
     <string name="play_assistant_field_description">Description</string>
     <string name="play_assistant_field_text">Text</string>
-    <string name="play_narrate">Narrate</string>
+    <!-- Describes the narrow part of the Continue button, which opens the other ways to continue. -->
+    <string name="play_narrate">Other ways to continue</string>
+    <!-- Heads the list of ways the narrator can open the next beat, under Continue. -->
+    <string name="play_narrate_title">Let the narrator</string>
+    <!-- Describes the chip at the start of the turn field: how the turn is meant, which a tap changes. -->
+    <string name="play_mode_change">%1$s. Change how your turn is meant</string>
+    <!-- Marks the direction waiting for the next beat, above the turn. -->
+    <string name="play_guide_next">Next beat</string>
     <string name="play_narrate_happens">Something happens</string>
     <string name="play_narrate_happens_note">The narrator brings in something new</string>
     <string name="play_narrate_describe">Describe the scene</string>
