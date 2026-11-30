@@ -49,8 +49,17 @@ class BeatBudgetTest {
         assertEquals(100, short.tokensLeft(0))
         assertEquals(75, short.tokensLeft(100))
         assertEquals(0, short.tokensLeft(1_000))
-        assertFalse(short.isSpent(399))
-        assertTrue(short.isSpent(400))
+    }
+
+    @Test
+    fun `narration takes a share of a beat someone answers, by how much people talk, and all of one nobody does`() {
+        val medium = BeatBudget.of(StoryStyle.Length.Medium)
+
+        assertEquals(
+            listOf(120, 80, 50),
+            StoryStyle.Dialogue.entries.map { medium.narrationTokens(it, answer = true) },
+        )
+        assertEquals(200, medium.narrationTokens(StoryStyle.Dialogue.Rich, answer = false))
     }
 
     @Test
@@ -98,6 +107,14 @@ class BeatBudgetTest {
 
         assertEquals("\"Fine. Go away,\" she says.", Sentences.within(text, 30))
         assertEquals("“Fine. Go,” she says.", Sentences.within("“Fine. Go,” she says. She leaves.", 25))
+    }
+
+    @Test
+    fun `a cut never leaves an action open, and an action's end is a sentence's end`() {
+        val text = "*Helga sets down the cup. She stands.* \"No.\" *She leaves.*"
+
+        assertEquals("*Helga sets down the cup. She stands.*", Sentences.within(text, 40))
+        assertEquals("*Helga sets down the cup. She stands.* \"No.\"", Sentences.within(text, 50))
     }
 
     @Test

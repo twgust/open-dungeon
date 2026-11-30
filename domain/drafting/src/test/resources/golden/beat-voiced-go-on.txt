@@ -1,7 +1,0 @@
-## assistant
-Helga squints at you. [[Helga]]
-
-## user
-Helga Berg, as they said and did it: "Hm," says Helga.
-
-Go on with the beat from exactly there, briefly: tell what their words or deeds do to you and the scene, then end it as soon as the player has something to answer, or cue whoever acts next. Never write what you say or do. Write only what comes next. The beat has room for no more than 99 more words, everyone's words included.

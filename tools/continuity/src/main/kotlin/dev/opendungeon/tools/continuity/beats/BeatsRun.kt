@@ -3,9 +3,11 @@ package dev.opendungeon.tools.continuity.beats
 import dev.opendungeon.domain.context.DefaultAssembleNarration
 import dev.opendungeon.domain.context.DefaultAssemblePerspective
 import dev.opendungeon.domain.drafting.BeatAsk
+import dev.opendungeon.domain.drafting.BeatLead
 import dev.opendungeon.domain.drafting.BundledNamingGuide
 import dev.opendungeon.domain.drafting.CheckLine
 import dev.opendungeon.domain.drafting.DefaultCheckLine
+import dev.opendungeon.domain.drafting.DefaultChooseResponders
 import dev.opendungeon.domain.drafting.DefaultSpeakInCharacter
 import dev.opendungeon.domain.drafting.DefaultWriteBeat
 import dev.opendungeon.domain.drafting.DraftingModel
@@ -123,6 +125,7 @@ internal class DefaultBeatsRun(
                 recording,
                 if (plan.checkLines) RecordedCheck(DefaultCheckLine(structured), calls) else CheckLine.None,
             ),
+            DefaultChooseResponders(),
             BundledNamingGuide(),
             DefaultSentenceBuilder(),
             voicing,
@@ -132,7 +135,8 @@ internal class DefaultBeatsRun(
         return when (
             val written = writer(
                 story,
-                BeatAsk.Next(),
+                // Narrated, so a probe reads what the narration lets slip as well as what each voice says.
+                BeatAsk.Next(lead = BeatLead.SomethingHappens),
                 DraftingModel(plan.subject.model, plan.subject.tuning),
             ).last()
         ) {
@@ -264,7 +268,7 @@ internal data class BeatCall(val role: String, val prompt: String, val answer: S
             val system = messages.first().text
             val role = PLAYS.find(system)?.groupValues?.get(1)
                 ?.let { if (messages.size > 2) "$VOICE_OF$it$AGAIN" else "$VOICE_OF$it" }
-                ?: if (messages.size > 2) "narrator, going on" else "narrator"
+                ?: "narrator"
             val prompt = messages.drop(1).joinToString("\n\n") { message ->
                 val who = when (message) {
                     is ChatMessage.System -> "system"

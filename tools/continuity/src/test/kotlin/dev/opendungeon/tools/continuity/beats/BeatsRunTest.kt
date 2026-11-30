@@ -99,7 +99,7 @@ class BeatsRunTest {
         val flagged = poison.parts.single { it.flags.isNotEmpty() }
         assertEquals("Kael", flagged.speaker)
         assertTrue(poison.parts.first().private)
-        assertEquals(listOf("narrator", "voice of Kael", "narrator, going on"), poison.calls.map { it.role })
+        assertEquals(listOf("narrator", "voice of Kael"), poison.calls.map { it.role })
     }
 
     @Test
@@ -197,7 +197,7 @@ class BeatsRunTest {
             assertFalse(poison.invented)
             assertTrue(poison.rewritten)
             assertEquals(
-                listOf("narrator", "voice of Kael", "check of Kael", "voice of Kael, again", "narrator, going on"),
+                listOf("narrator", "voice of Kael", "check of Kael", "voice of Kael, again"),
                 poison.calls.map { it.role },
             )
             assertTrue(gapJudge.given.none { "## assistant" in it })

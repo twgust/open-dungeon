@@ -61,6 +61,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.Placeholder
 import androidx.compose.ui.text.PlaceholderVerticalAlign
 import androidx.compose.ui.text.TextStyle
@@ -229,7 +230,7 @@ private fun BeatText(beat: PlayBeat, onTap: () -> Unit, onSwipe: ((forward: Bool
         }
     }
     Text(
-        text = shownText(beat),
+        text = if (beat.kind == Beat.Kind.Turn) AnnotatedString(shownText(beat)) else storyText(shownText(beat)),
         style = styleOf(beat.kind, beat.mode),
         color = when {
             beat.kind != Beat.Kind.Turn -> colors.ink
@@ -307,7 +308,7 @@ private fun WritingText(writing: Writing, onStop: () -> Unit) {
         )
     } else {
         val shown = buildAnnotatedString {
-            append(words)
+            append(storyText(words))
             appendInlineContent(CARET)
         }
         Text(shown, style = BeatStyle, color = colors.ink, inlineContent = mapOf(CARET to caret()), modifier = modifier)
