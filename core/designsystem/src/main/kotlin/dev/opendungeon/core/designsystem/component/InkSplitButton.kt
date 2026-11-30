@@ -31,16 +31,18 @@ import dev.opendungeon.core.designsystem.PaperIcons
 
 /**
  * The ink pill for the page's main act, with a second, narrower part at its end that opens other ways to do it. The
- * act keeps one line whatever the text size, so the pill never breaks a word in two.
+ * act shows its [icon], its [text], or both, and keeps one line whatever the text size, so the pill never breaks a
+ * word in two. [description] names the act for those who cannot see it.
  */
 @Composable
 public fun InkSplitButton(
-    text: String,
+    description: String,
     onClick: () -> Unit,
     moreDescription: String,
     onMore: () -> Unit,
     modifier: Modifier = Modifier,
     icon: ImageVector? = null,
+    text: String? = null,
 ) {
     val colors = Paper.colors
     Row(
@@ -51,23 +53,35 @@ public fun InkSplitButton(
             Modifier
                 .heightIn(min = 52.dp)
                 .clickable(role = Role.Button, onClick = onClick)
-                .padding(start = if (icon == null) 22.dp else 18.dp, end = 14.dp),
+                .semantics { contentDescription = description }
+                .padding(
+                    start = if (icon == null ||
+                        text == null
+                    ) {
+                        22.dp
+                    } else {
+                        18.dp
+                    },
+                    end = if (text == null) 18.dp else 14.dp,
+                ),
             horizontalArrangement = Arrangement.spacedBy(9.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            icon?.let { Icon(it, contentDescription = null, tint = colors.onInk, modifier = Modifier.size(18.dp)) }
-            Text(
-                text,
-                style = TextStyle(
-                    fontFamily = Paper.type.pill.fontFamily,
-                    fontSize = 21.sp,
-                    fontStyle = FontStyle.Italic,
-                ),
-                color = colors.onInk,
-                maxLines = 1,
-                softWrap = false,
-                overflow = TextOverflow.Ellipsis,
-            )
+            icon?.let { Icon(it, contentDescription = null, tint = colors.onInk, modifier = Modifier.size(ICON_DP.dp)) }
+            if (text != null) {
+                Text(
+                    text,
+                    style = TextStyle(
+                        fontFamily = Paper.type.pill.fontFamily,
+                        fontSize = 21.sp,
+                        fontStyle = FontStyle.Italic,
+                    ),
+                    color = colors.onInk,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
         Box(Modifier.width(1.dp).height(24.dp).background(colors.onInk.copy(alpha = DIVIDER_ALPHA)))
         Box(
@@ -84,3 +98,4 @@ public fun InkSplitButton(
 }
 
 private const val DIVIDER_ALPHA = 0.3f
+private const val ICON_DP = 20

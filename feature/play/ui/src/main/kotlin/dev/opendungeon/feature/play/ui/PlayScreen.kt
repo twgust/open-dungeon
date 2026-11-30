@@ -60,9 +60,11 @@ import dev.opendungeon.core.designsystem.component.PaperSheet
 import dev.opendungeon.core.designsystem.component.SheetButton
 import dev.opendungeon.core.ui.CollectEffects
 import dev.opendungeon.domain.story.StoryId
+import dev.opendungeon.feature.play.domain.ComposerState
 import dev.opendungeon.feature.play.domain.LeaveAnswer
 import dev.opendungeon.feature.play.domain.Play
 import dev.opendungeon.feature.play.domain.PlayState
+import dev.opendungeon.feature.play.domain.Primary
 import dev.opendungeon.feature.play.domain.Refusal
 import dev.zacsweers.metrox.viewmodel.metroViewModel
 import kotlinx.coroutines.delay
@@ -221,7 +223,9 @@ private fun Header(
 private fun PlayingPage(state: PlayState, hint: Refusal?, failures: FailureMessages, onIntent: (PlayIntent) -> Unit) {
     val list = rememberLazyListState()
     val scope = rememberCoroutineScope()
-    val docked = state.composer != null
+    // A note or an edit keeps its answers docked under the page; a rewrite asks on its own sheet.
+    val rewrite = state.composer?.takeIf { it.kind == ComposerState.Kind.Reason }
+    val docked = state.composer != null && rewrite == null
     val floating = floatingOf(state, docked, away = list.isAwayFromEnd())
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
@@ -249,6 +253,7 @@ private fun PlayingPage(state: PlayState, hint: Refusal?, failures: FailureMessa
             modifier = Modifier.align(Alignment.BottomCenter),
         )
     }
+    rewrite?.let { RewriteSheet(it, canRewrite = (state.primary as? Primary.Submit)?.enabled == true, onIntent) }
     if (state.confirmingLeave) LeaveSheet(onIntent)
 }
 

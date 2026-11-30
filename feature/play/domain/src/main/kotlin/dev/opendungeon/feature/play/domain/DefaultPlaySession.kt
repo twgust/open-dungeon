@@ -299,12 +299,15 @@ internal class DefaultPlaySession(
                 val guide = open.text.trim().takeIf { canKeepGuide(current, it) } ?: return@enqueue
                 commit(before = current, after = current.copy(guide = guide).withComposer(null))
             }
-            is Composer.Reason -> {
-                val reason = open.text.trim().takeIf { it.isNotEmpty() && current.endsOnNarration() } ?: return@enqueue
-                again(current, reason)
-            }
+            // An empty direction is a fresh take on the same beat.
+            is Composer.Reason -> if (current.endsOnNarration()) again(current, open.text.trim().ifEmpty { null })
             is Composer.Edit -> saveEdit(current, open)
         }
+    }
+
+    override fun rewind() = enqueue {
+        val current = idle()?.takeIf { it.canRewind() } ?: return@enqueue
+        keep(before = current, after = current.copy(beats = current.beats.dropLast(1)), change = Status.Change.Rewound)
     }
 
     override fun deleteBeat() = enqueue {
@@ -732,6 +735,7 @@ internal class DefaultPlaySession(
             guide = shown.guide?.takeIf { open == null },
             composer = open?.let(shown::composerOf),
             retryOffered = run == null && open == null && story.endsOnNarration(),
+            rewindOffered = run == null && story.canRewind(),
             versions = versionsOf(story, idle = run == null),
             history = historyOf(story, run),
             status = statusOf(story, run),

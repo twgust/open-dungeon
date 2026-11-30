@@ -67,8 +67,8 @@ import dev.opendungeon.feature.play.domain.Status
 import dev.opendungeon.feature.play.domain.SubmitAction
 
 /**
- * A note for the model above the bar: the direction for the next beat, or what was wrong with the last.
- * An edit opens in place of its beat instead, so it never shows here.
+ * A note for the model above the bar: the direction for the next beat. An edit opens in place of its beat, and a
+ * rewrite on its own sheet, so neither shows here.
  */
 @Composable
 internal fun NotePanel(composer: ComposerState, onIntent: (PlayIntent) -> Unit) {
@@ -78,12 +78,8 @@ internal fun NotePanel(composer: ComposerState, onIntent: (PlayIntent) -> Unit) 
             R.string.play_guide_help,
             R.string.play_guide_hint,
         )
-        ComposerState.Kind.Reason -> NoteCopy(
-            R.string.play_reason_label,
-            R.string.play_reason_help,
-            R.string.play_reason_hint,
-        )
-        ComposerState.Kind.Edit -> return
+        // A rewrite asks on its own sheet, and an edit opens in place of its beat.
+        ComposerState.Kind.Reason, ComposerState.Kind.Edit -> return
     }
     val colors = Paper.colors
     // Each kind of note is its own field, so switching never carries one note's words into the other.
@@ -223,6 +219,7 @@ private fun Status.Change.label(): Int = when (this) {
     Status.Change.Stopped -> R.string.play_stopped
     Status.Change.EditSaved -> R.string.play_edit_saved
     Status.Change.BeatDeleted -> R.string.play_beat_deleted
+    Status.Change.Rewound -> R.string.play_rewound
     Status.Change.VersionShown -> R.string.play_version_shown
     Status.Change.Undone -> R.string.play_undone
     Status.Change.Redone -> R.string.play_redone

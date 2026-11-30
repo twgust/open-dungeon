@@ -32,9 +32,11 @@ sealed interface PlayIntent {
     /** Continue, or Send, with the narrator opening the next beat as [lead] says. */
     data class Narrate(val lead: BeatLead) : PlayIntent
 
-    data object Retry : PlayIntent
-
+    /** Opens the sheet for writing the last beat again, with an optional direction. */
     data object OpenReason : PlayIntent
+
+    /** Takes the last beat back, one step. */
+    data object Rewind : PlayIntent
 
     data object OpenGuide : PlayIntent
 

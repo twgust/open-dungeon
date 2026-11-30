@@ -305,11 +305,11 @@ class DefaultPlaySessionTest {
     }
 
     @Test
-    fun `retry with a reason waits for the reason and passes it on`() = test { session, _ ->
+    fun `writing it again takes a direction and passes it on`() = test { session, _ ->
         session.openReason()
         val open = session.playing
         assertEquals(ComposerState(ComposerState.Kind.Reason, "", Story.MAX_NOTE_LENGTH), open.composer)
-        assertEquals(Primary.Submit(SubmitAction.Retry, enabled = false), open.primary)
+        assertEquals(Primary.Submit(SubmitAction.Retry, enabled = true), open.primary)
         assertEquals(Secondary.Cancel, open.secondary)
         assertEquals(
             listOf(PlayBeat.Look.Faded, PlayBeat.Look.Faded, PlayBeat.Look.Plain),
@@ -317,14 +317,19 @@ class DefaultPlaySessionTest {
         )
         assertFalse(open.retryOffered)
 
+        session.typeNote(" Lisa answers directly, only dialogue. ")
+        session.submit()
+        assertEquals(BeatAsk.Again(guide = null, reason = "Lisa answers directly, only dialogue."), beats.last.ask)
+        assertNull(session.playing.composer)
+    }
+
+    @Test
+    fun `writing it again with no direction is a fresh take`() = test { session, _ ->
+        session.openReason()
         session.typeNote("   ")
         session.submit()
-        assertTrue(beats.runs.isEmpty())
 
-        session.typeNote(" Too neat. ")
-        assertEquals(Primary.Submit(SubmitAction.Retry, enabled = true), session.playing.primary)
-        session.submit()
-        assertEquals(BeatAsk.Again(guide = null, reason = "Too neat."), beats.last.ask)
+        assertEquals(BeatAsk.Again(guide = null, reason = null), beats.last.ask)
         assertNull(session.playing.composer)
     }
 

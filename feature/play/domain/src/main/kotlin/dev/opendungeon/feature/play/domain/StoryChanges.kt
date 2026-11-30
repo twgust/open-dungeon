@@ -25,3 +25,6 @@ internal fun Story.editChanges(edit: Composer.Edit): Boolean =
 
 /** An emptied beat is removed, except the only one: a story always has a beat. */
 internal fun Story.canSave(edit: Composer.Edit): Boolean = edit.text.isNotBlank() || beats.size > 1
+
+/** Rewinding takes the last beat back while nothing else is open, and never the only beat. */
+internal fun Story.canRewind(): Boolean = unsent.composer == null && beats.size > 1

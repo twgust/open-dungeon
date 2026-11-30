@@ -38,8 +38,10 @@ public data class PlayState(
     val guide: String?,
     /** The note or edit the player has open. An edit shows in place of its beat, a note above the bar. */
     val composer: ComposerState?,
-    /** Retry and Retry with a reason are offered under the last beat. */
+    /** Retry is offered under the last beat. */
     val retryOffered: Boolean,
+    /** Rewinding, taking the last beat back, is offered beside Continue. */
+    val rewindOffered: Boolean = false,
     /** The last beat's versions, to look through, when it was written more than once and can be looked through now. */
     val versions: Versions? = null,
     /** Whether the latest change can be taken back, and the latest taken back made again. */
@@ -161,6 +163,9 @@ public sealed interface Status {
         Stopped,
         EditSaved,
         BeatDeleted,
+
+        /** The last beat was taken back by rewinding. */
+        Rewound,
 
         /** Another version of the last beat shows. */
         VersionShown,
