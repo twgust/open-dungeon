@@ -51,7 +51,7 @@ public class DefaultWriteOpening(
             when (event) {
                 is TextEvent.Delta -> {
                     written.append(event.text)
-                    val addition = Continuation.of(draft.opening, written.toString())
+                    val addition = Continuation.of(draft.opening, Paragraphs.of(written.toString()))
                     // Whitespace arrives on its own now and then; only text worth showing is reported.
                     if (addition.isNotBlank() && addition != shown) {
                         shown = addition
@@ -60,7 +60,7 @@ public class DefaultWriteOpening(
                 }
                 is TextEvent.Reasoning -> Unit
                 is TextEvent.Completed -> {
-                    val addition = Continuation.of(draft.opening, written.toString())
+                    val addition = Continuation.of(draft.opening, Paragraphs.of(written.toString()))
                     emit(
                         if (addition.isBlank()) {
                             WritingProgress.Failed(DraftingError.Unusable)
