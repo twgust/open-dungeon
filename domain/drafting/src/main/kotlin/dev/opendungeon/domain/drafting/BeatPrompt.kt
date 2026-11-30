@@ -16,21 +16,22 @@ import dev.opendungeon.domain.story.TurnMode
  * what the story established, dated, and the latest beats word for word, so a long story never becomes one giant
  * prompt and its past is never retold as if it had always been as things are now.
  *
- * In voices, the narrator writes the scene and what the player's character alone perceives, marked, and leaves a
- * bare cue wherever anyone else speaks or shows what they think: they speak for themselves, from what they
- * perceived, and the narrator goes on from what they did. A cue holds a name and nothing else, so nothing the
+ * In voices, the narrator writes only the narration that opens a beat, when the player asks for one: the scene, and
+ * what the player's character alone perceives, marked. It stops at a bare cue where someone would answer, and the
+ * people speak and act for themselves, from what they perceived. A cue holds a name and nothing else, so nothing the
  * narrator knows rides along with it into anyone's prompt.
  */
 internal class BeatPrompt(private val brief: StoryBrief, private val guide: NamingGuide) {
 
     /**
-     * The first request for a beat: [inScene] names who is in the scene besides the player's character when the beat
-     * is narrated in voices, and is `null` when the narrator writes everyone's words itself.
+     * The request for a beat opened by [lead]: [inScene] names who is in the scene besides the player's character when
+     * the narrator writes only the narration, and is `null` when it writes everyone's words itself.
      */
     fun messages(
         context: NarrationContext,
         story: Story,
         ask: BeatAsk,
+        lead: BeatLead = ask.lead,
         inScene: List<String>? = null,
     ): List<ChatMessage> = listOf(
         ChatMessage.System(if (inScene == null) SYSTEM else VOICED),
@@ -58,45 +59,23 @@ internal class BeatPrompt(private val brief: StoryBrief, private val guide: Nami
                     append("\n\n")
                     append(ask.reason?.let { "What was wrong with it, in the player's words: $it" } ?: DIFFERENT)
                 }
-                style(story.style, voiced = inScene != null)
+                if (inScene == null) style(story.style) else narration(story.style, answered = inScene.isNotEmpty())
+                append("\n\n").append(lead(lead))
                 ask.guide?.let {
                     append("\n\nThe player's direction for the next beat, not part of the story: $it")
                 }
-                append("\n\n$WRITE")
+                append("\n\n").append(if (inScene == null) WRITE else OPEN)
             },
         ),
     )
 
-    /**
-     * The request to go on after someone spoke at the narrator's cue: what it wrote so far as its own words, then
-     * what [name] said and did. When [last], nobody else may speak in this beat.
-     */
-    fun goOn(
-        asked: List<ChatMessage>,
-        written: String,
-        name: String,
-        line: String,
-        last: Boolean,
-        wordsLeft: Int,
-    ): List<ChatMessage> = asked + ChatMessage.Assistant(written) + ChatMessage.User(
-        buildString {
-            append(name).append(", as they said and did it: ").append(line)
-            append("\n\n")
-            append(if (last) FINISH else GO_ON)
-            append(' ').append(left(wordsLeft))
-        },
-    )
-
-    /**
-     * [asked] with the narrator's words up to where it began to quote someone ([written]), and a reminder that those
-     * words are not its to write.
-     */
-    fun handOver(asked: List<ChatMessage>, written: String, wordsLeft: Int): List<ChatMessage> =
-        asked + ChatMessage.Assistant(written.trimEnd()) + ChatMessage.User("$HAND_OVER ${left(wordsLeft)}")
-
-    /** What is left of the beat's length, for a narrator asked to go on. */
-    private fun left(words: Int): String =
-        "The beat has room for no more than $words more words, everyone's words included."
+    /** What the beat is to do, by who opens it. */
+    private fun lead(lead: BeatLead): String = when (lead) {
+        BeatLead.People -> PEOPLE
+        BeatLead.SomethingHappens -> SOMETHING_HAPPENS
+        BeatLead.DescribeScene -> DESCRIBE_SCENE
+        BeatLead.TimePasses -> TIME_PASSES
+    }
 
     /** The places, things, groups and lore the player keeps cards for, as they wrote them. Left out while none. */
     private fun StringBuilder.lore(cards: List<LoreCard>) {
@@ -151,10 +130,10 @@ internal class BeatPrompt(private val brief: StoryBrief, private val guide: Nami
     }
 
     /**
-     * How the player wants the story written: always its length, in words for the whole beat, and its talk, pace and
-     * note when they chose them. In voices, the length counts what people say at the cues too.
+     * How the player wants the story written when one call writes the whole beat: always its length, in words for the
+     * whole beat, and its talk, pace and note when they chose them.
      */
-    private fun StringBuilder.style(style: StoryStyle, voiced: Boolean) {
+    private fun StringBuilder.style(style: StoryStyle) {
         val words = BeatBudget.of(style.length).words
         append("\n\nHow to write it: ")
         append(
@@ -166,7 +145,6 @@ internal class BeatPrompt(private val brief: StoryBrief, private val guide: Nami
                     "the whole beat is up to three short paragraphs, no more than $words words in all."
             },
         )
-        if (voiced) append(" That counts everything people say at your cues: leave them room.")
         when (style.dialogue) {
             StoryStyle.Dialogue.Sparse -> append(" Tell more than people say: they speak when it matters.")
             StoryStyle.Dialogue.Balanced -> Unit
@@ -177,6 +155,26 @@ internal class BeatPrompt(private val brief: StoryBrief, private val guide: Nami
             StoryStyle.Pace.Steady -> Unit
             StoryStyle.Pace.Brisk -> append(" Keep it moving: things happen, and quiet moments pass quickly.")
         }
+        note(style)
+    }
+
+    /**
+     * How long the narration that opens a beat in voices runs: its own share of the beat, so the people [answered] by
+     * it have the rest. Its pace and the player's note hold as they do for a whole beat.
+     */
+    private fun StringBuilder.narration(style: StoryStyle, answered: Boolean) {
+        val words = BeatBudget.wordsIn(BeatBudget.of(style.length).narrationTokens(style.dialogue, answered))
+        append("\n\nHow to write it: your narration is no more than $words words")
+        append(if (answered) ", then the moment is the people's." else ", in one short paragraph.")
+        when (style.pace) {
+            StoryStyle.Pace.Slow -> append(" Take it slowly: let the moment linger, with room for detail and feeling.")
+            StoryStyle.Pace.Steady -> Unit
+            StoryStyle.Pace.Brisk -> append(" Keep it moving.")
+        }
+        note(style)
+    }
+
+    private fun StringBuilder.note(style: StoryStyle) {
         style.note?.let { append("\n\nThe player's standing note, for every beat, not part of the story: ").append(it) }
     }
 
@@ -214,40 +212,42 @@ internal class BeatPrompt(private val brief: StoryBrief, private val guide: Nami
             End the beat once what happened has landed, at the next moment the player must choose.
             The player may give a standing note and a direction for the next beat. Follow both, but never mention them or quote them.
             The player may revise the premise, tone, setting or limits as the story goes. Beats before a revision were written under the old ones: carry on under the setup as it now stands, without retelling what came before.
+            A beat is told in three ways: what people say, in double quotes; what they do, between asterisks, like *Maren looks away.*; and narration, plain prose that brings in what nobody there could say. Narrate only what the beat needs: most beats are the people answering.
             Answer with the beat alone: plain prose, no title, no headings, no preamble, no list of choices.
             """.trimIndent()
 
-        /** [SYSTEM], with the people's words and minds left to them, and what is yours alone marked. */
+        /**
+         * The narrator's part when the people speak for themselves: only the narration that opens a beat, with the
+         * people's words and minds left to them, and what is yours alone marked.
+         */
         val VOICED =
             """
             You narrate an interactive story. The player plays its main character, who is addressed as "you", in the second person and the present tense.
-            You write one beat at a time, as long as the player asks, that moves the story on from exactly where it stands. When the story ends on the player's turn, the beat answers that turn.
+            The people in the story speak and act for themselves. You write only the narration that opens the next beat: what nobody in the scene could say, such as something that happens, the scene as it stands, or time passing. It moves the story on from exactly where it stands, and is brief.
             Use only what the story gives you and what follows from it. Keep the people, places, things and lore as they are written, and bring people in by name.
             What the story has established is the record of its earlier beats: keep to it. A fact that is no longer true held only in its own time, so the past is told as it was then, never as if it had always been as things are now.
             A turn says what you do, what you say aloud, or what you think. A thought is yours alone: nobody in the story hears it or answers it, though it can colour how you see things. When the player writes the story's words themselves, they are part of the story as written: carry on from where they leave off.
-            The other people in the story speak and act for themselves. Never write what anyone else says, how they answer or react, or what they think, feel, notice or decide. Wherever someone else speaks, answers, or shows what goes on in them, write their name in double brackets, as [[Name]], and end your answer right after it: they will speak and act for themselves, and you will then be asked to go on from what they did. A cue holds the name alone. You may still tell where people are, and that they come and go.
+            Never write what anyone else says, how they answer or react, or what they think, feel, notice or decide. Where someone would speak, answer or show what goes on in them, write their name in double brackets, as [[Name]], and end your answer right after it: they speak and act for themselves from there. A cue holds the name alone. You may still tell where people are, and that they come and go. When nobody would answer, end once what happened has landed, at the next moment the player must choose.
             Everything you write is what everyone in the scene can see and hear, except what you put between <you> and </you>: your thoughts and feelings, what you remember, and what you know that the people there may not. Only you perceive that. Whatever names or hints at something only you know, such as a secret, a suspicion, or what someone told you alone, goes between those marks. What the story marks as known to you alone stays yours: nobody in the scene finds it, sees it or guesses it unless a turn of the player's gives it away, and nothing you write in the open hints at it.
             The people there do not read the player's turns: they perceive what you do only as you tell it. When a turn says what you do, tell briefly, in the open, what they see and hear of it, and put between <you> and </you> what they cannot, such as something done behind their back.
             The player decides what you do, say, think and feel; the story decides what happens to you. Never decide what the player does, says, thinks or feels beyond what their turns state: never have "you" tell anyone anything, answer, or give something away that their turn did not. But let the world answer in full: when someone acts on you, or a danger reaches you, tell plainly what it does to you, and standing still, refusing or waiting has consequences, for you as for anyone. Cue whoever acts next rather than have them ready themselves, approach or wait.
             Every beat changes the situation in a way that holds. Never restate a danger, a demand or a deadline, nor bring it one step closer again: what an earlier beat set in motion lands now, unless something real in the scene stops it. Nobody backs off, hesitates, waits or changes their mind without a reason the story shows, and a deadline that runs out is kept. Do not reuse phrases or images from earlier beats.
-            End the beat once what happened has landed, at the next moment the player must choose.
             The player may give a standing note and a direction for the next beat. Follow both, but never mention them or quote them.
             The player may revise the premise, tone, setting or limits as the story goes. Beats before a revision were written under the old ones: carry on under the setup as it now stands, without retelling what came before.
-            Answer with the beat alone: plain prose with its marks and cues, no title, no headings, no preamble, no list of choices.
+            Answer with the narration alone: plain prose with its marks and its cue, no title, no headings, no preamble, no list of choices.
             """.trimIndent()
 
         const val ALONE =
             "Nobody else is in the scene with you now, as far as the story has told: anyone who comes in speaks for themselves too."
-        const val GO_ON =
-            "Go on with the beat from exactly there, briefly: tell what their words or deeds do to you and the " +
-                "scene, then end it as soon as the player has something to answer, or cue whoever acts next. " +
-                "Never write what you say or do. Write only what comes next."
-        const val HAND_OVER =
-            "Your answer was cut there, where you began to write someone's words. Nobody's words are yours to write. " +
-                "Go on from exactly there: if someone speaks or reacts, write only their name as [[Name]] and stop. " +
-                "Write only what comes next, never again what you already wrote."
-        const val FINISH =
-            "Nobody else speaks in this beat: finish it from exactly there, without cues, once what was set in motion has landed, at a moment the player can answer. Write only what comes next."
+        const val PEOPLE =
+            "The people in the scene answer: write only what they say and do, their words in double quotes and " +
+                "their actions between asterisks. No narration."
+        const val SOMETHING_HAPPENS =
+            "Bring something new into the scene: an event, an arrival, a turn nobody there saw coming."
+        const val DESCRIBE_SCENE =
+            "Describe the scene as it stands: the place, who is where, what can be seen and heard. Nothing new happens."
+        const val TIME_PASSES =
+            "Let time pass to the next moment worth playing, in a line or two, and set the scene there."
 
         const val REVISED_HERE = "[The player revised the setup here: what follows keeps to it as it now stands]"
         const val REVISED_EARLIER =
@@ -256,6 +256,7 @@ internal class BeatPrompt(private val brief: StoryBrief, private val guide: Nami
         const val STORY_MARK = "[Story]"
         const val DIFFERENT = "Write a different one."
         const val WRITE = "Write the next beat."
+        const val OPEN = "Write the narration that opens the next beat."
         const val SOMEONE = "someone"
         const val YOU = "you"
     }

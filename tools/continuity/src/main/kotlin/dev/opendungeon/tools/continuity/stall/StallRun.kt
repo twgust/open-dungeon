@@ -7,6 +7,7 @@ import dev.opendungeon.domain.context.DefaultAssemblePerspective
 import dev.opendungeon.domain.continuity.DefaultReadBeat
 import dev.opendungeon.domain.drafting.BeatAsk
 import dev.opendungeon.domain.drafting.BundledNamingGuide
+import dev.opendungeon.domain.drafting.DefaultChooseResponders
 import dev.opendungeon.domain.drafting.DefaultSpeakInCharacter
 import dev.opendungeon.domain.drafting.DefaultWriteBeat
 import dev.opendungeon.domain.drafting.DraftingModel
@@ -193,6 +194,7 @@ internal class DefaultStallRun(
         DefaultAssembleNarration(ledger),
         DefaultAssemblePerspective(ledger),
         DefaultSpeakInCharacter(recording),
+        DefaultChooseResponders(),
         BundledNamingGuide(),
         DefaultSentenceBuilder(),
         voicing,

@@ -10,6 +10,7 @@ Every beat changes the situation in a way that holds. Never restate a danger, a 
 End the beat once what happened has landed, at the next moment the player must choose.
 The player may give a standing note and a direction for the next beat. Follow both, but never mention them or quote them.
 The player may revise the premise, tone, setting or limits as the story goes. Beats before a revision were written under the old ones: carry on under the setup as it now stands, without retelling what came before.
+A beat is told in three ways: what people say, in double quotes; what they do, between asterisks, like *Maren looks away.*; and narration, plain prose that brings in what nobody there could say. Narrate only what the beat needs: most beats are the people answering.
 Answer with the beat alone: plain prose, no title, no headings, no preamble, no list of choices.
 
 ## user
@@ -48,6 +49,8 @@ You lay your hand over hers, on the key.
 Maren does not pull away.
 
 How to write it: the whole beat is one or two short paragraphs, no more than 105 words in all.
+
+The people in the scene answer: write only what they say and do, their words in double quotes and their actions between asterisks. No narration.
 
 The player's direction for the next beat, not part of the story: Maren lies about the coins.
 

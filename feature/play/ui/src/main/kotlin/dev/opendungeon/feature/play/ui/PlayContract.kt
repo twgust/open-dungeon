@@ -2,6 +2,7 @@ package dev.opendungeon.feature.play.ui
 
 import dev.opendungeon.domain.assistant.AssistantState
 import dev.opendungeon.domain.assistant.ProposalId
+import dev.opendungeon.domain.drafting.BeatLead
 import dev.opendungeon.domain.story.BeatId
 import dev.opendungeon.domain.story.SetupRevision
 import dev.opendungeon.domain.story.StoryId
@@ -27,6 +28,9 @@ sealed interface PlayIntent {
 
     /** Continue, or Send when a turn is typed. */
     data object Advance : PlayIntent
+
+    /** Continue, or Send, with the narrator opening the next beat as [lead] says. */
+    data class Narrate(val lead: BeatLead) : PlayIntent
 
     data object Retry : PlayIntent
 

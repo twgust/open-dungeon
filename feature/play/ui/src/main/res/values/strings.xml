@@ -198,4 +198,11 @@
     <string name="play_assistant_field_kind">Kind</string>
     <string name="play_assistant_field_description">Description</string>
     <string name="play_assistant_field_text">Text</string>
+    <string name="play_narrate">Narrate</string>
+    <string name="play_narrate_happens">Something happens</string>
+    <string name="play_narrate_happens_note">The narrator brings in something new</string>
+    <string name="play_narrate_describe">Describe the scene</string>
+    <string name="play_narrate_describe_note">Where you are, as it stands</string>
+    <string name="play_narrate_time">Time passes</string>
+    <string name="play_narrate_time_note">On to the next moment worth playing</string>
 </resources>

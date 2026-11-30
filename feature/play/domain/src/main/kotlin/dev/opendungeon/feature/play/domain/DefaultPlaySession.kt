@@ -9,6 +9,7 @@ import dev.opendungeon.domain.context.RecapStory
 import dev.opendungeon.domain.context.Scene
 import dev.opendungeon.domain.continuity.KeepLedger
 import dev.opendungeon.domain.drafting.BeatAsk
+import dev.opendungeon.domain.drafting.BeatLead
 import dev.opendungeon.domain.drafting.DraftingError
 import dev.opendungeon.domain.drafting.DraftingModel
 import dev.opendungeon.domain.drafting.ResolveStoryModels
@@ -120,6 +121,9 @@ internal class DefaultPlaySession(
     private val redoable = ArrayDeque<Step>()
 
     private var confirmingLeave = false
+
+    /** Who opened the latest beat asked for, so writing it again opens it the same way. */
+    private var lead: BeatLead = BeatLead.People
 
     /** Where the story stood when the player left it, shown on return until put away or the story moves on. */
     private var recap: Recap? = null
@@ -245,7 +249,12 @@ internal class DefaultPlaySession(
 
     override fun advance() = enqueue {
         val current = idle()?.takeIf { it.unsent.composer == null } ?: return@enqueue
-        next(current)
+        next(current, BeatLead.People)
+    }
+
+    override fun narrate(lead: BeatLead) = enqueue {
+        val current = idle()?.takeIf { it.unsent.composer == null } ?: return@enqueue
+        next(current, lead)
     }
 
     override fun retry() = enqueue {
@@ -391,7 +400,7 @@ internal class DefaultPlaySession(
         val failed = aftermath as? Aftermath.Failed ?: return@enqueue
         val current = idle() ?: return@enqueue
         when (val ask = failed.ask) {
-            is BeatAsk.Next -> next(current)
+            is BeatAsk.Next -> next(current, ask.lead)
             is BeatAsk.Again -> if (current.endsOnNarration()) again(current, ask.reason)
         }
     }
@@ -433,18 +442,22 @@ internal class DefaultPlaySession(
         outcomeChannel.send(PlayOutcome.Left)
     }
 
-    /** The beat after the last one, after the player's turn when they typed one, with their direction. */
-    private suspend fun next(current: Story) {
+    /**
+     * The beat after the last one, opened by [lead], after the player's turn when they typed one, with their
+     * direction.
+     */
+    private suspend fun next(current: Story, lead: BeatLead) {
+        this.lead = lead
         val turn = current.unsent.turn.trim()
         val beats = if (turn.isEmpty()) current.beats else current.beats + current.unsent.asBeat(BeatId(ids.next()))
         val shown = current.copy(beats = beats, guide = null, unsent = current.unsent.copy(turn = ""))
-        startWriting(BeatAsk.Next(guide = current.guide), from = current, shown = shown)
+        startWriting(BeatAsk.Next(guide = current.guide, lead = lead), from = current, shown = shown)
     }
 
     /** The last beat again, for [reason] when the player gave one, with their direction. */
     private suspend fun again(current: Story, reason: String?) {
         val shown = current.copy(guide = null).withComposer(null)
-        startWriting(BeatAsk.Again(guide = current.guide, reason = reason), from = current, shown = shown)
+        startWriting(BeatAsk.Again(guide = current.guide, reason = reason, lead = lead), from = current, shown = shown)
     }
 
     private suspend fun saveEdit(current: Story, edit: Composer.Edit) {
