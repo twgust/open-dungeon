@@ -56,6 +56,24 @@ internal object VoicePrompt {
     }
 
     /**
+     * The ask to write a part again, after a [CheckLine] found it claiming what the cue kept from them: what it
+     * claimed, quoted, and how to write the gap instead.
+     */
+    fun again(cue: Cue, claims: List<Overreach>): String {
+        val view = cue.perspective
+        val name = view.self.name ?: view.self.role ?: SOMEONE
+        return buildString {
+            append("That part has ").append(name).append(" claim to know what nothing they saw or heard gave them:")
+            claims.forEach { append("\n- \"").append(it.quote).append("\": ").append(it.about) }
+            append("\n\nWrite ").append(name).append("'s part again, from what they were given alone. Where they ")
+            append("lack something, they say they do not know, ask, or guess aloud and make plain it is a guess. ")
+            append("Change only what is listed: keep everything else they know, were told or saw, and keep the ")
+            append("point of what they meant to say. Do not bring a listed claim back in their actions or in what ")
+            append("they notice. Answer with the part alone.")
+        }
+    }
+
+    /**
      * Their part as written, on one line, without any mark a narrator uses, cut at [SpeakInCharacter.MAX_LINE]. Quotes
      * stay: a part that is all quoted is a line of speech, and goes into the prose as one.
      */

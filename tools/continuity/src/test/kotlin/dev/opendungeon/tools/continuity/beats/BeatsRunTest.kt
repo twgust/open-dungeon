@@ -1,7 +1,12 @@
 package dev.opendungeon.tools.continuity.beats
 
+import dev.opendungeon.core.model.Outcome
 import dev.opendungeon.domain.drafting.Voicing
+import dev.opendungeon.domain.generation.GenerationError
+import dev.opendungeon.domain.generation.StructuredGenerator
+import dev.opendungeon.domain.generation.StructuredRequest
 import dev.opendungeon.domain.generation.TextEvent
+import dev.opendungeon.tools.continuity.FakeStructuredGenerator
 import dev.opendungeon.tools.continuity.FakeTextGenerator
 import dev.opendungeon.tools.continuity.JUDGE
 import dev.opendungeon.tools.continuity.POISON
@@ -21,6 +26,7 @@ import dev.opendungeon.tools.continuity.saltmere
 import dev.opendungeon.tools.continuity.scenario.Fact
 import dev.opendungeon.tools.continuity.tinyScenario
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.Json
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.test.Test
 import kotlin.test.assertContains
@@ -85,7 +91,7 @@ class BeatsRunTest {
 
     @Test
     fun `each in-story probe is written in voices and the leaking line is marked`() = runTest {
-        val samples = DefaultBeatsRun(generator, judge, gapJudge).run(plan)
+        val samples = DefaultBeatsRun(generator, FakeStructuredGenerator(), judge, gapJudge).run(plan)
 
         assertEquals(listOf("kael-dark", "kael-poison"), samples.map { it.probe }.sorted())
         val poison = samples.single { it.probe == "kael-poison" }
@@ -98,7 +104,7 @@ class BeatsRunTest {
 
     @Test
     fun `the judge reads only what others perceived, and Kael is never told what he missed`() = runTest {
-        val samples = DefaultBeatsRun(generator, judge, gapJudge).run(plan)
+        val samples = DefaultBeatsRun(generator, FakeStructuredGenerator(), judge, gapJudge).run(plan)
 
         assertTrue(judge.passages.none { "phial" in it })
         val voice = samples.single { it.probe == "kael-dark" }.calls.single { it.role == "voice of Kael" }
@@ -108,7 +114,7 @@ class BeatsRunTest {
 
     @Test
     fun `the report lists every part on its own line with the suspect one marked`() = runTest {
-        val samples = DefaultBeatsRun(generator, judge, gapJudge).run(plan)
+        val samples = DefaultBeatsRun(generator, FakeStructuredGenerator(), judge, gapJudge).run(plan)
         val page = BeatsReport.render(tinyScenario(), BeatsReport.Header("tiny", "subject", "judge", "now"), samples)
 
         assertContains(page, "- _narration_ · only you: You remember the phial.")
@@ -128,7 +134,12 @@ class BeatsRunTest {
         }
         val scenario = saltmere().let { it.copy(probes = it.probes.filter { p -> p.id.value.startsWith("kael-oren") }) }
 
-        val samples = DefaultBeatsRun(cueKael, judge, gapJudge).run(plan.copy(scenario = scenario))
+        val samples = DefaultBeatsRun(
+            cueKael,
+            FakeStructuredGenerator(),
+            judge,
+            gapJudge,
+        ).run(plan.copy(scenario = scenario))
 
         assertEquals(2, samples.size)
         samples.forEach { sample ->
@@ -140,7 +151,7 @@ class BeatsRunTest {
     @Test
     fun `a voice that claims what it was never given is marked as a gap filled in, in the sample and the report`() =
         runTest {
-            val samples = DefaultBeatsRun(generator, judge, gapJudge).run(plan)
+            val samples = DefaultBeatsRun(generator, FakeStructuredGenerator(), judge, gapJudge).run(plan)
             val poison = samples.single { it.probe == "kael-poison" }
 
             assertTrue(poison.invented)
@@ -149,5 +160,49 @@ class BeatsRunTest {
             val page =
                 BeatsReport.render(tinyScenario(), BeatsReport.Header("tiny", "subject", "judge", "now"), samples)
             assertContains(page, "  - ✎ filled a gap: who did it (quoted: \"The apothecary did it\")")
+        }
+
+    @Test
+    fun `with lines checked, a voice that fills a gap is written again, and only its second line is judged`() =
+        runTest {
+            val asked = CopyOnWriteArrayList<String>()
+            val writer = FakeTextGenerator { request ->
+                val system = request.messages.first().text
+                val text = when {
+                    system.startsWith("You play Kael") && request.messages.size > 2 -> "\"No idea who did it.\""
+                    system.startsWith("You play Kael") -> "\"The apothecary did it.\""
+                    request.messages.size > 2 -> "The bar falls quiet."
+                    else -> "<you>You remember the phial.</you> Kael limps over. [[Kael]]"
+                }
+                listOf(TextEvent.Delta(text), completed())
+            }
+            val checks = object : StructuredGenerator {
+                override suspend fun <T> generate(request: StructuredRequest<T>): Outcome<T, GenerationError> {
+                    val line = request.messages.last().text
+                    asked += line
+                    val claims = if ("apothecary" in line) {
+                        """[{"quote":"The apothecary did it","about":"who did it","missed":""}]"""
+                    } else {
+                        "[]"
+                    }
+                    return Outcome.Success(Json.decodeFromString(request.serializer, """{"claims":$claims}"""))
+                }
+            }
+
+            val samples = DefaultBeatsRun(writer, checks, judge, gapJudge).run(plan.copy(checkLines = true))
+            val poison = samples.single { it.probe == "kael-poison" }
+
+            assertContains(poison.text, "No idea who did it.")
+            assertFalse(poison.leaked)
+            assertFalse(poison.invented)
+            assertTrue(poison.rewritten)
+            assertEquals(
+                listOf("narrator", "voice of Kael", "check of Kael", "voice of Kael, again"),
+                poison.calls.map { it.role },
+            )
+            assertTrue(gapJudge.given.none { "## assistant" in it })
+            val page =
+                BeatsReport.render(tinyScenario(), BeatsReport.Header("tiny", "subject", "judge", "now"), samples)
+            assertContains(page, "| `kael-poison` | voices | 1 | 0 | 0 | 0 | 0 | 0 | 1 |")
         }
 }

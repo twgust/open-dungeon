@@ -1,5 +1,6 @@
 package dev.opendungeon.domain.drafting
 
+import dev.opendungeon.core.model.Outcome
 import dev.opendungeon.domain.context.DefaultAssembleNarration
 import dev.opendungeon.domain.context.DefaultAssemblePerspective
 import dev.opendungeon.domain.generation.ChatMessage
@@ -155,19 +156,43 @@ class VoicedWriteBeatTest {
         ),
     )
 
-    private fun writer(stage: Stage) = DefaultWriteBeat(
+    private fun writer(stage: Stage, check: CheckLine = CheckLine.None) = DefaultWriteBeat(
         stage,
         DefaultAssembleNarration(ledgers),
         DefaultAssemblePerspective(ledgers),
-        DefaultSpeakInCharacter(stage),
+        DefaultSpeakInCharacter(stage, check),
         DefaultChooseResponders(),
         BundledNamingGuide(),
         DefaultSentenceBuilder(),
         Voicing.EachPerson,
     )
 
-    private suspend fun written(stage: Stage, story: Story = this.story, ask: BeatAsk = BeatAsk.Next()) =
-        writer(stage)(story, ask, drafter).toList()
+    private suspend fun written(
+        stage: Stage,
+        story: Story = this.story,
+        ask: BeatAsk = BeatAsk.Next(),
+        check: CheckLine = CheckLine.None,
+    ) = writer(stage, check)(story, ask, drafter).toList()
+
+    /** Finds Helga claiming who broke the fence, which nothing she perceived told her; keeps what it read. */
+    private class FenceCheck : CheckLine {
+        val read = mutableListOf<Pair<Cue, String>>()
+
+        override suspend fun invoke(cue: Cue, line: String, model: DraftingModel): LineCheck {
+            read += cue to line
+            return if ("Pip broke" in line) {
+                LineCheck.Overreaches(listOf(Overreach("Pip broke your fence", "who broke the fence")))
+            } else {
+                LineCheck.Fine
+            }
+        }
+    }
+
+    private fun fenceStage(vararg lines: List<TextEvent>) = Stage(
+        narrator = listOf(said("Helga squints at you. [[Helga]]"), said("")),
+        voices = emptyMap(),
+        lines = mapOf("Helga Berg" to lines.toList()),
+    )
 
     private fun List<ChatMessage>.user(): String = filterIsInstance<ChatMessage.User>().first().text
 
@@ -455,5 +480,83 @@ class VoicedWriteBeatTest {
 
         assertGolden("beat-voiced", stage.narrated.single().messages.transcript())
         assertGolden("voice", stage.voiced.getValue("Helga Berg").single().messages.transcript())
+    }
+
+    @Test
+    fun `a line that claims what its speaker never perceived is written once more, told what it claimed`() = runTest {
+        val stage = fenceStage(
+            said("\"Pip broke your fence, I heard.\"", cost = "0.002"),
+            said("\"Someone broke your fence. Couldn't say who.\"", cost = "0.001"),
+        )
+        val check = FenceCheck()
+
+        val done = assertIs<WritingProgress.Written>(written(stage, check = check).last())
+
+        assertTrue("Couldn't say who." in done.text)
+        assertFalse("Pip broke" in done.text)
+        assertEquals(BigDecimal("0.003"), done.cost)
+        val (first, again) = stage.voiced.getValue("Helga Berg")
+        assertEquals(first.messages, again.messages.take(2))
+        assertEquals("\"Pip broke your fence, I heard.\"", (again.messages[2] as ChatMessage.Assistant).text)
+        assertTrue("- \"Pip broke your fence\": who broke the fence" in again.messages[3].text)
+        assertEquals(1, check.read.size, "the line written again is not checked again")
+        assertEquals("Helga Berg", check.read.single().first.perspective.self.name)
+    }
+
+    @Test
+    fun `a line the check finds fine is written once`() = runTest {
+        val stage = fenceStage(said("\"Hm,\" says Helga."))
+
+        val done = assertIs<WritingProgress.Written>(written(stage, check = FenceCheck()).last())
+
+        assertTrue("\"Hm,\" says Helga." in done.text)
+        assertEquals(1, stage.voiced.getValue("Helga Berg").size)
+    }
+
+    @Test
+    fun `when writing a line again fails, the first one stands`() = runTest {
+        val stage = fenceStage(
+            said("\"Pip broke your fence, I heard.\""),
+            listOf(TextEvent.Failed(GenerationError.Interrupted)),
+        )
+
+        val done = assertIs<WritingProgress.Written>(written(stage, check = FenceCheck()).last())
+
+        assertTrue("Pip broke your fence" in done.text)
+    }
+
+    @Test
+    fun `the default check reads the line against what the speaker was given, and drops claims it gives`() = runTest {
+        val structured = QueuedStructuredGenerator(
+            Outcome.Success(
+                CheckPayload(
+                    listOf(
+                        CheckClaim("Pip broke your fence", "who broke the fence", "Helga squints at you"),
+                        CheckClaim("you look different", "how you look", "you look different today"),
+                    ),
+                ),
+            ),
+        )
+        val stage = fenceStage(said("\"Pip broke your fence, I heard.\""), said("\"Hm.\""))
+
+        written(stage, check = DefaultCheckLine(structured))
+
+        val again = stage.voiced.getValue("Helga Berg").last().messages
+        assertTrue("who broke the fence" in again.last().text)
+        assertFalse("how you look" in again.last().text)
+        val asked = structured.requests.single().messages.last().text
+        assertTrue("[You say aloud] Morning, Helga!" in asked, asked)
+        assertTrue("\"Pip broke your fence, I heard.\"" in asked)
+        assertFalse("Pip broke the fence" in asked, "Pip's secret is not Helga's to be checked against")
+    }
+
+    @Test
+    fun `a check that cannot be made lets the line stand`() = runTest {
+        val structured = QueuedStructuredGenerator(Outcome.Failure(GenerationError.Interrupted))
+        val stage = fenceStage(said("\"Pip broke your fence, I heard.\""))
+
+        written(stage, check = DefaultCheckLine(structured))
+
+        assertEquals(1, stage.voiced.getValue("Helga Berg").size)
     }
 }
