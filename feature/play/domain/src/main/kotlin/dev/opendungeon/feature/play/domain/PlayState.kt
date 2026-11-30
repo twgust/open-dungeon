@@ -131,7 +131,8 @@ public data class TurnField(
     val mode: TurnMode = TurnMode.Do,
 )
 
-public data class ComposerState(val kind: Kind, val text: String, val maxLength: Int) {
+/** An open note or edit. [deletable] says an edited beat can be taken out of the story as it is, in one act. */
+public data class ComposerState(val kind: Kind, val text: String, val maxLength: Int, val deletable: Boolean = false) {
     public enum class Kind {
         /** A direction for the next beat. */
         Guide,

@@ -165,6 +165,22 @@ class PlayPageEndTest {
         compose.onNodeWithText(text(R.string.play_mode_think)).assertDoesNotExist()
     }
 
+    @Test
+    fun `a beat open for editing can be deleted in one tap`() {
+        val editing = idle.copy(
+            beats = beats.mapIndexed { i, beat -> if (i == 0) beat.copy(look = PlayBeat.Look.Editing) else beat },
+            composer = ComposerState(ComposerState.Kind.Edit, text = beats[0].text, maxLength = 4000, deletable = true),
+            secondary = Secondary.Cancel,
+            primary = Primary.Submit(SubmitAction.Save, enabled = false),
+        )
+        show(editing)
+        compose.onNode(hasScrollToIndexAction()).performScrollToIndex(BEATS)
+
+        compose.onNodeWithText(text(R.string.play_delete_beat)).performClick()
+
+        assertEquals(listOf<PlayIntent>(PlayIntent.DeleteBeat), sent)
+    }
+
     private companion object {
         const val BEATS = 12
     }

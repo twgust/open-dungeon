@@ -307,6 +307,12 @@ internal class DefaultPlaySession(
         }
     }
 
+    override fun deleteBeat() = enqueue {
+        val current = idle() ?: return@enqueue
+        val open = current.unsent.composer as? Composer.Edit ?: return@enqueue
+        saveEdit(current, open.copy(text = ""))
+    }
+
     override fun cancel() = enqueue {
         val current = idle()?.takeIf { it.unsent.composer != null } ?: return@enqueue
         place(current.withComposer(null))
@@ -724,7 +730,7 @@ internal class DefaultPlaySession(
                 mode = shown.unsent.mode,
             ),
             guide = shown.guide?.takeIf { open == null },
-            composer = open?.let(::composerOf),
+            composer = open?.let(shown::composerOf),
             retryOffered = run == null && open == null && story.endsOnNarration(),
             versions = versionsOf(story, idle = run == null),
             history = historyOf(story, run),
@@ -734,7 +740,7 @@ internal class DefaultPlaySession(
             } else {
                 Secondary.Guide(replacing = shown.guide != null, enabled = run == null)
             },
-            primary = primaryOf(story, run),
+            primary = story.primaryOf(writing = run != null),
             style = story.style,
             model = drafting?.let { ModelLine(name = it.drafting.model.name, own = it.own) },
             cost = costOf(story),
@@ -768,25 +774,6 @@ internal class DefaultPlaySession(
                 story == left.after &&
                     story.unsent.composer == null
             }
-        }
-    }
-
-    private fun primaryOf(story: Story, run: Run?): Primary {
-        if (run != null) return Primary.Stop
-        return when (val open = story.unsent.composer) {
-            null -> Primary.Advance(sends = story.unsent.turn.isNotBlank())
-            is Composer.Guide -> Primary.Submit(
-                if (story.guide == null) SubmitAction.AddGuide else SubmitAction.UpdateGuide,
-                enabled = canKeepGuide(story, open.text.trim()),
-            )
-            is Composer.Reason -> Primary.Submit(
-                SubmitAction.Retry,
-                enabled = open.text.isNotBlank() && story.endsOnNarration(),
-            )
-            is Composer.Edit -> Primary.Submit(
-                if (open.text.isBlank()) SubmitAction.DeleteBeat else SubmitAction.Save,
-                enabled = story.editChanges(open) && story.canSave(open),
-            )
         }
     }
 

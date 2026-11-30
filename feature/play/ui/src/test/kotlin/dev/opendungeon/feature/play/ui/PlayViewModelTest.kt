@@ -70,6 +70,8 @@ class PlayViewModelTest {
 
         override fun submit() = record("submit")
 
+        override fun deleteBeat() = record("deleteBeat")
+
         override fun cancel() = record("cancel")
 
         override fun removeGuide() = record("removeGuide")
@@ -143,68 +145,73 @@ class PlayViewModelTest {
     @AfterEach
     fun tearDown() = Dispatchers.resetMain()
 
+    /** One of each intent the screen sends, in an order a player could. */
+    private val everyIntent = listOf(
+        PlayIntent.Open(StoryId("salt")),
+        PlayIntent.TypeTurn("I wait."),
+        PlayIntent.ChooseMode(TurnMode.Say),
+        PlayIntent.Advance,
+        PlayIntent.Narrate(BeatLead.DescribeScene),
+        PlayIntent.Retry,
+        PlayIntent.OpenGuide,
+        PlayIntent.OpenReason,
+        PlayIntent.EditBeat(BeatId("b2")),
+        PlayIntent.TypeNote("Too neat."),
+        PlayIntent.Submit,
+        PlayIntent.DeleteBeat,
+        PlayIntent.Cancel,
+        PlayIntent.RemoveGuide,
+        PlayIntent.SetStyle(StoryStyle(length = StoryStyle.Length.Long)),
+        PlayIntent.Stop,
+        PlayIntent.Undo,
+        PlayIntent.Redo,
+        PlayIntent.PreviousVersion,
+        PlayIntent.NextVersion,
+        PlayIntent.TryAgain,
+        PlayIntent.DismissFailure,
+        PlayIntent.Back,
+        PlayIntent.AnswerLeave(LeaveAnswer.Stay),
+        PlayIntent.AnswerLeave(LeaveAnswer.Leave),
+    )
+
+    /** The session verbs [everyIntent] reaches, in order: opening a story also opens its assistant. */
+    private val everyVerb = listOf(
+        "start(salt)",
+        "open(salt)",
+        "typeTurn(I wait.)",
+        "chooseMode(Say)",
+        "advance",
+        "narrate DescribeScene",
+        "retry",
+        "openGuide",
+        "openReason",
+        "editBeat(b2)",
+        "typeNote(Too neat.)",
+        "submit",
+        "deleteBeat",
+        "cancel",
+        "removeGuide",
+        "setStyle(Long)",
+        "stop",
+        "undo",
+        "redo",
+        "previousVersion",
+        "nextVersion",
+        "tryAgain",
+        "dismissFailure",
+        "back",
+        "answerLeave(Stay)",
+        "answerLeave(Leave)",
+    )
+
     @Test
     fun `each intent reaches its verb unchanged`() {
         val viewModel = PlayViewModel(factory, assistants)
         assertEquals(emptyList(), session.calls, "nothing opens until the screen does")
 
-        listOf(
-            PlayIntent.Open(StoryId("salt")),
-            PlayIntent.TypeTurn("I wait."),
-            PlayIntent.ChooseMode(TurnMode.Say),
-            PlayIntent.Advance,
-            PlayIntent.Narrate(BeatLead.DescribeScene),
-            PlayIntent.Retry,
-            PlayIntent.OpenGuide,
-            PlayIntent.OpenReason,
-            PlayIntent.EditBeat(BeatId("b2")),
-            PlayIntent.TypeNote("Too neat."),
-            PlayIntent.Submit,
-            PlayIntent.Cancel,
-            PlayIntent.RemoveGuide,
-            PlayIntent.SetStyle(StoryStyle(length = StoryStyle.Length.Long)),
-            PlayIntent.Stop,
-            PlayIntent.Undo,
-            PlayIntent.Redo,
-            PlayIntent.PreviousVersion,
-            PlayIntent.NextVersion,
-            PlayIntent.TryAgain,
-            PlayIntent.DismissFailure,
-            PlayIntent.Back,
-            PlayIntent.AnswerLeave(LeaveAnswer.Stay),
-            PlayIntent.AnswerLeave(LeaveAnswer.Leave),
-        ).forEach(viewModel::onIntent)
+        everyIntent.forEach(viewModel::onIntent)
 
-        assertEquals(
-            listOf(
-                "start(salt)",
-                "open(salt)",
-                "typeTurn(I wait.)",
-                "chooseMode(Say)",
-                "advance",
-                "narrate DescribeScene",
-                "retry",
-                "openGuide",
-                "openReason",
-                "editBeat(b2)",
-                "typeNote(Too neat.)",
-                "submit",
-                "cancel",
-                "removeGuide",
-                "setStyle(Long)",
-                "stop",
-                "undo",
-                "redo",
-                "previousVersion",
-                "nextVersion",
-                "tryAgain",
-                "dismissFailure",
-                "back",
-                "answerLeave(Stay)",
-                "answerLeave(Leave)",
-            ),
-            session.calls,
-        )
+        assertEquals(everyVerb, session.calls)
     }
 
     @Test

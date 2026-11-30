@@ -25,9 +25,7 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -58,6 +56,7 @@ import dev.opendungeon.core.designsystem.component.FloatingIconButton
 import dev.opendungeon.core.designsystem.component.GhostIconButton
 import dev.opendungeon.core.designsystem.component.GhostTextButton
 import dev.opendungeon.core.designsystem.component.PaperNotices
+import dev.opendungeon.core.designsystem.component.PaperSheet
 import dev.opendungeon.core.designsystem.component.SheetButton
 import dev.opendungeon.core.ui.CollectEffects
 import dev.opendungeon.domain.story.StoryId
@@ -361,12 +360,7 @@ private fun NoStory(title: String, note: String, action: String, onAction: () ->
 @Composable
 private fun LeaveSheet(onIntent: (PlayIntent) -> Unit) {
     val colors = Paper.colors
-    ModalBottomSheet(
-        onDismissRequest = { onIntent(PlayIntent.AnswerLeave(LeaveAnswer.Stay)) },
-        containerColor = colors.card,
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-        dragHandle = { BottomSheetDefaults.DragHandle(color = colors.hairline) },
-    ) {
+    PaperSheet(onDismiss = { onIntent(PlayIntent.AnswerLeave(LeaveAnswer.Stay)) }) {
         Column(
             Modifier.fillMaxWidth().padding(start = 28.dp, end = 28.dp, bottom = 28.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),

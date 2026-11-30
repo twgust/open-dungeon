@@ -20,9 +20,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -48,6 +46,7 @@ import dev.opendungeon.core.designsystem.component.GhostIconButton
 import dev.opendungeon.core.designsystem.component.GhostTextButton
 import dev.opendungeon.core.designsystem.component.NextArrow
 import dev.opendungeon.core.designsystem.component.PaperNotices
+import dev.opendungeon.core.designsystem.component.PaperSheet
 import dev.opendungeon.core.designsystem.component.ProgressLine
 import dev.opendungeon.core.designsystem.component.SentenceLead
 import dev.opendungeon.core.designsystem.component.SheetButton
@@ -246,12 +245,7 @@ private fun Stage(state: WizardState, onIntent: (WizardIntent) -> Unit, modifier
 @Composable
 internal fun LeaveSheet(note: Int?, onAnswer: (LeaveAnswer) -> Unit) {
     val colors = Paper.colors
-    ModalBottomSheet(
-        onDismissRequest = { onAnswer(LeaveAnswer.Stay) },
-        containerColor = colors.card,
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-        dragHandle = { BottomSheetDefaults.DragHandle(color = colors.hairline) },
-    ) {
+    PaperSheet(onDismiss = { onAnswer(LeaveAnswer.Stay) }) {
         Column(
             Modifier.fillMaxWidth().padding(start = 28.dp, end = 28.dp, bottom = 28.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),

@@ -61,10 +61,15 @@ internal fun sceneLineOf(scene: Scene): SceneLine? =
 
 private const val SOMEONE = "someone"
 
-internal fun composerOf(open: Composer): ComposerState = when (open) {
+internal fun Story.composerOf(open: Composer): ComposerState = when (open) {
     is Composer.Guide -> ComposerState(ComposerState.Kind.Guide, open.text, Story.MAX_NOTE_LENGTH)
     is Composer.Reason -> ComposerState(ComposerState.Kind.Reason, open.text, Story.MAX_NOTE_LENGTH)
-    is Composer.Edit -> ComposerState(ComposerState.Kind.Edit, open.text, Story.MAX_BEAT_LENGTH)
+    is Composer.Edit -> ComposerState(
+        ComposerState.Kind.Edit,
+        open.text,
+        Story.MAX_BEAT_LENGTH,
+        deletable = canSave(open.copy(text = "")),
+    )
 }
 
 internal fun fixFor(error: DraftingError): Status.Fix = when {
@@ -75,3 +80,23 @@ internal fun fixFor(error: DraftingError): Status.Fix = when {
 
 /** Whether the story's last beat is one a model wrote. */
 internal fun Story.endsOnNarration(): Boolean = beats.last().kind == Beat.Kind.Narration
+
+/** The bar's main act: Stop while a model [writing], else what the open composer does, else Continue or Send. */
+internal fun Story.primaryOf(writing: Boolean): Primary {
+    if (writing) return Primary.Stop
+    return when (val open = unsent.composer) {
+        null -> Primary.Advance(sends = unsent.turn.isNotBlank())
+        is Composer.Guide -> Primary.Submit(
+            if (guide == null) SubmitAction.AddGuide else SubmitAction.UpdateGuide,
+            enabled = canKeepGuide(this, open.text.trim()),
+        )
+        is Composer.Reason -> Primary.Submit(
+            SubmitAction.Retry,
+            enabled = open.text.isNotBlank() && endsOnNarration(),
+        )
+        is Composer.Edit -> Primary.Submit(
+            if (open.text.isBlank()) SubmitAction.DeleteBeat else SubmitAction.Save,
+            enabled = editChanges(open) && canSave(open),
+        )
+    }
+}
