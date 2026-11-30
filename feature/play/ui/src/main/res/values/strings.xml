@@ -37,8 +37,8 @@
     <string name="play_settings">Story settings</string>
     <!-- Describes the back button under the story, which takes the last beat out of the story. -->
     <string name="play_rewind">Take back the last beat</string>
-    <!-- Describes the forward button under the story, which brings back the beat just taken back. -->
-    <string name="play_forward">Bring the beat back</string>
+    <!-- Describes the forward button under the story: it brings back a beat just taken back, or else continues. -->
+    <string name="play_forward">Forward</string>
     <!-- Said after rewinding, beside Undo. -->
     <string name="play_rewound">Beat taken back.</string>
     <!-- The button on the rewrite sheet that writes the last beat again. -->
@@ -135,7 +135,6 @@
 
     <string name="play_guide_button">Guide</string>
     <string name="play_cancel">Cancel</string>
-    <string name="play_continue">Continue</string>
     <string name="play_send">Send</string>
     <string name="play_add_guide">Add guide</string>
     <string name="play_update_guide">Update guide</string>

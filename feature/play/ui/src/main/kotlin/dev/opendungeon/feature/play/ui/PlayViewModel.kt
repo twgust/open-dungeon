@@ -47,6 +47,7 @@ class PlayViewModel(sessionFactory: PlaySession.Factory, assistantFactory: Story
         is PlayIntent.Narrate -> session.narrate(intent.lead)
         PlayIntent.OpenReason -> session.openReason()
         PlayIntent.Rewind -> session.rewind()
+        PlayIntent.Forward -> session.forward()
         PlayIntent.OpenGuide -> session.openGuide()
         is PlayIntent.EditBeat -> session.editBeat(intent.beat)
         is PlayIntent.TypeNote -> session.typeNote(intent.text)

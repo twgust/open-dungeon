@@ -144,7 +144,8 @@ internal fun PlayScreen(
     ) {
         Column(Modifier.fillMaxSize()) {
             Header(
-                onBack = { onIntent(PlayIntent.Back) },
+                // Back closes an open edit, guide or rewrite first, as system back does.
+                onBack = { onIntent(if (playing?.composer != null) PlayIntent.Cancel else PlayIntent.Back) },
                 onPeople = { onIntent(PlayIntent.OpenPeople) },
                 onAssist = if (playing != null) ({ assisting = true }) else null,
                 onStyle = if (playing != null && playing.writing == null) ({ styling = true }) else null,
@@ -253,21 +254,28 @@ private fun PlayingPage(state: PlayState, hint: Refusal?, failures: FailureMessa
     // A beat open for editing keeps its answers docked under the page; a guide is written in the turn's own field, and
     // a rewrite asks on its own sheet.
     val rewrite = state.composer?.takeIf { it.kind == ComposerState.Kind.Reason }
+    // Back closes an open edit, guide or rewrite, as Cancel does, before it leaves the story.
+    BackHandler(enabled = state.composer != null) { onIntent(PlayIntent.Cancel) }
     val docked = state.composer?.kind == ComposerState.Kind.Edit
     val floating = floatingOf(state, docked, away = list.isAwayFromEnd())
     Box(Modifier.fillMaxSize()) {
-        Column(Modifier.fillMaxSize()) {
-            StoryPage(
-                state = state,
-                list = list,
-                turn = docked || state.writing == null,
-                onIntent = onIntent,
-                modifier = Modifier.weight(1f),
-                room = if (floating == Floating.Stop) FLOATING_ROOM.dp else 0.dp,
-            ) {
-                TurnBox(state, hint, failures, onIntent, withActions = !docked)
-            }
-            if (docked) {
+        StoryPage(
+            state = state,
+            list = list,
+            turn = docked || state.writing == null,
+            onIntent = onIntent,
+            modifier = Modifier.fillMaxSize(),
+            room = when {
+                docked -> DOCKED_ROOM.dp
+                floating == Floating.Stop -> FLOATING_ROOM.dp
+                else -> 0.dp
+            },
+        ) {
+            TurnBox(state, hint, failures, onIntent, withActions = !docked)
+        }
+        // An edit's answers float over the page with no band behind them; the page keeps room to scroll clear.
+        if (docked) {
+            Column(Modifier.align(Alignment.BottomCenter)) {
                 StatusLine(state, hint, failures, onIntent)
                 PlayBar(state, onIntent)
             }
@@ -426,6 +434,9 @@ private const val FADE_OUT_MILLIS = 90
 
 /** Room under the story for the floating Stop, so the words being written never run under it. */
 private const val FLOATING_ROOM = 88
+
+/** Room under the page for an edit's floating answers, so its last lines scroll clear of them. */
+private const val DOCKED_ROOM = 104
 
 /** How far up from the page's end the reader may scroll before the way back down floats in. */
 private const val END_SLACK = 24

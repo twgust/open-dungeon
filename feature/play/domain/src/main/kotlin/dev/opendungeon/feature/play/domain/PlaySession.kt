@@ -59,6 +59,9 @@ public interface PlaySession : StoryEdits {
     /** Takes the last beat out of the story, one step back; undo brings it back. A story keeps at least one beat. */
     public fun rewind()
 
+    /** Brings back the beat rewound last, if that was the latest change; otherwise asks for the next beat, as [advance]. */
+    public fun forward()
+
     /** Opens [beat] for editing in place. */
     public fun editBeat(beat: BeatId)
 
