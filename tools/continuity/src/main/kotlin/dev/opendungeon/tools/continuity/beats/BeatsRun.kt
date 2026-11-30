@@ -126,8 +126,9 @@ internal class DefaultBeatsRun(
         return when (
             val written = writer(
                 story,
-                // Narrated, so a probe reads what the narration lets slip as well as what each voice says.
-                BeatAsk.Next(lead = BeatLead.SomethingHappens),
+                // Narrated, so a probe reads what the narration lets slip as well as what each voice says, but with
+                // nothing new brought in: an invented event is a story of its own, not the probe's.
+                BeatAsk.Next(lead = BeatLead.DescribeScene),
                 DraftingModel(plan.subject.model, plan.subject.tuning),
             ).last()
         ) {
