@@ -24,7 +24,8 @@ class ParagraphsTest {
 
     @Test
     fun `actions and back to back lines are split, and paragraphs already there are kept`() {
-        val written = "*Helga sets down the can.* \"Morning.\" *She squints.* \"Well?\" \"Speak up.\"\n\nThe gate creaks."
+        val written = "*Helga sets down the can.* \"Morning.\" *She squints.* \"Well?\" \"Speak up.\"" +
+            "\n\nThe gate creaks."
 
         assertEquals(
             listOf("*Helga sets down the can.*", "\"Morning.\"", "*She squints.*", "\"Well?\"", "\"Speak up.\"")
