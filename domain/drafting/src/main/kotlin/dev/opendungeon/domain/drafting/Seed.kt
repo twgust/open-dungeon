@@ -48,10 +48,13 @@ public data class Seed(
             return copy(fill = coming, unused = unused.drop(1), used = used + fill)
         }
 
-        /** [fills] added to the words to come, leaving out blank ones and any this blank already has. */
-        public fun withMore(fills: List<String>): Blank {
+        /**
+         * The first [limit] of [fills] added to the words to come, leaving out blank ones and any this blank
+         * already has.
+         */
+        public fun withMore(fills: List<String>, limit: Int = Int.MAX_VALUE): Blank {
             val known = (shown + unused).mapTo(HashSet()) { it.key() }
-            val fresh = fills.map(String::trim).filter { it.isFillable() && known.add(it.key()) }
+            val fresh = fills.map(String::trim).filter { it.isFillable() && known.add(it.key()) }.take(limit)
             return copy(unused = unused + fresh)
         }
     }

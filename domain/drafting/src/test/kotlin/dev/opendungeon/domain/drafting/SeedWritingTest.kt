@@ -121,22 +121,46 @@ class SeedWritingTest {
         assertEquals(listOf(SeedsPayload.EXAMPLE), request.examples)
     }
 
+    private fun fills(vararg words: String) = FillsPayload(words.map { FillPayload(angle = "an angle", fill = it) })
+
+    private fun fillBlank(generator: ScriptedStructuredGenerator) = DefaultFillBlank(generator, LexicalFillSimilarity())
+
     @Test
     fun `new words for a blank wait behind the ones it has, leaving out repeats`() = runTest {
-        val generator =
-            ScriptedStructuredGenerator(Outcome.Success(FillsPayload(listOf("Boss", "a landlord", "a landlord"))))
+        val generator = ScriptedStructuredGenerator(Outcome.Success(fills("Boss", "a landlord", "a landlord")))
 
-        val filled = assertIs<Outcome.Success<Seed>>(DefaultFillBlank(generator)(seed, "who", drafter)).value
+        val filled = assertIs<Outcome.Success<Seed>>(fillBlank(generator)(seed, "who", drafter)).value
 
         assertEquals(seed.blank("who")?.unused.orEmpty() + "a landlord", filled.blank("who")?.unused)
         assertEquals(seed.blank("act"), filled.blank("act"))
     }
 
     @Test
-    fun `a blank the model wrote nothing new for fails`() = runTest {
-        val generator = ScriptedStructuredGenerator(Outcome.Success(FillsPayload(listOf("grandmother", " "))))
+    fun `new words that only reword one the blank has are left out`() = runTest {
+        val generator = ScriptedStructuredGenerator(
+            Outcome.Success(fills("estranged grandmother", "parole officers", "a lighthouse keeper", "lighthouse cat")),
+        )
 
-        assertEquals(Outcome.Failure(DraftingError.Unusable), DefaultFillBlank(generator)(seed, "who", drafter))
+        val filled = assertIs<Outcome.Success<Seed>>(fillBlank(generator)(seed, "who", drafter)).value
+
+        assertEquals(seed.blank("who")?.unused.orEmpty() + "a lighthouse keeper", filled.blank("who")?.unused)
+    }
+
+    @Test
+    fun `one ask adds at most as many words as it keeps`() = runTest {
+        val words = listOf("landlord", "dentist", "choir", "twin", "bailiff", "mayor", "beekeeper", "coroner")
+        val generator = ScriptedStructuredGenerator(Outcome.Success(fills(*words.toTypedArray())))
+
+        val filled = assertIs<Outcome.Success<Seed>>(fillBlank(generator)(seed, "who", drafter)).value
+
+        assertEquals(seed.blank("who")?.unused.orEmpty() + words.take(FillsPrompt.KEPT), filled.blank("who")?.unused)
+    }
+
+    @Test
+    fun `a blank the model wrote nothing new for fails`() = runTest {
+        val generator = ScriptedStructuredGenerator(Outcome.Success(fills("grandmother", " ", "great-grandmother")))
+
+        assertEquals(Outcome.Failure(DraftingError.Unusable), fillBlank(generator)(seed, "who", drafter))
     }
 
     @Test
@@ -145,7 +169,7 @@ class SeedWritingTest {
 
         assertEquals(
             Outcome.Failure(DraftingError.Generation(GenerationError.NoProvider)),
-            DefaultFillBlank(generator)(seed, "who", drafter),
+            fillBlank(generator)(seed, "who", drafter),
         )
     }
 
@@ -261,7 +285,10 @@ class SeedWritingTest {
                 .flatMap { it.descriptor.names() }.toSet(),
             SeedsPayload.DESCRIPTIONS.keys,
         )
-        assertEquals(FillsPayload.serializer().descriptor.names().toSet(), FillsPayload.DESCRIPTIONS.keys)
+        assertEquals(
+            listOf(FillsPayload.serializer(), FillPayload.serializer()).flatMap { it.descriptor.names() }.toSet(),
+            FillsPayload.DESCRIPTIONS.keys,
+        )
         assertEquals(
             listOf(
                 SeedCastPayload.serializer(),

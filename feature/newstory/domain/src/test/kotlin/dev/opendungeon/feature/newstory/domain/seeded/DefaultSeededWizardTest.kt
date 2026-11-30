@@ -3,9 +3,12 @@ package dev.opendungeon.feature.newstory.domain.seeded
 import app.cash.turbine.test
 import dev.opendungeon.core.model.Outcome
 import dev.opendungeon.core.model.StorageError
+import dev.opendungeon.core.model.Tuning
 import dev.opendungeon.domain.drafting.DraftingError
+import dev.opendungeon.domain.drafting.DraftingModel
 import dev.opendungeon.domain.drafting.Seed
 import dev.opendungeon.domain.generation.GenerationError
+import dev.opendungeon.domain.openrouter.testing.aiModel
 import dev.opendungeon.domain.story.CastMember
 import dev.opendungeon.domain.story.ContentLimits
 import dev.opendungeon.domain.story.Phrase
@@ -15,6 +18,7 @@ import dev.opendungeon.feature.newstory.domain.Choice
 import dev.opendungeon.feature.newstory.domain.CountingIds
 import dev.opendungeon.feature.newstory.domain.FakeBeginStory
 import dev.opendungeon.feature.newstory.domain.FakeDrafter
+import dev.opendungeon.feature.newstory.domain.FakeFillModels
 import dev.opendungeon.feature.newstory.domain.InMemoryDraftRepository
 import dev.opendungeon.feature.newstory.domain.LeaveAnswer
 import dev.opendungeon.feature.newstory.domain.ModelLine
@@ -47,6 +51,7 @@ class DefaultSeededWizardTest {
         val opening: ScriptedWriting,
         val begin: FakeBeginStory,
         val drafter: FakeDrafter,
+        val fillModels: FakeFillModels,
         val drafts: InMemoryDraftRepository,
     )
 
@@ -60,6 +65,7 @@ class DefaultSeededWizardTest {
         val drafts = InMemoryDraftRepository()
         val begin = FakeBeginStory(drafts)
         val drafter = FakeDrafter(storyteller.takeIf { model })
+        val fillModels = FakeFillModels()
         val wizard = DefaultSeededWizard(
             scope = backgroundScope,
             deck = deck,
@@ -72,8 +78,9 @@ class DefaultSeededWizardTest {
             ids = CountingIds("seeded"),
             random = Random(SHUFFLE),
             drafter = drafter,
+            fillModels = fillModels,
         )
-        block(Rig(wizard, work, opening, begin, drafter, drafts))
+        block(Rig(wizard, work, opening, begin, drafter, fillModels, drafts))
     }
 
     private suspend fun SeededWizard.current(): SeededState = state.filterNotNull().first()
@@ -310,6 +317,22 @@ class DefaultSeededWizardTest {
             assertEquals(WizardOutcome.Failed(WizardFailure.Drafting(DraftingError.NoModel)), awaitItem())
         }
         assertEquals(listOf("grandmother", "boss"), rig.wizard.suggestions().words)
+    }
+
+    @Test
+    fun `each ask for more words goes to the next model in turn, and the model line names it`() = test { rig ->
+        val poet = DraftingModel(aiModel("acme/poet", name = "Poet"), Tuning(temperature = 1.2))
+        rig.fillModels.turns.value = listOf(storyteller, poet)
+        rig.wizard.start()
+
+        repeat(times = 3) { ask ->
+            rig.wizard.suggestMore("who")
+            val writer = if (ask == 1) "Poet" else "Storyteller"
+            assertEquals(ModelLine(writer, writing = true), rig.wizard.current().writer)
+            rig.work.fillCalls.last().answer.complete(Outcome.Failure(DraftingError.Unusable))
+        }
+
+        assertEquals(listOf(storyteller, poet, storyteller), rig.work.fillModels)
     }
 
     @Test

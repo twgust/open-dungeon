@@ -52,6 +52,9 @@ internal class ScriptedSeedWork :
     /** The shelf each call to [seedCalls] asked for, in the same order. */
     val seedShelves = mutableListOf<Register?>()
     val fillCalls = mutableListOf<Call<Pair<Seed, String>, Outcome<Seed, DraftingError>>>()
+
+    /** The model each call to [fillCalls] went to, in the same order. */
+    val fillModels = mutableListOf<DraftingModel>()
     val castCalls = mutableListOf<Call<CastArgs, Outcome<SeedCast, DraftingError>>>()
 
     data class CastArgs(val draft: StoryDraft, val counterpart: String, val you: String?, val them: String?)
@@ -66,8 +69,12 @@ internal class ScriptedSeedWork :
         return Call<List<Seed>, Outcome<List<Seed>, DraftingError>>(avoiding).also { seedCalls += it }.answer.await()
     }
 
-    override suspend fun invoke(seed: Seed, key: String, model: DraftingModel): Outcome<Seed, DraftingError> =
-        Call<Pair<Seed, String>, Outcome<Seed, DraftingError>>(seed to key).also { fillCalls += it }.answer.await()
+    override suspend fun invoke(seed: Seed, key: String, model: DraftingModel): Outcome<Seed, DraftingError> {
+        fillModels += model
+        return Call<Pair<Seed, String>, Outcome<Seed, DraftingError>>(seed to key).also {
+            fillCalls += it
+        }.answer.await()
+    }
 
     override suspend fun invoke(
         draft: StoryDraft,

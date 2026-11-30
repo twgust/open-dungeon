@@ -8,6 +8,7 @@ import dev.opendungeon.domain.drafting.DraftingError
 import dev.opendungeon.domain.drafting.DraftingModel
 import dev.opendungeon.domain.drafting.GeneratePremise
 import dev.opendungeon.domain.drafting.ResolveDraftingModel
+import dev.opendungeon.domain.drafting.ResolveFillModels
 import dev.opendungeon.domain.drafting.WriteOpening
 import dev.opendungeon.domain.drafting.WritingProgress
 import dev.opendungeon.domain.openrouter.testing.aiModel
@@ -174,6 +175,13 @@ internal class FakeDrafter(model: DraftingModel? = null) : ResolveDraftingModel 
     val model = MutableStateFlow(model)
 
     override fun invoke(): Flow<DraftingModel?> = model
+}
+
+/** The models a test says take turns writing words for a blank; none until it says, so the drafter writes them. */
+internal class FakeFillModels(turns: List<DraftingModel> = emptyList()) : ResolveFillModels {
+    val turns = MutableStateFlow(turns)
+
+    override fun invoke(): Flow<List<DraftingModel>> = turns
 }
 
 /** Story text the test writes by hand, a premise or an opening: every run waits for what the test sends it. */
