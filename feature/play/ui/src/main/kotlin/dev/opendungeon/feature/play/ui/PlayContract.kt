@@ -44,6 +44,9 @@ sealed interface PlayIntent {
 
     data object Submit : PlayIntent
 
+    /** Takes the beat open for editing out of the story, in one act. */
+    data object DeleteBeat : PlayIntent
+
     data object Cancel : PlayIntent
 
     data object RemoveGuide : PlayIntent

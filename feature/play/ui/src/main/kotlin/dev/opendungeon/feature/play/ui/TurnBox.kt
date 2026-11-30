@@ -36,6 +36,7 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import dev.opendungeon.core.designsystem.Paper
 import dev.opendungeon.core.designsystem.PaperIcons
@@ -204,7 +205,7 @@ private fun TurnInput(turn: TurnField, onModes: () -> Unit, onIntent: (PlayInten
             state = text,
             label = stringResource(R.string.play_you),
             placeholder = stringResource(turn.mode.hint()),
-            style = styleOf(Beat.Kind.Turn, turn.mode).copy(fontSize = 19.sp),
+            style = styleOf(Beat.Kind.Turn, turn.mode).copy(lineHeight = TURN_LINE_HEIGHT.em),
             maxLength = turn.maxLength,
             readOnly = !turn.enabled,
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
@@ -340,3 +341,6 @@ private fun TurnMode.hint(): Int = when (this) {
 /** A long turn scrolls inside its field past a few lines, so the story above keeps most of the page. */
 private const val TURN_MAX_HEIGHT = 168
 private const val DISABLED_ALPHA = 0.4f
+
+/** Tighter than the story's own lines, so one line of turn sits centred in its field. */
+private const val TURN_LINE_HEIGHT = 1.35f

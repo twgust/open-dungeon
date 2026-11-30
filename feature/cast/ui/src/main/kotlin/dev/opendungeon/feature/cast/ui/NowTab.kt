@@ -14,10 +14,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
-import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -36,6 +34,7 @@ import dev.opendungeon.core.designsystem.component.ChoicePill
 import dev.opendungeon.core.designsystem.component.GhostTextButton
 import dev.opendungeon.core.designsystem.component.OwnPill
 import dev.opendungeon.core.designsystem.component.PaperField
+import dev.opendungeon.core.designsystem.component.PaperSheet
 import dev.opendungeon.core.designsystem.component.SealedSecret
 import dev.opendungeon.core.designsystem.component.SheetButton
 import dev.opendungeon.feature.cast.domain.Author
@@ -173,12 +172,7 @@ private fun PropertySheet(
     val value = rememberTextFieldState(line?.value.orEmpty())
     val ready = label.text.isNotBlank() && value.text.isNotBlank() && value.text.toString() != line?.value
     val set = { verb: Verb -> onSet(label.text.toString(), value.text.toString(), verb) }
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        containerColor = colors.card,
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-        dragHandle = { BottomSheetDefaults.DragHandle(color = colors.hairline) },
-    ) {
+    PaperSheet(onDismiss = onDismiss) {
         Column(
             Modifier.fillMaxWidth().padding(start = 28.dp, end = 28.dp, bottom = 20.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),

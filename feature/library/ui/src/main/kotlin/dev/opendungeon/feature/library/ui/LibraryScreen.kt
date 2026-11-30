@@ -23,10 +23,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -61,6 +59,7 @@ import dev.opendungeon.core.designsystem.component.GhostTextButton
 import dev.opendungeon.core.designsystem.component.InkButton
 import dev.opendungeon.core.designsystem.component.PaperField
 import dev.opendungeon.core.designsystem.component.PaperNotices
+import dev.opendungeon.core.designsystem.component.PaperSheet
 import dev.opendungeon.core.designsystem.component.SheetButton
 import dev.opendungeon.core.designsystem.component.UndoNotice
 import dev.opendungeon.core.ui.CollectEffects
@@ -289,12 +288,7 @@ private fun BottomBar(undoOffered: Boolean, onIntent: (LibraryIntent) -> Unit, m
 private fun TitleSheet(edit: TitleEdit, onIntent: (LibraryIntent) -> Unit) {
     val colors = Paper.colors
     val focus = remember { FocusRequester() }
-    ModalBottomSheet(
-        onDismissRequest = { onIntent(LibraryIntent.CancelEdit) },
-        containerColor = colors.card,
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-        dragHandle = { BottomSheetDefaults.DragHandle(color = colors.hairline) },
-    ) {
+    PaperSheet(onDismiss = { onIntent(LibraryIntent.CancelEdit) }) {
         Column(
             Modifier.fillMaxWidth().padding(start = 28.dp, end = 28.dp, bottom = 20.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),

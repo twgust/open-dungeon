@@ -62,6 +62,12 @@ public interface PlaySession : StoryEdits {
     /** Uses the open composer: keeps the direction, writes the last beat again for the reason, or keeps the edit. */
     public fun submit()
 
+    /**
+     * Takes the beat open for editing out of the story, whatever the edit holds; undo brings it back. A story keeps at
+     * least one beat.
+     */
+    public fun deleteBeat()
+
     /** Closes the open composer, keeping nothing of it. */
     public fun cancel()
 

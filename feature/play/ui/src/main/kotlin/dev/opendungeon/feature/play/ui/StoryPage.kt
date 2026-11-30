@@ -57,6 +57,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -184,7 +185,7 @@ private fun LazyListScope.beats(state: PlayState, onIntent: (PlayIntent) -> Unit
 }
 
 private val BeatStyle: TextStyle
-    @Composable get() = Paper.type.body.copy(fontSize = 20.sp, lineHeight = 1.42.em)
+    @Composable get() = Paper.type.story
 
 /**
  * A turn is the player's voice, a shade softer than the story around it: italic when done, said or thought, upright
@@ -263,7 +264,21 @@ private fun BeatEditor(beat: PlayBeat, composer: ComposerState?, onIntent: (Play
         }
     }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(stringResource(R.string.play_editing), style = Paper.type.label, color = Paper.colors.ink)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                stringResource(R.string.play_editing),
+                style = Paper.type.label,
+                color = Paper.colors.ink,
+                modifier = Modifier.weight(1f),
+            )
+            if (composer?.deletable == true) {
+                IconTextButton(
+                    PaperIcons.Bin,
+                    stringResource(R.string.play_delete_beat),
+                    onClick = { onIntent(PlayIntent.DeleteBeat) },
+                )
+            }
+        }
         PaperField(
             state = text,
             label = stringResource(R.string.play_editing),
@@ -345,7 +360,7 @@ private fun RetryRow(versions: Versions?, onIntent: (PlayIntent) -> Unit) {
         horizontalArrangement = Arrangement.spacedBy(2.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        WandTextButton(stringResource(R.string.play_retry), onClick = { onIntent(PlayIntent.Retry) })
+        IconTextButton(PaperIcons.Wand, stringResource(R.string.play_retry), onClick = { onIntent(PlayIntent.Retry) })
         GhostTextButton(
             stringResource(R.string.play_retry_with_reason),
             onClick = { onIntent(PlayIntent.OpenReason) },
@@ -458,9 +473,9 @@ private fun VersionPicker(versions: Versions, onIntent: (PlayIntent) -> Unit) {
     }
 }
 
-/** A quiet text button with the wand, for a quiet act that has a model write. */
+/** A quiet text button led by an icon: the wand for an act that has a model write, the bin for taking out. */
 @Composable
-private fun WandTextButton(text: String, onClick: () -> Unit) {
+private fun IconTextButton(icon: ImageVector, text: String, onClick: () -> Unit) {
     val colors = Paper.colors
     Row(
         Modifier
@@ -471,7 +486,7 @@ private fun WandTextButton(text: String, onClick: () -> Unit) {
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(PaperIcons.Wand, contentDescription = null, tint = colors.ink, modifier = Modifier.size(16.dp))
+        Icon(icon, contentDescription = null, tint = colors.ink, modifier = Modifier.size(16.dp))
         Text(text, style = Paper.type.button, color = colors.ink)
     }
 }
