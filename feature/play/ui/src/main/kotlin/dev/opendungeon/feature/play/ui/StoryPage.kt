@@ -177,7 +177,7 @@ private fun LazyListScope.beats(state: PlayState, onIntent: (PlayIntent) -> Unit
                         },
                     )
                 }
-                if (index == last && state.retryOffered) RetryRow(state.versions, onIntent)
+                if (index == last && state.retryOffered) state.versions?.let { VersionRow(it, onIntent) }
                 if (index == last && state.writing == null) state.cost?.let { CostLine(it) }
             }
         }
@@ -352,24 +352,11 @@ private fun caret(): InlineTextContent {
     }
 }
 
-/** Under the last beat a model wrote: the way to write it again, then its versions. */
+/** Under the last beat a model wrote, once it has been written again: its versions. */
 @Composable
-private fun RetryRow(versions: Versions?, onIntent: (PlayIntent) -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().padding(top = 10.dp).offset(x = (-10).dp),
-        horizontalArrangement = Arrangement.spacedBy(2.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        GhostIconButton(
-            PaperIcons.Retry,
-            stringResource(R.string.play_retry),
-            onClick = { onIntent(PlayIntent.OpenReason) },
-            tint = Paper.colors.ink,
-        )
-        if (versions != null) {
-            Spacer(Modifier.weight(1f))
-            VersionPicker(versions, onIntent)
-        }
+private fun VersionRow(versions: Versions, onIntent: (PlayIntent) -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.End) {
+        VersionPicker(versions, onIntent)
     }
 }
 

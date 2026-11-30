@@ -5,10 +5,12 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.performTouchInput
 import androidx.test.core.app.ApplicationProvider
 import dev.opendungeon.core.designsystem.PaperTheme
 import dev.opendungeon.domain.drafting.BeatLead
@@ -92,7 +94,7 @@ class PlayPageEndTest {
         show(writing)
 
         compose.onNodeWithText(text(R.string.play_stop)).assertIsDisplayed()
-        compose.onNodeWithContentDescription(text(R.string.play_continue)).assertDoesNotExist()
+        compose.onNodeWithText(text(R.string.play_continue)).assertDoesNotExist()
         compose.onNodeWithText(text(R.string.play_guide_button)).assertDoesNotExist()
         compose.onNodeWithText(text(R.string.play_you)).assertDoesNotExist()
     }
@@ -108,8 +110,9 @@ class PlayPageEndTest {
     fun `at the page's end the turn and its controls show, and nothing floats`() {
         show(idle)
 
-        compose.onNodeWithContentDescription(text(R.string.play_continue)).assertIsDisplayed()
-        compose.onNodeWithText(text(R.string.play_guide_button)).assertIsDisplayed()
+        compose.onNodeWithText(text(R.string.play_take_turn)).assertIsDisplayed()
+        compose.onNodeWithText(text(R.string.play_continue)).assertIsDisplayed()
+        compose.onNodeWithText(text(R.string.play_retry)).assertIsDisplayed()
         compose.onNodeWithContentDescription(text(R.string.play_to_end)).assertDoesNotExist()
     }
 
@@ -119,9 +122,9 @@ class PlayPageEndTest {
 
         compose.onNode(hasScrollToIndexAction()).performScrollToIndex(BEATS / 2)
 
-        compose.onNodeWithContentDescription(text(R.string.play_continue)).assertDoesNotExist()
+        compose.onNodeWithText(text(R.string.play_continue)).assertDoesNotExist()
         compose.onNodeWithContentDescription(text(R.string.play_to_end)).assertIsDisplayed().performClick()
-        compose.onNodeWithContentDescription(text(R.string.play_continue)).assertIsDisplayed()
+        compose.onNodeWithText(text(R.string.play_continue)).assertIsDisplayed()
         compose.onNodeWithContentDescription(text(R.string.play_to_end)).assertDoesNotExist()
     }
 
@@ -141,10 +144,10 @@ class PlayPageEndTest {
     }
 
     @Test
-    fun `Continue's other part offers the narrator's ways on, and each acts at once`() {
+    fun `holding Continue offers the narrator's ways on, and each acts at once`() {
         show(idle)
 
-        compose.onNodeWithContentDescription(text(R.string.play_narrate)).performClick()
+        compose.onNodeWithText(text(R.string.play_continue)).performTouchInput { longClick() }
         compose.onNodeWithText(text(R.string.play_narrate_happens)).performClick()
 
         assertEquals(listOf<PlayIntent>(PlayIntent.Narrate(BeatLead.SomethingHappens)), sent)
@@ -152,9 +155,12 @@ class PlayPageEndTest {
     }
 
     @Test
-    fun `how a turn is meant shows at its start, and the other ways only when asked for`() {
+    fun `taking a turn opens the field, with how it is meant at its start and the other ways only when asked for`() {
         show(idle)
         val say = text(R.string.play_mode_say)
+        compose.onNodeWithText(text(R.string.play_you)).assertDoesNotExist()
+
+        compose.onNodeWithText(text(R.string.play_take_turn)).performClick()
         compose.onNodeWithText(say).assertDoesNotExist()
 
         compose.onNodeWithContentDescription(context.getString(R.string.play_mode_change, text(R.string.play_mode_do)))
@@ -182,12 +188,34 @@ class PlayPageEndTest {
     }
 
     @Test
-    fun `rewind shows beside forward when a beat can be taken back, and takes it back in one tap`() {
+    fun `rewind shows in the top bar when a beat can be taken back, and takes it back in one tap`() {
         show(idle.copy(rewindOffered = true))
 
         compose.onNodeWithContentDescription(text(R.string.play_rewind)).assertIsDisplayed().performClick()
 
         assertEquals(listOf<PlayIntent>(PlayIntent.Rewind), sent)
+    }
+
+    @Test
+    fun `a turn being written sends with Send, and Cancel puts it away`() {
+        show(idle)
+
+        compose.onNodeWithText(text(R.string.play_take_turn)).performClick()
+        compose.onNodeWithText(text(R.string.play_cancel)).performClick()
+        compose.onNodeWithText(text(R.string.play_take_turn)).performClick()
+        compose.onNodeWithText(text(R.string.play_send)).performClick()
+
+        assertEquals(listOf(PlayIntent.TypeTurn(""), PlayIntent.Advance), sent)
+        compose.onNodeWithText(text(R.string.play_take_turn)).assertIsDisplayed()
+    }
+
+    @Test
+    fun `Retry opens the sheet for writing the last beat again`() {
+        show(idle.copy(retryOffered = true))
+
+        compose.onNodeWithText(text(R.string.play_retry)).performClick()
+
+        assertEquals(listOf<PlayIntent>(PlayIntent.OpenReason), sent)
     }
 
     @Test
