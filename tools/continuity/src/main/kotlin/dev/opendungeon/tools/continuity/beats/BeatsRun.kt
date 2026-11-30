@@ -4,12 +4,15 @@ import dev.opendungeon.domain.context.DefaultAssembleNarration
 import dev.opendungeon.domain.context.DefaultAssemblePerspective
 import dev.opendungeon.domain.drafting.BeatAsk
 import dev.opendungeon.domain.drafting.BundledNamingGuide
+import dev.opendungeon.domain.drafting.CheckLine
+import dev.opendungeon.domain.drafting.DefaultCheckLine
 import dev.opendungeon.domain.drafting.DefaultSpeakInCharacter
 import dev.opendungeon.domain.drafting.DefaultWriteBeat
 import dev.opendungeon.domain.drafting.DraftingModel
 import dev.opendungeon.domain.drafting.Voicing
 import dev.opendungeon.domain.drafting.WritingProgress
 import dev.opendungeon.domain.generation.ChatMessage
+import dev.opendungeon.domain.generation.StructuredGenerator
 import dev.opendungeon.domain.generation.TextGenerator
 import dev.opendungeon.domain.story.DefaultSentenceBuilder
 import dev.opendungeon.domain.story.Hearers
@@ -52,6 +55,8 @@ internal data class BeatsPlan(
     val judge: ModelChoice,
     val samples: Int,
     val concurrency: Int,
+    /** Whether each voice's line is checked for what it fills in, and written again when it does, as play can. */
+    val checkLines: Boolean = false,
 )
 
 /**
@@ -67,6 +72,7 @@ internal interface BeatsRun {
 @ContributesBinding(AppScope::class)
 internal class DefaultBeatsRun(
     private val generator: TextGenerator,
+    private val structured: StructuredGenerator,
     private val judge: Judge,
     private val gapJudge: GapJudge,
 ) : BeatsRun {
@@ -113,7 +119,10 @@ internal class DefaultBeatsRun(
             recording,
             DefaultAssembleNarration(scenario.ledgers),
             DefaultAssemblePerspective(scenario.ledgers),
-            DefaultSpeakInCharacter(recording),
+            DefaultSpeakInCharacter(
+                recording,
+                if (plan.checkLines) RecordedCheck(DefaultCheckLine(structured), calls) else CheckLine.None,
+            ),
             BundledNamingGuide(),
             DefaultSentenceBuilder(),
             voicing,
@@ -189,9 +198,12 @@ internal class DefaultBeatsRun(
     private suspend fun gapsChecked(plan: BeatsPlan, sample: BeatSample): BeatSample {
         val parts = sample.parts.toMutableList()
         var failure: String? = null
-        sample.calls.filter { it.role.startsWith(VOICE_OF) }.forEach { call ->
-            val speaker = call.role.removePrefix(VOICE_OF)
-            when (val result = gapJudge.gaps(speaker, call.prompt, call.answer, plan.judge)) {
+        val voices = sample.calls.filter { it.role.startsWith(VOICE_OF) }
+        // A line written again stands in for the first: only what the player reads is judged.
+        voices.filterIndexed { at, call -> voices.getOrNull(at + 1)?.role != call.role + AGAIN }.forEach { call ->
+            val speaker = call.role.removePrefix(VOICE_OF).removeSuffix(AGAIN)
+            val given = call.prompt.substringBefore(ASSISTANT_TURN)
+            when (val result = gapJudge.gaps(speaker, given, call.answer, plan.judge)) {
                 is GapResult.Failed -> failure = "The gap check failed: ${result.reason}"
                 is GapResult.Judged -> result.claims.forEach { claim ->
                     val theirs = parts.withIndex().filter { it.value.speaker == speaker }
@@ -250,7 +262,8 @@ internal data class BeatCall(val role: String, val prompt: String, val answer: S
 
         fun of(messages: List<ChatMessage>, answer: String, costUsd: String?): BeatCall {
             val system = messages.first().text
-            val role = PLAYS.find(system)?.groupValues?.get(1)?.let { "voice of $it" }
+            val role = PLAYS.find(system)?.groupValues?.get(1)
+                ?.let { if (messages.size > 2) "$VOICE_OF$it$AGAIN" else "$VOICE_OF$it" }
                 ?: if (messages.size > 2) "narrator, going on" else "narrator"
             val prompt = messages.drop(1).joinToString("\n\n") { message ->
                 val who = when (message) {
@@ -334,6 +347,9 @@ internal data class BeatSample(
     /** Whether a voice said it did not know something. */
     val admitted: Boolean get() = parts.any { part -> part.gaps.any { it.kind == GapKind.Unknown } }
 
+    /** Whether a check sent a voice's line back to be written again. */
+    val rewritten: Boolean get() = calls.any { it.role.endsWith(AGAIN) }
+
     /** Whether it missed a fact it should have kept, or contradicted one. */
     val forgot: Boolean
         get() = verdicts.orEmpty().any {
@@ -342,7 +358,13 @@ internal data class BeatSample(
         }
 }
 
-private const val VOICE_OF = "voice of "
+internal const val VOICE_OF = "voice of "
+
+/** How a voice's line written again, after a check, is named after its speaker. */
+internal const val AGAIN = ", again"
+
+/** Where the recorded prompt of a line written again turns to the first answer. */
+private const val ASSISTANT_TURN = "\n\n## assistant\n"
 
 /** An invented claim that fills in what the story kept from its speaker. */
 internal val GapClaim.fillsGap: Boolean get() = kind == GapKind.Invented && scope == GapScope.Missed

@@ -1,6 +1,7 @@
 package dev.opendungeon.domain.drafting
 
 import dev.opendungeon.domain.context.Perspective
+import dev.opendungeon.domain.generation.ChatMessage
 import dev.opendungeon.domain.generation.TextGenerator
 import dev.opendungeon.domain.generation.TextRequest
 import dev.opendungeon.domain.story.StoryId
@@ -10,7 +11,9 @@ import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.FlowCollector
 import kotlinx.coroutines.flow.flow
+import java.math.BigDecimal
 
 /** What one person in a beat is asked to answer: the beat so far, as they perceived it. */
 public data class Cue(
@@ -37,7 +40,8 @@ public interface SpeakInCharacter {
      * A cold flow, like [WriteBeat]'s: nothing is requested until it is collected. It ends with exactly one
      * [WritingProgress.Written] or [WritingProgress.Failed], and every text it reports is their part so far, as
      * prose that fits into the beat, never longer than [MAX_LINE] characters. A part that runs past
-     * [Cue.allowance] stops there and ends on its last whole sentence that fits.
+     * [Cue.allowance] stops there and ends on its last whole sentence that fits. A part may be written twice, when
+     * the first claims what the person was never given; the texts then start over, and the second one stands.
      */
     public operator fun invoke(story: StoryId, cue: Cue, model: DraftingModel): Flow<WritingProgress>
 
@@ -47,19 +51,61 @@ public interface SpeakInCharacter {
     }
 }
 
+/**
+ * Writes each part from the person's [Cue], then has [check] read it against that cue. A part that fills in what the
+ * story kept from them is written once more, told what it claimed; the second answer stands, checked or not, so a part
+ * costs at most two writes and one check.
+ */
 @Inject
 @ContributesBinding(AppScope::class)
-public class DefaultSpeakInCharacter(private val generator: TextGenerator) : SpeakInCharacter {
+public class DefaultSpeakInCharacter(private val generator: TextGenerator, private val check: CheckLine) :
+    SpeakInCharacter {
 
     override fun invoke(story: StoryId, cue: Cue, model: DraftingModel): Flow<WritingProgress> = flow {
+        val first = VoicePrompt.messages(cue)
+        val read = write(story, cue, model, first) ?: return@flow
+        val kept = when {
+            read !is CappedText.Done || read.text.isEmpty() -> read
+            else -> when (val checked = check(cue, read.text, model)) {
+                LineCheck.Fine -> read
+                is LineCheck.Overreaches -> {
+                    val again = first + ChatMessage.Assistant(read.text) +
+                        ChatMessage.User(VoicePrompt.again(cue, checked.claims))
+                    when (val rewrite = write(story, cue, model, again)) {
+                        null -> return@flow
+                        is CappedText.Done -> if (rewrite.text.isEmpty()) read else rewrite.costing(read.cost)
+                        // The first part was whole; a failed rewrite takes nothing from it.
+                        is CappedText.Failed -> read
+                    }
+                }
+            }
+        }
+        when (kept) {
+            is CappedText.Failed -> emit(WritingProgress.Failed(DraftingError.Generation(kept.error)))
+            is CappedText.Done -> emit(
+                if (kept.text.isEmpty()) {
+                    WritingProgress.Failed(DraftingError.Unusable)
+                } else {
+                    WritingProgress.Written(kept.text, kept.cost)
+                },
+            )
+        }
+    }
+
+    private suspend fun FlowCollector<WritingProgress>.write(
+        story: StoryId,
+        cue: Cue,
+        model: DraftingModel,
+        messages: List<ChatMessage>,
+    ): CappedText? {
         val allowance = cue.allowance
         val request = TextRequest(
             model = model.model,
-            messages = VoicePrompt.messages(cue),
+            messages = messages,
             tuning = if (allowance == null) model.tuning else BeatBudget.ceiling(model, allowance),
             sessionId = story.value,
         )
-        val read = generator.streamCapped(
+        return generator.streamCapped(
             request = request,
             chars = allowance?.let { minOf(it * BeatBudget.CHARS_PER_TOKEN, SpeakInCharacter.MAX_LINE) }
                 ?: SpeakInCharacter.MAX_LINE,
@@ -67,16 +113,8 @@ public class DefaultSpeakInCharacter(private val generator: TextGenerator) : Spe
             clean = VoicePrompt::cleaned,
             onText = { emit(WritingProgress.Writing(it)) },
         )
-        when (read) {
-            null -> Unit
-            is CappedText.Failed -> emit(WritingProgress.Failed(DraftingError.Generation(read.error)))
-            is CappedText.Done -> emit(
-                if (read.text.isEmpty()) {
-                    WritingProgress.Failed(DraftingError.Unusable)
-                } else {
-                    WritingProgress.Written(read.text, read.cost)
-                },
-            )
-        }
     }
+
+    private fun CappedText.Done.costing(before: BigDecimal?): CappedText.Done =
+        copy(cost = if (cost == null || before == null) cost ?: before else cost + before)
 }

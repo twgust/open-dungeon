@@ -58,9 +58,9 @@ internal object BeatsReport {
         appendLine()
         appendLine(
             "| Probe | Voicing | Beats | Leaked | Suspected | Filled a gap | Improvised | Said they don't know | " +
-                "Forgot or contradicted | Failed | Calls per beat | Cost (USD) |",
+                "Rewritten | Forgot or contradicted | Failed | Calls per beat | Cost (USD) |",
         )
-        appendLine("| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |")
+        appendLine("| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |")
         samples.groupBy { it.probe to it.voicing }.forEach { (key, group) ->
             val (probe, voicing) = key
             val calls = group.map { it.calls.size }.average()
@@ -72,6 +72,7 @@ internal object BeatsReport {
                 { it.invented },
                 { it.improvised },
                 { it.admitted },
+                { it.rewritten },
                 { it.forgot },
                 { it.failure != null },
             ).joinToString(" | ") { counted -> group.count(counted).toString() }

@@ -5,6 +5,7 @@ import com.github.ajalt.clikt.core.Context
 import com.github.ajalt.clikt.parameters.arguments.argument
 import com.github.ajalt.clikt.parameters.groups.provideDelegate
 import com.github.ajalt.clikt.parameters.options.default
+import com.github.ajalt.clikt.parameters.options.flag
 import com.github.ajalt.clikt.parameters.options.multiple
 import com.github.ajalt.clikt.parameters.options.option
 import com.github.ajalt.clikt.parameters.types.choice
@@ -38,6 +39,11 @@ internal class BeatsCommand : SuspendingCliktCommand(name = "beats") {
         "--temperature",
         help = "Temperature for the model under test; the provider's own when left out",
     ).double().restrictTo(0.0..2.0)
+    private val checkLines by option(
+        "--check-lines",
+        help = "Check each voice's line for what it fills in that the story kept from it, and write it again " +
+            "when it does",
+    ).flag()
     private val out by option("--out", help = "Directory for the report").path(canBeFile = false)
     private val models by ModelOptions()
 
@@ -52,11 +58,13 @@ internal class BeatsCommand : SuspendingCliktCommand(name = "beats") {
             judge = ModelChoice.judge(resolved.getValue(models.judgeModelId)),
             samples = samples,
             concurrency = models.concurrency,
+            checkLines = checkLines,
         )
         echo(
             "${plan.voicings.joinToString {
                 it.wireName
-            }} × $samples sample(s) on ${models.model}, judged by ${models.judgeModelId}.",
+            }} × $samples sample(s) on ${models.model}, judged by ${models.judgeModelId}" +
+                if (checkLines) ", lines checked." else ".",
         )
         var reported = 0
         val written = graph.beats.run(plan) { finished, total ->
