@@ -4,8 +4,8 @@
     <string name="play_people">People, places and lore</string>
 
     <string name="play_you">YOU</string>
-    <string name="play_you_hint">What you do (optional)</string>
-    <string name="play_say_hint">What you say aloud</string>
+    <string name="play_you_hint">What do you do?</string>
+    <string name="play_say_hint">What do you say?</string>
     <!-- Where the next turn is played. %1$s: the story's time for it, e.g. "Sunday noon"; %2$s: who is there. -->
     <string name="play_scene_time_with">%1$s · with %2$s</string>
     <string name="play_scene_time_alone">%1$s · alone</string>
@@ -18,8 +18,8 @@
     <!-- A line said to some alone in a story from before scenes decided who hears, on the page. %1$s: their names;
          %2$s: the line, in quotes. -->
     <string name="play_said_to">To %1$s, quietly: %2$s</string>
-    <string name="play_think_hint">What you think. Nobody hears it</string>
-    <string name="play_story_hint">Write what happens next, in the story\'s own words</string>
+    <string name="play_think_hint">What do you think?</string>
+    <string name="play_story_hint">What happens next?</string>
     <string name="play_mode_do">Do</string>
     <string name="play_mode_say">Say</string>
     <string name="play_mode_think">Think</string>
@@ -33,8 +33,12 @@
     <string name="play_retry">Retry</string>
     <!-- The button under the story that opens the field for the player's own turn. -->
     <string name="play_take_turn">Take a turn</string>
-    <!-- Describes the back button in the top bar, which takes the last beat out of the story. -->
+    <!-- Describes the icon at the top right that holds the story's people, assistant, setup and style. -->
+    <string name="play_settings">Story settings</string>
+    <!-- Describes the back button under the story, which takes the last beat out of the story. -->
     <string name="play_rewind">Take back the last beat</string>
+    <!-- Describes the forward button under the story, which brings back the beat just taken back. -->
+    <string name="play_forward">Bring the beat back</string>
     <!-- Said after rewinding, beside Undo. -->
     <string name="play_rewound">Beat taken back.</string>
     <!-- The button on the rewrite sheet that writes the last beat again. -->
@@ -46,12 +50,9 @@
     <string name="play_cost_story">story %1$s</string>
     <string name="play_cost_beat">This beat %1$s · %2$s</string>
 
-    <string name="play_guide_label">GUIDE FOR THE NEXT BEAT</string>
-    <string name="play_guide_help">Not shown in the story. Used once, for the next beat the AI writes, then cleared.</string>
-    <string name="play_guide_hint">e.g. She lies about the coins</string>
-    <string name="play_reason_label">Write it again</string>
-    <string name="play_reason_help">Say what should change, and the new take follows it like a guide. Leave it empty for a fresh take. Not shown in the story.</string>
-    <string name="play_reason_hint">e.g. Lisa answers directly, only dialogue</string>
+    <string name="play_guide_hint">What should the next beat do?</string>
+    <string name="play_reason_label">Retry</string>
+    <string name="play_reason_hint">What should change?</string>
     <string name="play_guide">GUIDE</string>
     <string name="play_edit_guide">Edit guide</string>
     <string name="play_remove_guide">Remove guide</string>
@@ -210,11 +211,7 @@
     <string name="play_narrate">Other ways to continue</string>
     <!-- Heads the list of ways the narrator can open the next beat, under Continue. -->
     <string name="play_narrate_title">Let the narrator</string>
-    <!-- Describes the chip at the start of the turn field: how the turn is meant, which a tap changes. -->
-    <string name="play_mode_change">%1$s. Change how your turn is meant</string>
-    <!-- Marks the direction waiting for the next beat, above the turn. -->
-    <string name="play_guide_next">Next beat</string>
-    <string name="play_narrate_happens">Something happens</string>
+        <string name="play_narrate_happens">Something happens</string>
     <string name="play_narrate_happens_note">The narrator brings in something new</string>
     <string name="play_narrate_describe">Describe the scene</string>
     <string name="play_narrate_describe_note">Where you are, as it stands</string>

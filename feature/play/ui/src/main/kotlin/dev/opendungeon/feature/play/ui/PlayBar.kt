@@ -32,10 +32,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -65,63 +63,6 @@ import dev.opendungeon.feature.play.domain.Refusal
 import dev.opendungeon.feature.play.domain.Secondary
 import dev.opendungeon.feature.play.domain.Status
 import dev.opendungeon.feature.play.domain.SubmitAction
-
-/**
- * A note for the model above the bar: the direction for the next beat. An edit opens in place of its beat, and a
- * rewrite on its own sheet, so neither shows here.
- */
-@Composable
-internal fun NotePanel(composer: ComposerState, onIntent: (PlayIntent) -> Unit) {
-    val copy = when (composer.kind) {
-        ComposerState.Kind.Guide -> NoteCopy(
-            R.string.play_guide_label,
-            R.string.play_guide_help,
-            R.string.play_guide_hint,
-        )
-        // A rewrite asks on its own sheet, and an edit opens in place of its beat.
-        ComposerState.Kind.Reason, ComposerState.Kind.Edit -> return
-    }
-    val colors = Paper.colors
-    // Each kind of note is its own field, so switching never carries one note's words into the other.
-    key(composer.kind) {
-        val text = rememberEditedText(composer.text) { onIntent(PlayIntent.TypeNote(it)) }
-        val focus = remember { FocusRequester() }
-        var focused by rememberSaveable { mutableStateOf(false) }
-        LaunchedEffect(Unit) {
-            if (!focused) {
-                focus.requestFocus()
-                focused = true
-            }
-        }
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .topRule()
-                .padding(start = 28.dp, end = 28.dp, top = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            Text(stringResource(copy.label), style = Paper.type.label, color = colors.ink)
-            Text(
-                stringResource(copy.help),
-                style = Paper.type.caption.copy(lineHeight = 1.4.em),
-                color = colors.muted,
-            )
-            PaperField(
-                state = text,
-                label = stringResource(copy.label),
-                placeholder = stringResource(copy.hint),
-                style = Paper.type.body.copy(lineHeight = 1.4.em),
-                maxLength = composer.maxLength,
-                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-                modifier = Modifier.fillMaxWidth().padding(
-                    top = 8.dp,
-                ).heightIn(min = NOTE_MIN_HEIGHT.dp, max = NOTE_MAX_HEIGHT.dp).focusRequester(focus),
-            )
-        }
-    }
-}
-
-private data class NoteCopy(val label: Int, val help: Int, val hint: Int)
 
 /** What the line above the bar says, in order of what matters most now. */
 private sealed interface Line {
@@ -342,16 +283,6 @@ private fun SubmitAction.label(): Int = when (this) {
     SubmitAction.DeleteBeat -> R.string.play_delete_beat
 }
 
-/** A hairline along the top, setting a panel off from the story above it. */
-@Composable
-private fun Modifier.topRule(): Modifier {
-    val color = Paper.colors.divider
-    return drawBehind { drawLine(color, Offset(0f, 0f), Offset(size.width, 0f), strokeWidth = 1.dp.toPx()) }
-}
-
-/** Room for a few lines; a longer note scrolls, so the story above keeps some of the page. */
-private const val NOTE_MIN_HEIGHT = 56
-private const val NOTE_MAX_HEIGHT = 132
 private const val FADE_IN_MILLIS = 140
 private const val FADE_OUT_MILLIS = 90
 private const val PULSE_MILLIS = 700

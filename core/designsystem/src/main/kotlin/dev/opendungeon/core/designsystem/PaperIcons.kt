@@ -126,6 +126,22 @@ public object PaperIcons {
         lineTo(17.5f, 10.5f)
     }
 
+    /** Three sliders, for a story's settings. */
+    public val Settings: ImageVector = stroked("Settings") {
+        moveTo(4f, 7f)
+        horizontalLineTo(20f)
+        moveTo(4f, 12f)
+        horizontalLineTo(20f)
+        moveTo(4f, 17f)
+        horizontalLineTo(20f)
+        moveTo(15f, 5f)
+        verticalLineTo(9f)
+        moveTo(8f, 10f)
+        verticalLineTo(14f)
+        moveTo(13f, 15f)
+        verticalLineTo(19f)
+    }
+
     /** Two people, one behind the other, for the people in a story. */
     public val People: ImageVector = stroked("People") {
         moveTo(9f, 11f)

@@ -25,6 +25,8 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -147,7 +149,6 @@ internal fun PlayScreen(
                 onAssist = if (playing != null) ({ assisting = true }) else null,
                 onStyle = if (playing != null && playing.writing == null) ({ styling = true }) else null,
                 onSetup = if (playing != null && playing.writing == null) ({ revising = true }) else null,
-                onRewind = if (playing?.rewindOffered == true) ({ onIntent(PlayIntent.Rewind) }) else null,
             )
             when (val play = state.play) {
                 // Reading a story takes a moment; an empty page is calmer than a flash of a spinner.
@@ -193,8 +194,8 @@ internal fun PlayScreen(
 }
 
 /**
- * Back, then taking back the last beat when there is one to take, the assistant once the story is open, its setup and
- * style when they can be changed, and its people.
+ * Back, and at the other end the story's settings behind one icon: its people, the assistant once the story is open,
+ * and its setup and style when they can be changed. None is played with every turn, so none takes the bar.
  */
 @Composable
 private fun Header(
@@ -203,19 +204,39 @@ private fun Header(
     onAssist: (() -> Unit)?,
     onStyle: (() -> Unit)?,
     onSetup: (() -> Unit)?,
-    onRewind: (() -> Unit)?,
 ) {
+    var open by rememberSaveable { mutableStateOf(false) }
+    val items = listOfNotNull(
+        R.string.play_people to onPeople,
+        onAssist?.let { R.string.play_assistant to it },
+        onSetup?.let { R.string.play_setup to it },
+        onStyle?.let { R.string.play_style to it },
+    )
     Row(
         Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         GhostIconButton(PaperIcons.Back, stringResource(R.string.play_back), onClick = onBack)
         Spacer(Modifier.weight(1f))
-        onRewind?.let { GhostIconButton(PaperIcons.Rewind, stringResource(R.string.play_rewind), onClick = it) }
-        onAssist?.let { GhostTextButton(stringResource(R.string.play_assistant), onClick = it) }
-        onSetup?.let { GhostTextButton(stringResource(R.string.play_setup), onClick = it) }
-        onStyle?.let { GhostTextButton(stringResource(R.string.play_style), onClick = it) }
-        GhostIconButton(PaperIcons.People, stringResource(R.string.play_people), onClick = onPeople)
+        Box {
+            GhostIconButton(PaperIcons.Settings, stringResource(R.string.play_settings), onClick = { open = true })
+            DropdownMenu(
+                expanded = open,
+                onDismissRequest = { open = false },
+                shape = RoundedCornerShape(16.dp),
+                containerColor = Paper.colors.card,
+            ) {
+                items.forEach { (name, action) ->
+                    DropdownMenuItem(
+                        text = { Text(stringResource(name), style = Paper.type.button, color = Paper.colors.ink) },
+                        onClick = {
+                            open = false
+                            action()
+                        },
+                    )
+                }
+            }
+        }
     }
 }
 
@@ -229,9 +250,10 @@ private fun Header(
 private fun PlayingPage(state: PlayState, hint: Refusal?, failures: FailureMessages, onIntent: (PlayIntent) -> Unit) {
     val list = rememberLazyListState()
     val scope = rememberCoroutineScope()
-    // A note or an edit keeps its answers docked under the page; a rewrite asks on its own sheet.
+    // A beat open for editing keeps its answers docked under the page; a guide is written in the turn's own field, and
+    // a rewrite asks on its own sheet.
     val rewrite = state.composer?.takeIf { it.kind == ComposerState.Kind.Reason }
-    val docked = state.composer != null && rewrite == null
+    val docked = state.composer?.kind == ComposerState.Kind.Edit
     val floating = floatingOf(state, docked, away = list.isAwayFromEnd())
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
@@ -246,7 +268,6 @@ private fun PlayingPage(state: PlayState, hint: Refusal?, failures: FailureMessa
                 TurnBox(state, hint, failures, onIntent, withActions = !docked)
             }
             if (docked) {
-                state.composer?.let { NotePanel(it, onIntent) }
                 StatusLine(state, hint, failures, onIntent)
                 PlayBar(state, onIntent)
             }

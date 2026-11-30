@@ -8,14 +8,18 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -38,33 +42,34 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import dev.opendungeon.core.designsystem.Paper
 import dev.opendungeon.core.designsystem.PaperIcons
-import dev.opendungeon.core.designsystem.component.ChoicePill
 import dev.opendungeon.core.designsystem.component.GhostIconButton
 import dev.opendungeon.core.designsystem.component.PaperField
 import dev.opendungeon.core.ui.rememberEditedText
 import dev.opendungeon.domain.drafting.BeatLead
 import dev.opendungeon.domain.story.Beat
 import dev.opendungeon.domain.story.TurnMode
+import dev.opendungeon.feature.play.domain.ComposerState
 import dev.opendungeon.feature.play.domain.PlayState
 import dev.opendungeon.feature.play.domain.Primary
 import dev.opendungeon.feature.play.domain.Refusal
 import dev.opendungeon.feature.play.domain.SceneLine
-import dev.opendungeon.feature.play.domain.Secondary
 import dev.opendungeon.feature.play.domain.TurnField
 
 /**
- * The player's turn at the page's end. At rest it is where the next turn is played, the direction waiting for the next
- * beat, what just changed, and three acts: take a turn, continue, retry. Taking a turn opens the field, with how it is
- * meant at its start, and its own acts; it stays open while it holds words. With [withActions] false only the scene
- * shows, because an open note or edit keeps its own answers docked under the page.
+ * The player's turn at the page's end. At rest it is where the next turn is played, the guide waiting for the next
+ * beat, what just changed, and three acts: take a turn, continue, retry. Taking a turn opens one field with one way
+ * of writing in it at a time: a turn done, said, thought or told, or a guide for the next beat. With [withActions]
+ * false only the scene shows, because a beat open for editing keeps its own answers docked under the page.
  */
 @Composable
 internal fun TurnBox(
@@ -74,38 +79,38 @@ internal fun TurnBox(
     onIntent: (PlayIntent) -> Unit,
     withActions: Boolean,
 ) {
-    var choosing by rememberSaveable { mutableStateOf(false) }
     var taking by rememberSaveable { mutableStateOf(false) }
-    val turn = state.turn
-    val open = withActions && (taking || turn.text.isNotEmpty())
+    val guiding = state.composer?.takeIf { it.kind == ComposerState.Kind.Guide }
+    val open = withActions && (taking || guiding != null || state.turn.text.isNotEmpty())
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         state.scene?.let { SceneText(it, onIntent) }
-        if (withActions) state.guide?.let { GuideChip(it, onIntent) }
-        if (open && choosing && turn.enabled) {
-            ModeChoices(turn.mode) { mode ->
-                choosing = false
-                onIntent(PlayIntent.ChooseMode(mode))
+        if (withActions && guiding == null) state.guide?.let { GuideChip(it, onIntent) }
+        if (open) {
+            WayRow(state.turn.mode, guiding = guiding != null, enabled = state.turn.enabled) { way ->
+                switchWay(way, guiding = guiding != null, onIntent)
             }
+            if (guiding != null) GuideInput(guiding, onIntent) else TurnInput(state.turn, focusNow = taking, onIntent)
         }
-        if (open) TurnInput(turn, focusNow = taking, onModes = { choosing = !choosing }, onIntent)
         if (withActions) {
             StatusLine(state, hint, failures, onIntent, start = 0.dp, end = 0.dp)
-            val primary = state.primary
-            if (primary is Primary.Advance) {
-                if (open) {
-                    TurnActions(
-                        state,
-                        onIntent,
-                        onDone = {
-                            taking = false
-                            choosing = false
-                        },
-                    )
-                } else {
-                    RestActions(state, onTake = { taking = true }, onIntent)
-                }
+            if (open) {
+                OpenActions(state, guiding = guiding != null, onClose = { taking = false }, onIntent)
+            } else if (state.primary is Primary.Advance) {
+                RestActions(state, onTake = { taking = true }, onIntent)
             }
         }
+    }
+}
+
+/** Switches the field to [way], or to the guide for null. Leaving the guide puts its unsent words away. */
+private fun switchWay(way: TurnMode?, guiding: Boolean, onIntent: (PlayIntent) -> Unit) {
+    when {
+        way == null -> if (!guiding) onIntent(PlayIntent.OpenGuide)
+        guiding -> {
+            onIntent(PlayIntent.Cancel)
+            onIntent(PlayIntent.ChooseMode(way))
+        }
+        else -> onIntent(PlayIntent.ChooseMode(way))
     }
 }
 
@@ -170,10 +175,10 @@ private fun GuideChip(guide: String, onIntent: (PlayIntent) -> Unit) {
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(stringResource(R.string.play_guide_next), style = Paper.type.label, color = colors.muted)
+            Icon(PaperIcons.Wand, contentDescription = null, tint = colors.muted, modifier = Modifier.size(16.dp))
             Text(
                 guide,
-                style = Paper.type.body.copy(fontSize = 17.sp, fontStyle = FontStyle.Italic),
+                style = Paper.type.story.copy(fontSize = 16.sp, fontStyle = FontStyle.Italic),
                 color = colors.inkSoft,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -188,100 +193,142 @@ private fun GuideChip(guide: String, onIntent: (PlayIntent) -> Unit) {
     }
 }
 
-/** How a turn can be meant, shown when the player asks to change it; picking one puts the choice away again. */
+/**
+ * The ways of writing in the field, as plain words over it: the four ways a turn is meant, then a guide for the next
+ * beat. The one in use is in ink and underlined; picking another switches the field to it. [onPick] gets null for
+ * the guide.
+ */
 @Composable
-private fun ModeChoices(picked: TurnMode, onPick: (TurnMode) -> Unit) {
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        TurnMode.entries.forEach { mode ->
-            ChoicePill(
-                stringResource(mode.label()),
-                picked = mode == picked,
-                onClick = { onPick(mode) },
-                style = Paper.type.button,
-            )
+private fun WayRow(mode: TurnMode, guiding: Boolean, enabled: Boolean, onPick: (TurnMode?) -> Unit) {
+    Row(Modifier.fillMaxWidth().offset(x = (-10).dp).alpha(if (enabled) 1f else DISABLED_ALPHA)) {
+        TurnMode.entries.forEach { way ->
+            WayTab(stringResource(way.label()), picked = !guiding && way == mode, enabled) { onPick(way) }
         }
+        Spacer(Modifier.weight(1f))
+        WayTab(stringResource(R.string.play_guide_button), picked = guiding, enabled) { onPick(null) }
     }
 }
 
-/**
- * The turn as one rounded field: how it is meant at its start, then the words, one line that grows as the player
- * writes, so the story above keeps the screen. It takes the keyboard when it opens, and waits, read-only, while a
- * model writes.
- */
 @Composable
-private fun TurnInput(turn: TurnField, focusNow: Boolean, onModes: () -> Unit, onIntent: (PlayIntent) -> Unit) {
+private fun WayTab(name: String, picked: Boolean, enabled: Boolean, onClick: () -> Unit) {
     val colors = Paper.colors
-    val text = rememberEditedText(turn.text) { onIntent(PlayIntent.TypeTurn(it)) }
-    val focus = remember { FocusRequester() }
-    LaunchedEffect(focusNow) { if (focusNow) focus.requestFocus() }
-    Row(
+    Box(
         Modifier
-            .fillMaxWidth()
-            .alpha(if (turn.enabled) 1f else DISABLED_ALPHA)
-            .clip(RoundedCornerShape(24.dp))
-            .background(colors.card)
-            .border(1.dp, colors.hairline, RoundedCornerShape(24.dp))
-            .padding(4.dp),
-        verticalAlignment = Alignment.Bottom,
+            .heightIn(min = 40.dp)
+            .clip(RoundedCornerShape(10.dp))
+            .selectable(selected = picked, enabled = enabled, role = Role.Tab, onClick = onClick)
+            .padding(horizontal = 10.dp),
+        contentAlignment = Alignment.Center,
     ) {
-        ModeChip(turn.mode, enabled = turn.enabled, onClick = onModes)
-        PaperField(
-            state = text,
-            label = stringResource(R.string.play_you),
-            placeholder = stringResource(turn.mode.hint()),
-            style = styleOf(Beat.Kind.Turn, turn.mode).copy(lineHeight = TURN_LINE_HEIGHT.em),
-            maxLength = turn.maxLength,
-            readOnly = !turn.enabled,
-            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-            modifier = Modifier
-                .weight(1f)
-                .heightIn(min = 44.dp, max = TURN_MAX_HEIGHT.dp)
-                .padding(start = 8.dp, end = 10.dp, top = 8.dp, bottom = 6.dp)
-                .focusRequester(focus),
+        Text(
+            name,
+            style = Paper.type.button,
+            color = if (picked) colors.ink else colors.muted,
+            textDecoration = if (picked) TextDecoration.Underline else null,
         )
     }
 }
 
-/** How the turn is meant, at the start of its field. Tapping it shows the other ways. */
+/** The turn's words, one line that grows as the player writes. It takes the keyboard when the player opens it. */
 @Composable
-private fun ModeChip(mode: TurnMode, enabled: Boolean, onClick: () -> Unit) {
+private fun TurnInput(turn: TurnField, focusNow: Boolean, onIntent: (PlayIntent) -> Unit) {
+    val text = rememberEditedText(turn.text) { onIntent(PlayIntent.TypeTurn(it)) }
+    WritingField(
+        text = text,
+        placeholder = stringResource(turn.mode.hint()),
+        style = styleOf(Beat.Kind.Turn, turn.mode),
+        maxLength = turn.maxLength,
+        enabled = turn.enabled,
+        focusNow = focusNow,
+    )
+}
+
+/** The guide's words in the same field, for the next beat only. */
+@Composable
+private fun GuideInput(composer: ComposerState, onIntent: (PlayIntent) -> Unit) {
+    val text = rememberEditedText(composer.text) { onIntent(PlayIntent.TypeNote(it)) }
+    WritingField(
+        text = text,
+        placeholder = stringResource(R.string.play_guide_hint),
+        style = Paper.type.story,
+        maxLength = composer.maxLength,
+        enabled = true,
+        focusNow = true,
+    )
+}
+
+/** One plain rounded field in the story's own type, which scrolls past a few lines so the story keeps the page. */
+@Composable
+private fun WritingField(
+    text: TextFieldState,
+    placeholder: String,
+    style: TextStyle,
+    maxLength: Int,
+    enabled: Boolean,
+    focusNow: Boolean,
+) {
     val colors = Paper.colors
-    val name = stringResource(mode.label())
-    val description = stringResource(R.string.play_mode_change, name)
-    Row(
-        Modifier
-            .heightIn(min = 44.dp)
-            .clip(CircleShape)
-            .background(colors.track)
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-            .semantics { contentDescription = description }
-            .padding(start = 14.dp, end = 10.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(name, style = Paper.type.button, color = colors.ink)
-        Icon(PaperIcons.Chevron, contentDescription = null, tint = colors.muted, modifier = Modifier.size(14.dp))
-    }
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(focusNow) { if (focusNow) focus.requestFocus() }
+    PaperField(
+        state = text,
+        label = stringResource(R.string.play_you),
+        placeholder = placeholder,
+        style = style.copy(lineHeight = TURN_LINE_HEIGHT.em),
+        maxLength = maxLength,
+        readOnly = !enabled,
+        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+        modifier = Modifier
+            .fillMaxWidth()
+            .alpha(if (enabled) 1f else DISABLED_ALPHA)
+            .clip(RoundedCornerShape(16.dp))
+            .background(colors.card)
+            .border(1.dp, colors.hairline, RoundedCornerShape(16.dp))
+            .heightIn(min = 52.dp, max = TURN_MAX_HEIGHT.dp)
+            .padding(horizontal = 16.dp, vertical = 12.dp)
+            .focusRequester(focus),
+    )
 }
 
 /**
- * The three acts at rest, side by side and named: take a turn, continue, and retry the last beat. Holding Continue
- * offers the narrator's ways on instead, each acting at once.
+ * The acts at rest, always in reach: take a turn on the left, Continue on the right, and in the middle back a beat,
+ * write the last one again, and forward to bring back a beat taken back. Holding Continue offers the narrator's ways
+ * on instead, each acting at once.
  */
 @Composable
 private fun RestActions(state: PlayState, onTake: () -> Unit, onIntent: (PlayIntent) -> Unit) {
     var narrating by rememberSaveable { mutableStateOf(false) }
-    Row(Modifier.fillMaxWidth().padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        // Shared out by how long each name is, so none is cut short on a narrow phone.
-        BarButton(
-            PaperIcons.Pen,
-            stringResource(R.string.play_take_turn),
-            onClick = onTake,
-            Modifier.weight(TAKE_SHARE),
+    Row(
+        Modifier.fillMaxWidth().padding(bottom = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        // The longer name gets the larger share, so neither is cut short on a narrow phone.
+        BarButton(null, stringResource(R.string.play_take_turn), onClick = onTake, Modifier.weight(TAKE_SHARE))
+        GhostIconButton(
+            PaperIcons.Rewind,
+            stringResource(R.string.play_rewind),
+            onClick = { onIntent(PlayIntent.Rewind) },
+            enabled = state.rewindOffered,
+            tint = Paper.colors.ink,
         )
-        Box(Modifier.weight(CONTINUE_SHARE)) {
+        GhostIconButton(
+            PaperIcons.Retry,
+            stringResource(R.string.play_retry),
+            onClick = { onIntent(PlayIntent.OpenReason) },
+            enabled = state.retryOffered,
+            tint = Paper.colors.ink,
+        )
+        GhostIconButton(
+            PaperIcons.Forward,
+            stringResource(R.string.play_forward),
+            onClick = { onIntent(PlayIntent.Redo) },
+            enabled = state.history.redo,
+            tint = Paper.colors.ink,
+        )
+        Box(Modifier.weight(1f)) {
             BarButton(
-                PaperIcons.Forward,
+                null,
                 stringResource(R.string.play_continue),
                 onClick = { onIntent(PlayIntent.Advance) },
                 onLongClick = { narrating = true },
@@ -289,34 +336,19 @@ private fun RestActions(state: PlayState, onTake: () -> Unit, onIntent: (PlayInt
             )
             NarratorMenu(open = narrating, onClose = { narrating = false }, onIntent)
         }
-        BarButton(
-            PaperIcons.Retry,
-            stringResource(R.string.play_retry),
-            onClick = { onIntent(PlayIntent.OpenReason) },
-            Modifier.weight(RETRY_SHARE),
-            enabled = state.retryOffered,
-        )
     }
 }
 
-/** While a turn is being written: Guide for the next beat, Cancel to put the turn away, and Send. */
+/** Under the open field: Cancel puts it away, Send sends what it holds, a turn or a guide. */
 @Composable
-private fun TurnActions(state: PlayState, onIntent: (PlayIntent) -> Unit, onDone: () -> Unit) {
-    val guide = state.secondary as? Secondary.Guide
+private fun OpenActions(state: PlayState, guiding: Boolean, onClose: () -> Unit, onIntent: (PlayIntent) -> Unit) {
     Row(Modifier.fillMaxWidth().padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        BarButton(
-            PaperIcons.Wand,
-            stringResource(if (guide?.replacing == true) R.string.play_edit_guide else R.string.play_guide_button),
-            onClick = { onIntent(PlayIntent.OpenGuide) },
-            Modifier.weight(1f),
-            enabled = guide?.enabled == true,
-        )
         BarButton(
             PaperIcons.Close,
             stringResource(R.string.play_cancel),
             onClick = {
-                onDone()
-                onIntent(PlayIntent.TypeTurn(""))
+                onClose()
+                onIntent(if (guiding) PlayIntent.Cancel else PlayIntent.TypeTurn(""))
             },
             Modifier.weight(1f),
         )
@@ -324,10 +356,11 @@ private fun TurnActions(state: PlayState, onIntent: (PlayIntent) -> Unit, onDone
             PaperIcons.Forward,
             stringResource(R.string.play_send),
             onClick = {
-                onDone()
-                onIntent(PlayIntent.Advance)
+                onClose()
+                onIntent(if (guiding) PlayIntent.Submit else PlayIntent.Advance)
             },
             Modifier.weight(1f),
+            enabled = !guiding || (state.primary as? Primary.Submit)?.enabled == true,
             ink = true,
         )
     }
@@ -336,7 +369,7 @@ private fun TurnActions(state: PlayState, onIntent: (PlayIntent) -> Unit, onDone
 /** One named act under the story: an icon and a word on a quiet outlined block, or on ink for the one that sends. */
 @Composable
 private fun BarButton(
-    icon: ImageVector,
+    icon: ImageVector?,
     text: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -367,7 +400,7 @@ private fun BarButton(
         horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(icon, contentDescription = null, tint = content, modifier = Modifier.size(18.dp))
+        icon?.let { Icon(it, contentDescription = null, tint = content, modifier = Modifier.size(18.dp)) }
         Text(text, style = Paper.type.button, color = content, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
@@ -429,10 +462,8 @@ private fun TurnMode.hint(): Int = when (this) {
 private const val TURN_MAX_HEIGHT = 168
 private const val DISABLED_ALPHA = 0.4f
 
-/** How the row at rest is shared between Take a turn, Continue and Retry. */
-private const val TAKE_SHARE = 1.5f
-private const val CONTINUE_SHARE = 1.3f
-private const val RETRY_SHARE = 1f
+/** Take a turn's share of the row beside Continue's, by the length of their names. */
+private const val TAKE_SHARE = 1.18f
 
 /** Tighter than the story's own lines, so one line of turn sits centred in its field. */
 private const val TURN_LINE_HEIGHT = 1.35f

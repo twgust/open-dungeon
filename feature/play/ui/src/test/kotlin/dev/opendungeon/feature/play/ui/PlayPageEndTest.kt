@@ -3,6 +3,7 @@ package dev.opendungeon.feature.play.ui
 import android.content.Context
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.longClick
@@ -19,6 +20,7 @@ import dev.opendungeon.domain.story.BeatId
 import dev.opendungeon.domain.story.StoryId
 import dev.opendungeon.domain.story.TurnMode
 import dev.opendungeon.feature.play.domain.ComposerState
+import dev.opendungeon.feature.play.domain.History
 import dev.opendungeon.feature.play.domain.Play
 import dev.opendungeon.feature.play.domain.PlayBeat
 import dev.opendungeon.feature.play.domain.PlayState
@@ -112,7 +114,7 @@ class PlayPageEndTest {
 
         compose.onNodeWithText(text(R.string.play_take_turn)).assertIsDisplayed()
         compose.onNodeWithText(text(R.string.play_continue)).assertIsDisplayed()
-        compose.onNodeWithText(text(R.string.play_retry)).assertIsDisplayed()
+        compose.onNodeWithContentDescription(text(R.string.play_retry)).assertIsDisplayed()
         compose.onNodeWithContentDescription(text(R.string.play_to_end)).assertDoesNotExist()
     }
 
@@ -129,18 +131,20 @@ class PlayPageEndTest {
     }
 
     @Test
-    fun `an open note keeps its answers docked under it, with nothing floating`() {
+    fun `a guide is written in the turn's own field, one way at a time, and sends from Send`() {
         val guiding = idle.copy(
-            composer = ComposerState(ComposerState.Kind.Guide, text = "", maxLength = 500),
+            composer = ComposerState(ComposerState.Kind.Guide, text = "She lies about the coins", maxLength = 500),
             secondary = Secondary.Cancel,
-            primary = Primary.Submit(SubmitAction.AddGuide, enabled = false),
+            primary = Primary.Submit(SubmitAction.AddGuide, enabled = true),
         )
         show(guiding)
-        compose.onNode(hasScrollToIndexAction()).performScrollToIndex(BEATS / 2)
 
-        compose.onNodeWithText(text(R.string.play_add_guide)).assertIsDisplayed()
-        compose.onNodeWithText(text(R.string.play_cancel)).assertIsDisplayed()
-        compose.onNodeWithContentDescription(text(R.string.play_to_end)).assertDoesNotExist()
+        compose.onNodeWithText("She lies about the coins").assertIsDisplayed()
+        compose.onNodeWithText(text(R.string.play_mode_do)).performClick()
+        compose.onNodeWithText(text(R.string.play_send)).performClick()
+
+        assertEquals(listOf(PlayIntent.Cancel, PlayIntent.ChooseMode(TurnMode.Do), PlayIntent.Submit), sent)
+        compose.onNodeWithText(text(R.string.play_add_guide)).assertDoesNotExist()
     }
 
     @Test
@@ -155,20 +159,16 @@ class PlayPageEndTest {
     }
 
     @Test
-    fun `taking a turn opens the field, with how it is meant at its start and the other ways only when asked for`() {
+    fun `taking a turn opens one field, and how it is meant is picked over it`() {
         show(idle)
         val say = text(R.string.play_mode_say)
-        compose.onNodeWithText(text(R.string.play_you)).assertDoesNotExist()
-
-        compose.onNodeWithText(text(R.string.play_take_turn)).performClick()
         compose.onNodeWithText(say).assertDoesNotExist()
 
-        compose.onNodeWithContentDescription(context.getString(R.string.play_mode_change, text(R.string.play_mode_do)))
-            .performClick()
+        compose.onNodeWithText(text(R.string.play_take_turn)).performClick()
         compose.onNodeWithText(say).performClick()
+        compose.onNodeWithText(text(R.string.play_guide_button)).performClick()
 
-        assertEquals(listOf<PlayIntent>(PlayIntent.ChooseMode(TurnMode.Say)), sent)
-        compose.onNodeWithText(text(R.string.play_mode_think)).assertDoesNotExist()
+        assertEquals(listOf(PlayIntent.ChooseMode(TurnMode.Say), PlayIntent.OpenGuide), sent)
     }
 
     @Test
@@ -188,12 +188,24 @@ class PlayPageEndTest {
     }
 
     @Test
-    fun `rewind shows in the top bar when a beat can be taken back, and takes it back in one tap`() {
-        show(idle.copy(rewindOffered = true))
+    fun `back and forward sit under the story, taking a beat back and bringing it back`() {
+        show(idle.copy(rewindOffered = true, history = History(undo = true, redo = true)))
 
-        compose.onNodeWithContentDescription(text(R.string.play_rewind)).assertIsDisplayed().performClick()
+        compose.onNodeWithContentDescription(text(R.string.play_rewind)).performClick()
+        compose.onNodeWithContentDescription(text(R.string.play_forward)).performClick()
 
-        assertEquals(listOf<PlayIntent>(PlayIntent.Rewind), sent)
+        assertEquals(listOf(PlayIntent.Rewind, PlayIntent.Redo), sent)
+    }
+
+    @Test
+    fun `the story's settings wait behind one icon at the top`() {
+        show(idle)
+        compose.onNodeWithText(text(R.string.play_setup)).assertDoesNotExist()
+
+        compose.onNodeWithContentDescription(text(R.string.play_settings)).performClick()
+        compose.onNodeWithText(text(R.string.play_people)).performClick()
+
+        assertEquals(listOf<PlayIntent>(PlayIntent.OpenPeople), sent)
     }
 
     @Test
@@ -213,7 +225,7 @@ class PlayPageEndTest {
     fun `Retry opens the sheet for writing the last beat again`() {
         show(idle.copy(retryOffered = true))
 
-        compose.onNodeWithText(text(R.string.play_retry)).performClick()
+        compose.onNodeWithContentDescription(text(R.string.play_retry)).performClick()
 
         assertEquals(listOf<PlayIntent>(PlayIntent.OpenReason), sent)
     }
@@ -227,17 +239,18 @@ class PlayPageEndTest {
         )
         show(rewriting)
 
-        compose.onNodeWithText(text(R.string.play_reason_help)).assertIsDisplayed()
+        compose.onNodeWithText(text(R.string.play_rewrite)).assertIsDisplayed()
         compose.onNodeWithText(text(R.string.play_rewrite)).performClick()
 
         assertEquals(listOf<PlayIntent>(PlayIntent.Submit), sent)
     }
 
     @Test
-    fun `rewind is not offered when nothing can be taken back`() {
+    fun `back and forward wait, greyed, when there is nothing to take back or bring back`() {
         show(idle)
 
-        compose.onNodeWithContentDescription(text(R.string.play_rewind)).assertDoesNotExist()
+        compose.onNodeWithContentDescription(text(R.string.play_rewind)).assertIsNotEnabled()
+        compose.onNodeWithContentDescription(text(R.string.play_forward)).assertIsNotEnabled()
     }
 
     private companion object {
