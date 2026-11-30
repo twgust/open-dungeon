@@ -458,11 +458,44 @@ class VoicedWriteBeatTest {
     @Test
     fun `a beat written again is voiced from before the version turned down`() = runTest {
         val turnedDown = story.copy(beats = story.beats + Beat(BeatId("b5"), Beat.Kind.Narration, "Pip sneezes."))
-        val stage = Stage(narrator = emptyList(), voices = mapOf("Helga Berg" to said("Helga nods.")))
+        val stage = Stage(narrator = listOf(said("[[Helga]]")), voices = mapOf("Helga Berg" to said("Helga nods.")))
 
         written(stage, turnedDown, BeatAsk.Again(reason = "Pip is not here"))
 
         assertFalse("Pip sneezes" in stage.voiced.getValue("Helga Berg").single().messages.user())
+    }
+
+    @Test
+    fun `what the player asks of a beat written again reaches the narrator and every voice, like a direction`() =
+        runTest {
+            val turnedDown = story.copy(beats = story.beats + Beat(BeatId("b5"), Beat.Kind.Narration, "Pip sneezes."))
+            val stage = Stage(
+                narrator = listOf(said("[[Helga]]")),
+                voices = mapOf("Helga Berg" to said("\"Out with it.\"")),
+            )
+            val asked = "Helga replies directly, only dialogue"
+
+            val done = assertIs<WritingProgress.Written>(
+                written(stage, turnedDown, BeatAsk.Again(guide = "Keep it brisk.", reason = asked)).last(),
+            )
+
+            val narrator = stage.narrated.single().messages.user()
+            assertTrue(BeatPrompt.AS_DIRECTED in narrator && asked in narrator)
+            val voice = stage.voiced.getValue("Helga Berg").single().messages.user()
+            assertTrue("Keep it brisk. $asked" in voice)
+            assertEquals(listOf(Speaker.Person(helga.id)), done.telling?.parts?.map { it.speaker })
+        }
+
+    @Test
+    fun `a direction for the next beat reaches the voices too`() = runTest {
+        val stage = Stage(
+            narrator = listOf(said("[[Helga]]")),
+            voices = mapOf("Helga Berg" to said("\"Fine.\"")),
+        )
+
+        written(stage, ask = BeatAsk.Next(guide = "Helga is short with you."))
+
+        assertTrue("Helga is short with you." in stage.voiced.getValue("Helga Berg").single().messages.user())
     }
 
     @Test

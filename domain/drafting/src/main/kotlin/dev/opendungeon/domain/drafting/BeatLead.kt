@@ -29,4 +29,11 @@ public enum class BeatLead(
      * is something done, which they perceive only as the narration tells it.
      */
     YourAct(narrated = true),
+
+    /**
+     * The narrator reads the player's direction for a beat the people answer: it brings in what the direction asks to
+     * happen, or hands the moment straight to whoever answers when the direction is about what people say or do.
+     * Never the player's to choose: a beat the people answer takes it when the player gave a direction.
+     */
+    AsDirected(narrated = true),
 }

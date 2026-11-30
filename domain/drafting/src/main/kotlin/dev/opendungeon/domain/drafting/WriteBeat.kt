@@ -38,13 +38,17 @@ public sealed interface BeatAsk {
     /** Who opens the beat: the people in the scene, or the narrator bringing something to it. */
     public val lead: BeatLead
 
+    /** Everything the player asked of this beat, their direction and what they want different, or `null`. */
+    public val direction: String?
+        get() = listOfNotNull(guide, (this as? Again)?.reason).joinToString(" ").ifBlank { null }
+
     /** The beat after the story's last one. */
     public data class Next(override val guide: String? = null, override val lead: BeatLead = BeatLead.People) :
         BeatAsk
 
     /**
-     * The story's last beat again, which must be one a model wrote. [reason] is what the player found
-     * wrong with it, if they said.
+     * The story's last beat again, which must be one a model wrote. [reason] is what the player asked of the new
+     * version, if they said: what to change, or what to do instead. It is followed like a direction.
      */
     public data class Again(
         override val guide: String? = null,
@@ -128,9 +132,14 @@ public class DefaultWriteBeat(
                 // Nobody perceives what the player does but as the narration tells it, so a turn that does something
                 // is told before anyone answers it.
                 val acted = !ask.lead.narrated && story.beats.getOrNull(upTo - 1)?.isDeed() == true
-                val opens = if (acted) BeatLead.YourAct else lead
+                // A direction may ask for something to happen, which only the narrator brings in.
+                val opens = when {
+                    acted -> BeatLead.YourAct
+                    !ask.lead.narrated && ask.direction != null -> BeatLead.AsDirected
+                    else -> lead
+                }
                 val narration = if (opens.narrated) prompt.messages(context, story, ask, opens, inScene) else null
-                Voiced(story, upTo, model, people, present).write(this, narration, answered = !nobody)
+                Voiced(story, upTo, model, people, present, ask.direction).write(this, narration, answered = !nobody)
             }
         }
     }
@@ -193,6 +202,7 @@ public class DefaultWriteBeat(
         private val model: DraftingModel,
         private val people: List<Character>,
         present: Set<CharacterId>,
+        private val direction: String?,
     ) {
         private val present = present.toMutableSet()
         private val parts = mutableListOf<Told>()
@@ -289,7 +299,7 @@ public class DefaultWriteBeat(
             val ownLine = parts.isNotEmpty()
             var line: Told? = null
             var failed = false
-            speak(story.id, Cue(perspective, moment, story.style, allowance), model).collect { progress ->
+            speak(story.id, Cue(perspective, moment, story.style, allowance, direction), model).collect { progress ->
                 when (progress) {
                     is WritingProgress.Writing -> {
                         val said = Told(apart(progress.text), speaker = speaker, opensParagraph = ownLine)
