@@ -164,9 +164,11 @@ internal object VoicePrompt {
     }
 
     private fun length(dialogue: StoryStyle.Dialogue): String = when (dialogue) {
-        StoryStyle.Dialogue.Sparse -> "a line or two, or only a gesture when words would not come; they speak when it matters."
+        StoryStyle.Dialogue.Sparse ->
+            "a line or two, or only a gesture when words would not come; they speak when it matters."
         StoryStyle.Dialogue.Balanced -> "a few short lines, with short actions between them."
-        StoryStyle.Dialogue.Rich -> "several short lines in their own voice, with brief actions between them: they talk freely."
+        StoryStyle.Dialogue.Rich ->
+            "several short lines in their own voice, with brief actions between them: they talk freely."
     }
 
     private fun system(name: String): String =
