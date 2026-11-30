@@ -24,9 +24,13 @@ class ParagraphsTest {
 
     @Test
     fun `actions and back to back lines are split, and paragraphs already there are kept`() {
+        val written = "*Helga sets down the can.* \"Morning.\" *She squints.* \"Well?\" \"Speak up.\"\n\nThe gate creaks."
+
         assertEquals(
-            "*Helga sets down the can.*\n\n\"Morning.\"\n\n*She squints.*\n\n\"Well?\"\n\n\"Speak up.\"\n\nThe gate creaks.",
-            Paragraphs.of("*Helga sets down the can.* \"Morning.\" *She squints.* \"Well?\" \"Speak up.\"\n\nThe gate creaks."),
+            listOf("*Helga sets down the can.*", "\"Morning.\"", "*She squints.*", "\"Well?\"", "\"Speak up.\"")
+                .plus("The gate creaks.")
+                .joinToString("\n\n"),
+            Paragraphs.of(written),
         )
     }
 
@@ -39,6 +43,6 @@ class ParagraphsTest {
 
     @Test
     fun `leading whitespace is kept, so a continuation still joins as it should`() {
-        assertEquals("\n\nRain. “In.”".let { "\n\nRain.\n\n“In.”" }, Paragraphs.of("\n\nRain. “In.”"))
+        assertEquals("\n\nRain.\n\n“In.”", Paragraphs.of("\n\nRain. “In.”"))
     }
 }
