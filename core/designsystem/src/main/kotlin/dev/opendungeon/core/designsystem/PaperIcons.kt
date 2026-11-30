@@ -30,6 +30,15 @@ public object PaperIcons {
         lineTo(13f, 18f)
     }
 
+    /** Down the page, to where the story ends. */
+    public val Down: ImageVector = stroked("Down") {
+        moveTo(12f, 5f)
+        verticalLineTo(19f)
+        moveTo(6f, 13f)
+        lineTo(12f, 19f)
+        lineTo(18f, 13f)
+    }
+
     public val Close: ImageVector = stroked("Close") {
         moveTo(18f, 6f)
         lineTo(6f, 18f)
