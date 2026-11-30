@@ -9,9 +9,12 @@ import dev.opendungeon.tools.continuity.cli.CheckCommand
 import dev.opendungeon.tools.continuity.cli.PadCommand
 import dev.opendungeon.tools.continuity.cli.RejudgeCommand
 import dev.opendungeon.tools.continuity.cli.RunCommand
+import dev.opendungeon.tools.continuity.cli.StallsCommand
 
 public suspend fun main(args: Array<String>) {
-    Continuity().subcommands(CheckCommand(), PadCommand(), RunCommand(), RejudgeCommand(), BeatsCommand()).main(args)
+    Continuity()
+        .subcommands(CheckCommand(), PadCommand(), RunCommand(), RejudgeCommand(), BeatsCommand(), StallsCommand())
+        .main(args)
 }
 
 private class Continuity : SuspendingCliktCommand(name = "continuity") {
