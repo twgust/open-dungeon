@@ -371,9 +371,20 @@ internal class DefaultPlaySession(
         render()
     }
 
+    override fun forward() = enqueue {
+        val current = idle()?.takeIf { it.unsent.composer == null } ?: return@enqueue
+        val rewound = undoable.lastOrNull()?.takeIf { it.rewound && it.after.beats == current.beats }
+        if (rewound != null) takeBack(current, rewound) else next(current, BeatLead.People)
+    }
+
     override fun undo() = enqueue {
         val current = idle()?.takeIf { it.unsent.composer == null } ?: return@enqueue
         val step = undoable.lastOrNull()?.takeIf { it.after.beats == current.beats } ?: return@enqueue
+        takeBack(current, step)
+    }
+
+    /** Takes [step], the latest change kept, back from [current], so it can be made again. */
+    private suspend fun takeBack(current: Story, step: Step) {
         val after = current.returning(from = step.after, to = step.before)
         if (commit(before = current, after = after, aftermath = Aftermath.Changed(Status.Change.Undone, after))) {
             undoable.removeLast()
@@ -496,7 +507,7 @@ internal class DefaultPlaySession(
      */
     private suspend fun keep(before: Story, after: Story, change: Status.Change, undoTo: Story = before): Boolean {
         if (!commit(before = before, after = after, aftermath = Aftermath.Changed(change, after))) return false
-        undoable.addLast(Step(before = undoTo, after = after))
+        undoable.addLast(Step(before = undoTo, after = after, rewound = change == Status.Change.Rewound))
         while (undoable.size > HISTORY) undoable.removeFirst()
         redoable.clear()
         render()
@@ -781,31 +792,6 @@ internal class DefaultPlaySession(
         }
     }
 
-    /** One run of a model writing [ask], which started on [from] and shows [shown] while it writes. */
-    private class Run(val ask: BeatAsk, val from: Story, val shown: Story) {
-        lateinit var job: Job
-
-        /** What it has written so far. */
-        var preview: String? = null
-
-        /** How what it has written so far was told, when the writer records that. */
-        var told: Telling? = null
-    }
-
-    /** The parts of a story's setup that play reads and never writes. */
-    private data class Cards(val protagonist: Character?, val cast: List<Character>, val lore: List<LoreCard>)
-
-    /** A change that can be taken back: the story [before] it, its composer closed, and as it left it. */
-    private class Step(val before: Story, val after: Story)
-
-    /** What the last change left for the line above the bar, until the story changes. */
-    private sealed interface Aftermath {
-        /** [after] was kept by [change]. */
-        data class Changed(val change: Status.Change, val after: Story) : Aftermath
-
-        data class Failed(val ask: BeatAsk, val error: DraftingError) : Aftermath
-    }
-
     companion object {
         /** Long enough to span a burst of keystrokes, short enough that little is lost if the app dies. */
         val TYPING_SETTLES: Duration = 400.milliseconds
@@ -813,6 +799,31 @@ internal class DefaultPlaySession(
         /** How many changes can be taken back, one by one: a long evening's worth. */
         const val HISTORY: Int = 100
     }
+}
+
+/** One run of a model writing [ask], which started on [from] and shows [shown] while it writes. */
+private class Run(val ask: BeatAsk, val from: Story, val shown: Story) {
+    lateinit var job: Job
+
+    /** What it has written so far. */
+    var preview: String? = null
+
+    /** How what it has written so far was told, when the writer records that. */
+    var told: Telling? = null
+}
+
+/** The parts of a story's setup that play reads and never writes. */
+private data class Cards(val protagonist: Character?, val cast: List<Character>, val lore: List<LoreCard>)
+
+/** One change kept: the story [before] and [after] it, and whether it was a beat [rewound], which forward undoes. */
+private class Step(val before: Story, val after: Story, val rewound: Boolean = false)
+
+/** What the last change left for the line above the bar, until the story changes. */
+private sealed interface Aftermath {
+    /** [after] was kept by [change]. */
+    data class Changed(val change: Status.Change, val after: Story) : Aftermath
+
+    data class Failed(val ask: BeatAsk, val error: DraftingError) : Aftermath
 }
 
 /**
