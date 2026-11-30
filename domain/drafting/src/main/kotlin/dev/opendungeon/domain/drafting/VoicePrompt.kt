@@ -49,6 +49,10 @@ internal object VoicePrompt {
                     cue.allowance?.let { tokens ->
                         append(" No more than ").append(BeatBudget.wordsIn(tokens)).append(" words in all.")
                     }
+                    cue.direction?.let { direction ->
+                        append("\n\nThe player's direction for this beat, not part of the story: ").append(direction)
+                        append("\nFollow it wherever it concerns what ").append(name).append(" says or does.")
+                    }
                     append("\n\nWrite what ").append(name).append(" says and does now.")
                 },
             ),

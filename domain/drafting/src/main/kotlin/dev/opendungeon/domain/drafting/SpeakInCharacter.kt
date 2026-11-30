@@ -28,6 +28,11 @@ public data class Cue(
      * that runs on is cut back to its last whole sentence that fits. `null` leaves it to [SpeakInCharacter.MAX_LINE].
      */
     val allowance: Int? = null,
+    /**
+     * The player's direction for the beat, never part of the story: what they asked for of it, or what they want
+     * different in a beat written again. They follow it wherever it concerns them.
+     */
+    val direction: String? = null,
 ) {
     init {
         require(allowance == null || allowance > 0) { "A part that may take nothing is not asked for, was $allowance" }

@@ -57,7 +57,7 @@ internal class BeatPrompt(private val brief: StoryBrief, private val guide: Nami
                     append("\n\nThe player turned down this version of the next beat:\n")
                     append(story.beats.last().text)
                     append("\n\n")
-                    append(ask.reason?.let { "What was wrong with it, in the player's words: $it" } ?: DIFFERENT)
+                    append(ask.reason?.let { "$AGAIN_AS_ASKED$it" } ?: DIFFERENT)
                 }
                 if (inScene == null) style(story.style) else narration(story.style, answered = inScene.isNotEmpty())
                 append("\n\n").append(lead(lead))
@@ -76,6 +76,7 @@ internal class BeatPrompt(private val brief: StoryBrief, private val guide: Nami
         BeatLead.DescribeScene -> DESCRIBE_SCENE
         BeatLead.TimePasses -> TIME_PASSES
         BeatLead.YourAct -> YOUR_ACT
+        BeatLead.AsDirected -> AS_DIRECTED
     }
 
     /** The places, things, groups and lore the player keeps cards for, as they wrote them. Left out while none. */
@@ -252,6 +253,9 @@ internal class BeatPrompt(private val brief: StoryBrief, private val guide: Nami
         const val YOUR_ACT =
             "Tell briefly, in the open, what the people there see and hear of what your turn says you do, and what " +
                 "it does at once. Nothing new happens beyond it."
+        const val AS_DIRECTED =
+            "Follow the player's direction for this beat. When it asks for something to happen, bring it in. When it " +
+                "is only about what people say or do, write no narration at all: answer with the cue alone."
         const val TIME_PASSES =
             "Let time pass to the next moment worth playing, in a line or two, and set the scene there."
 
@@ -261,6 +265,9 @@ internal class BeatPrompt(private val brief: StoryBrief, private val guide: Nami
         const val NEWCOMERS = "Names, for anyone new who needs one:"
         const val STORY_MARK = "[Story]"
         const val DIFFERENT = "Write a different one."
+        const val AGAIN_AS_ASKED =
+            "Write it again as the player asks, above all else; it may be about what someone says, what happens, " +
+                "or how it is told. Not part of the story: "
         const val WRITE = "Write the next beat."
         const val OPEN = "Write the narration that opens the next beat."
         const val SOMEONE = "someone"
