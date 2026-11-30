@@ -72,6 +72,8 @@ class PlayViewModelTest {
 
         override fun deleteBeat() = record("deleteBeat")
 
+        override fun rewind() = record("rewind")
+
         override fun cancel() = record("cancel")
 
         override fun removeGuide() = record("removeGuide")
@@ -152,9 +154,9 @@ class PlayViewModelTest {
         PlayIntent.ChooseMode(TurnMode.Say),
         PlayIntent.Advance,
         PlayIntent.Narrate(BeatLead.DescribeScene),
-        PlayIntent.Retry,
         PlayIntent.OpenGuide,
         PlayIntent.OpenReason,
+        PlayIntent.Rewind,
         PlayIntent.EditBeat(BeatId("b2")),
         PlayIntent.TypeNote("Too neat."),
         PlayIntent.Submit,
@@ -182,9 +184,9 @@ class PlayViewModelTest {
         "chooseMode(Say)",
         "advance",
         "narrate DescribeScene",
-        "retry",
         "openGuide",
         "openReason",
+        "rewind",
         "editBeat(b2)",
         "typeNote(Too neat.)",
         "submit",

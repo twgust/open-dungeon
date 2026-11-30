@@ -46,6 +46,35 @@ public object PaperIcons {
         lineTo(18f, 9f)
     }
 
+    /** Back a step through the story, as on a player. */
+    public val Rewind: ImageVector = stroked("Rewind") {
+        moveTo(12f, 6f)
+        lineTo(6f, 12f)
+        lineTo(12f, 18f)
+        moveTo(19f, 6f)
+        lineTo(13f, 12f)
+        lineTo(19f, 18f)
+    }
+
+    /** On a step through the story, as on a player. */
+    public val Forward: ImageVector = stroked("Forward") {
+        moveTo(5f, 6f)
+        lineTo(11f, 12f)
+        lineTo(5f, 18f)
+        moveTo(12f, 6f)
+        lineTo(18f, 12f)
+        lineTo(12f, 18f)
+    }
+
+    /** Round again: the same thing, another take. */
+    public val Retry: ImageVector = stroked("Retry") {
+        moveTo(19.5f, 12f)
+        arcTo(7.5f, 7.5f, 0f, isMoreThanHalf = true, isPositiveArc = true, x1 = 17.3f, y1 = 6.7f)
+        moveTo(18f, 3.2f)
+        lineTo(17.5f, 6.9f)
+        lineTo(13.8f, 6.5f)
+    }
+
     public val Close: ImageVector = stroked("Close") {
         moveTo(18f, 6f)
         lineTo(6f, 18f)

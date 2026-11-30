@@ -352,7 +352,7 @@ private fun caret(): InlineTextContent {
     }
 }
 
-/** Under the last beat a model wrote: write it again, as it is or for a reason. */
+/** Under the last beat a model wrote: the way to write it again, then its versions. */
 @Composable
 private fun RetryRow(versions: Versions?, onIntent: (PlayIntent) -> Unit) {
     Row(
@@ -360,11 +360,11 @@ private fun RetryRow(versions: Versions?, onIntent: (PlayIntent) -> Unit) {
         horizontalArrangement = Arrangement.spacedBy(2.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        IconTextButton(PaperIcons.Wand, stringResource(R.string.play_retry), onClick = { onIntent(PlayIntent.Retry) })
-        GhostTextButton(
-            stringResource(R.string.play_retry_with_reason),
+        GhostIconButton(
+            PaperIcons.Retry,
+            stringResource(R.string.play_retry),
             onClick = { onIntent(PlayIntent.OpenReason) },
-            emphasised = true,
+            tint = Paper.colors.ink,
         )
         if (versions != null) {
             Spacer(Modifier.weight(1f))

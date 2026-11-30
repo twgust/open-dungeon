@@ -50,8 +50,14 @@ public interface PlaySession : StoryEdits {
     /** Opens the direction for the next beat, holding the one already given, if any. */
     public fun openGuide()
 
-    /** Opens the reason for writing the last beat again. */
+    /**
+     * Opens the direction for writing the last beat again: what should change, followed like a guide. Submitting it
+     * empty writes the beat again as it is.
+     */
     public fun openReason()
+
+    /** Takes the last beat out of the story, one step back; undo brings it back. A story keeps at least one beat. */
+    public fun rewind()
 
     /** Opens [beat] for editing in place. */
     public fun editBeat(beat: BeatId)

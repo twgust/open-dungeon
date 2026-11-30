@@ -29,8 +29,14 @@
     <string name="play_editing_hint">Empty. Tap Delete beat to remove it.</string>
     <string name="play_writing">Writing…</string>
     <string name="play_stop_and_keep">Stop and keep this text</string>
-    <string name="play_retry">Retry</string>
-    <string name="play_retry_with_reason">Retry with a reason</string>
+    <!-- Describes the round-arrow button under the last beat, which opens the sheet for writing it again. -->
+    <string name="play_retry">Write it again</string>
+    <!-- Describes the back button beside Continue, which takes the last beat out of the story. -->
+    <string name="play_rewind">Take back the last beat</string>
+    <!-- Said after rewinding, beside Undo. -->
+    <string name="play_rewound">Beat taken back.</string>
+    <!-- The button on the rewrite sheet that writes the last beat again. -->
+    <string name="play_rewrite">Rewrite</string>
     <string name="play_version">%1$d / %2$d</string>
     <string name="play_version_before">Version before</string>
     <string name="play_version_after">Version after</string>
@@ -41,9 +47,9 @@
     <string name="play_guide_label">GUIDE FOR THE NEXT BEAT</string>
     <string name="play_guide_help">Not shown in the story. Used once, for the next beat the AI writes, then cleared.</string>
     <string name="play_guide_hint">e.g. She lies about the coins</string>
-    <string name="play_reason_label">REASON FOR RETRY</string>
-    <string name="play_reason_help">The AI writes the last beat again with this in mind. Not shown in the story.</string>
-    <string name="play_reason_hint">e.g. She gives in too easily</string>
+    <string name="play_reason_label">Write it again</string>
+    <string name="play_reason_help">Say what should change, and the new take follows it like a guide. Leave it empty for a fresh take. Not shown in the story.</string>
+    <string name="play_reason_hint">e.g. Lisa answers directly, only dialogue</string>
     <string name="play_guide">GUIDE</string>
     <string name="play_edit_guide">Edit guide</string>
     <string name="play_remove_guide">Remove guide</string>

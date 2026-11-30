@@ -160,4 +160,29 @@ class EditBeatsTest {
         }
         assertNull(session.playing.composer)
     }
+
+    @Test
+    fun `rewinding takes the last beat back, a step at a time, and undo brings it back`() = test {
+        session,
+        repository,
+        ->
+        assertTrue(session.playing.rewindOffered)
+
+        session.rewind()
+        assertEquals(listOf(opening.text, turn.text), session.playing.texts)
+        assertEquals(Status.Changed(Status.Change.Rewound), session.playing.status)
+        session.rewind()
+        assertEquals(listOf(opening.text), repository.stored().beats.map(Beat::text))
+
+        session.undo()
+        assertEquals(listOf(opening.text, turn.text), session.playing.texts)
+    }
+
+    @Test
+    fun `the only beat is never rewound`() = test(salt.copy(beats = listOf(opening))) { session, _ ->
+        assertFalse(session.playing.rewindOffered)
+
+        session.rewind()
+        assertEquals(listOf(opening.text), session.playing.texts)
+    }
 }

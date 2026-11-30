@@ -239,7 +239,7 @@ private fun ModeChip(mode: TurnMode, enabled: Boolean, onClick: () -> Unit) {
     }
 }
 
-/** Under the turn: Guide on the left, and on the right the act that moves the story on. */
+/** Under the turn: Guide on the left; on the right, back a beat and on a beat, as on a player. */
 @Composable
 private fun TurnActions(state: PlayState, onIntent: (PlayIntent) -> Unit) {
     Row(
@@ -262,13 +262,36 @@ private fun TurnActions(state: PlayState, onIntent: (PlayIntent) -> Unit) {
                 onClick = { onIntent(PlayIntent.Cancel) },
             )
         }
-        Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
+        Row(
+            Modifier.weight(1f),
+            horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (state.rewindOffered) RewindButton(onClick = { onIntent(PlayIntent.Rewind) })
             when (val primary = state.primary) {
                 is Primary.Advance -> ContinueButton(primary.sends, onIntent)
                 // An open note docks its own bar, and a beat being written floats its Stop; neither shows here.
                 is Primary.Submit, Primary.Stop -> Unit
             }
         }
+    }
+}
+
+/** Takes the last beat back, one step; the status line under the turn offers Undo. */
+@Composable
+private fun RewindButton(onClick: () -> Unit) {
+    val colors = Paper.colors
+    val description = stringResource(R.string.play_rewind)
+    Box(
+        Modifier
+            .size(52.dp)
+            .clip(CircleShape)
+            .border(1.dp, colors.hairline, CircleShape)
+            .clickable(role = Role.Button, onClick = onClick)
+            .semantics { contentDescription = description },
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(PaperIcons.Rewind, contentDescription = null, tint = colors.ink, modifier = Modifier.size(20.dp))
     }
 }
 
@@ -281,8 +304,8 @@ internal fun ContinueButton(sends: Boolean, onIntent: (PlayIntent) -> Unit) {
     var open by rememberSaveable { mutableStateOf(false) }
     Box {
         InkSplitButton(
-            text = stringResource(if (sends) R.string.play_send else R.string.play_continue),
-            icon = PaperIcons.Wand,
+            description = stringResource(if (sends) R.string.play_send else R.string.play_continue),
+            icon = PaperIcons.Forward,
             onClick = { onIntent(PlayIntent.Advance) },
             moreDescription = stringResource(R.string.play_narrate),
             onMore = { open = true },

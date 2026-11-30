@@ -92,7 +92,7 @@ internal fun Story.primaryOf(writing: Boolean): Primary {
         )
         is Composer.Reason -> Primary.Submit(
             SubmitAction.Retry,
-            enabled = open.text.isNotBlank() && endsOnNarration(),
+            enabled = endsOnNarration(),
         )
         is Composer.Edit -> Primary.Submit(
             if (open.text.isBlank()) SubmitAction.DeleteBeat else SubmitAction.Save,

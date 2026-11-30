@@ -92,7 +92,7 @@ class PlayPageEndTest {
         show(writing)
 
         compose.onNodeWithText(text(R.string.play_stop)).assertIsDisplayed()
-        compose.onNodeWithText(text(R.string.play_continue)).assertDoesNotExist()
+        compose.onNodeWithContentDescription(text(R.string.play_continue)).assertDoesNotExist()
         compose.onNodeWithText(text(R.string.play_guide_button)).assertDoesNotExist()
         compose.onNodeWithText(text(R.string.play_you)).assertDoesNotExist()
     }
@@ -108,7 +108,7 @@ class PlayPageEndTest {
     fun `at the page's end the turn and its controls show, and nothing floats`() {
         show(idle)
 
-        compose.onNodeWithText(text(R.string.play_continue)).assertIsDisplayed()
+        compose.onNodeWithContentDescription(text(R.string.play_continue)).assertIsDisplayed()
         compose.onNodeWithText(text(R.string.play_guide_button)).assertIsDisplayed()
         compose.onNodeWithContentDescription(text(R.string.play_to_end)).assertDoesNotExist()
     }
@@ -119,9 +119,9 @@ class PlayPageEndTest {
 
         compose.onNode(hasScrollToIndexAction()).performScrollToIndex(BEATS / 2)
 
-        compose.onNodeWithText(text(R.string.play_continue)).assertDoesNotExist()
+        compose.onNodeWithContentDescription(text(R.string.play_continue)).assertDoesNotExist()
         compose.onNodeWithContentDescription(text(R.string.play_to_end)).assertIsDisplayed().performClick()
-        compose.onNodeWithText(text(R.string.play_continue)).assertIsDisplayed()
+        compose.onNodeWithContentDescription(text(R.string.play_continue)).assertIsDisplayed()
         compose.onNodeWithContentDescription(text(R.string.play_to_end)).assertDoesNotExist()
     }
 
@@ -179,6 +179,37 @@ class PlayPageEndTest {
         compose.onNodeWithText(text(R.string.play_delete_beat)).performClick()
 
         assertEquals(listOf<PlayIntent>(PlayIntent.DeleteBeat), sent)
+    }
+
+    @Test
+    fun `rewind shows beside forward when a beat can be taken back, and takes it back in one tap`() {
+        show(idle.copy(rewindOffered = true))
+
+        compose.onNodeWithContentDescription(text(R.string.play_rewind)).assertIsDisplayed().performClick()
+
+        assertEquals(listOf<PlayIntent>(PlayIntent.Rewind), sent)
+    }
+
+    @Test
+    fun `writing it again asks on its own sheet, and Rewrite sends the direction`() {
+        val rewriting = idle.copy(
+            composer = ComposerState(ComposerState.Kind.Reason, text = "", maxLength = 500),
+            secondary = Secondary.Cancel,
+            primary = Primary.Submit(SubmitAction.Retry, enabled = true),
+        )
+        show(rewriting)
+
+        compose.onNodeWithText(text(R.string.play_reason_help)).assertIsDisplayed()
+        compose.onNodeWithText(text(R.string.play_rewrite)).performClick()
+
+        assertEquals(listOf<PlayIntent>(PlayIntent.Submit), sent)
+    }
+
+    @Test
+    fun `rewind is not offered when nothing can be taken back`() {
+        show(idle)
+
+        compose.onNodeWithContentDescription(text(R.string.play_rewind)).assertDoesNotExist()
     }
 
     private companion object {
