@@ -75,6 +75,7 @@ internal class BeatPrompt(private val brief: StoryBrief, private val guide: Nami
         BeatLead.SomethingHappens -> SOMETHING_HAPPENS
         BeatLead.DescribeScene -> DESCRIBE_SCENE
         BeatLead.TimePasses -> TIME_PASSES
+        BeatLead.YourAct -> YOUR_ACT
     }
 
     /** The places, things, groups and lore the player keeps cards for, as they wrote them. Left out while none. */
@@ -248,6 +249,9 @@ internal class BeatPrompt(private val brief: StoryBrief, private val guide: Nami
                 "nothing that undoes what it established."
         const val DESCRIBE_SCENE =
             "Describe the scene as it stands: the place, who is where, what can be seen and heard. Nothing new happens."
+        const val YOUR_ACT =
+            "Tell briefly, in the open, what the people there see and hear of what your turn says you do, and what " +
+                "it does at once. Nothing new happens beyond it."
         const val TIME_PASSES =
             "Let time pass to the next moment worth playing, in a line or two, and set the scene there."
 

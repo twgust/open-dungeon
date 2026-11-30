@@ -208,9 +208,38 @@ class VoicedWriteBeatTest {
 
         val done = assertIs<WritingProgress.Written>(written(stage).last())
 
-        val telling = Telling(listOf(Told("*Helga straightens.* \"Morning.\"", speaker = Speaker.Person(helga.id))))
+        val telling = Telling(listOf(Told("*Helga straightens.*\n\n\"Morning.\"", speaker = Speaker.Person(helga.id))))
         assertEquals(WritingProgress.Written(telling.text, BigDecimal("0.002"), telling), done)
         assertTrue(stage.narrated.isEmpty())
+    }
+
+    @Test
+    fun `what the player does is told before anyone answers it, so the people see it`() = runTest {
+        val running = story.copy(
+            beats = story.beats.dropLast(1) + Beat(BeatId("b4"), Beat.Kind.Turn, "I run for the gate.", TurnMode.Do),
+        )
+        val stage = Stage(
+            narrator = listOf(said("You bolt for the gate. [[Helga]]")),
+            voices = mapOf("Helga Berg" to said("\"Oi! Come back!\"")),
+        )
+
+        val done = assertIs<WritingProgress.Written>(written(stage, running).last())
+
+        assertTrue(BeatPrompt.YOUR_ACT in stage.narrated.single().messages.user())
+        assertTrue("You bolt for the gate." in stage.voiced.getValue("Helga Berg").single().messages.user())
+        assertEquals(listOf(null, Speaker.Person(helga.id)), done.telling?.parts?.map { it.speaker })
+    }
+
+    @Test
+    fun `each action is a paragraph of its own, apart from the words around it`() = runTest {
+        val stage = Stage(
+            narrator = emptyList(),
+            voices = mapOf("Helga Berg" to said("*Helga sets down the can.* \"Morning.\" *She squints.* \"Well?\"")),
+        )
+
+        val done = assertIs<WritingProgress.Written>(written(stage).last())
+
+        assertEquals("*Helga sets down the can.*\n\n\"Morning.\"\n\n*She squints.*\n\n\"Well?\"", done.text)
     }
 
     @Test
@@ -232,7 +261,7 @@ class VoicedWriteBeatTest {
                 Told("Helga looks up from her roses."),
                 Told("The ring is heavy in your pocket.", Hearers.You),
                 Told(
-                    "\"Morning,\" she says. *She squints.*",
+                    "\"Morning,\" she says.\n\n*She squints.*",
                     speaker = Speaker.Person(helga.id),
                     opensParagraph = true,
                 ),

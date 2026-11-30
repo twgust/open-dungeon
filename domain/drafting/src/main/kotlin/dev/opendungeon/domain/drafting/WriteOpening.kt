@@ -127,7 +127,7 @@ internal class OpeningPrompt(private val brief: StoryBrief, private val guide: N
             """
             You write the opening of an interactive story. The player plays its main character, who is addressed as "you", in the second person and the present tense.
             Use only what the story gives you and what follows from it. Bring in the people it names by name.
-            Never decide what the player does, says, thinks or feels. Stop at a moment the player can answer.
+            Never decide what the player does, says, thinks or feels: "you" says nothing in the opening, and does nothing beyond being where the story starts. Stop at a moment the player can answer.
             Answer with the story text alone: plain prose, no title, no headings, no preamble, no list of choices.
             """.trimIndent()
 
