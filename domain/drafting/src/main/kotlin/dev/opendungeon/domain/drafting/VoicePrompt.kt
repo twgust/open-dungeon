@@ -67,7 +67,9 @@ internal object VoicePrompt {
             claims.forEach { append("\n- \"").append(it.quote).append("\": ").append(it.about) }
             append("\n\nWrite ").append(name).append("'s part again, from what they were given alone. Where they ")
             append("lack something, they say they do not know, ask, or guess aloud and make plain it is a guess. ")
-            append("Answer with the part alone.")
+            append("Change only what is listed: keep everything else they know, were told or saw, and keep the ")
+            append("point of what they meant to say. Do not bring a listed claim back in their actions or in what ")
+            append("they notice. Answer with the part alone.")
         }
     }
 
