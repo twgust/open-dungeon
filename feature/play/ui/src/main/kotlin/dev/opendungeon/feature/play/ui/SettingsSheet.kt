@@ -36,20 +36,22 @@ import dev.opendungeon.core.designsystem.component.GhostTextButton
 import dev.opendungeon.core.designsystem.component.PaperField
 import dev.opendungeon.core.designsystem.component.PaperSheet
 import dev.opendungeon.core.designsystem.component.SheetButton
+import dev.opendungeon.domain.story.ContentLimits
 import dev.opendungeon.domain.story.StoryStyle
 import dev.opendungeon.feature.play.domain.ModelLine
 
 /**
- * How the story's beats are written, on a sheet from the bottom: the model that writes them, their length, how much is
- * talk, the pace, and the player's standing note. Nothing changes until it is kept; [onModel] leaves to choose the
- * model, the sheet's other changes put away.
+ * Everything that steers how beats are written, on one sheet from the bottom: the model, length, how much is talk,
+ * pace, what may be shown, and the player's standing note. Nothing changes until it is kept; [onModel] leaves to
+ * choose the model, the sheet's other changes put away.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun StyleSheet(
+internal fun SettingsSheet(
     style: StoryStyle,
+    limits: ContentLimits,
     model: ModelLine?,
-    onKeep: (StoryStyle) -> Unit,
+    onKeep: (StoryStyle, ContentLimits) -> Unit,
     onModel: () -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -58,6 +60,8 @@ internal fun StyleSheet(
     var dialogue by rememberSaveable { mutableStateOf(style.dialogue) }
     var pace by rememberSaveable { mutableStateOf(style.pace) }
     val note = rememberTextFieldState(style.note.orEmpty())
+    var desire by rememberSaveable { mutableStateOf(limits.desire) }
+    var violence by rememberSaveable { mutableStateOf(limits.violence) }
     PaperSheet(onDismiss = onDismiss) {
         Column(
             Modifier
@@ -67,18 +71,21 @@ internal fun StyleSheet(
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Text(
-                stringResource(R.string.play_style_title),
+                stringResource(R.string.play_settings_title),
                 style = Paper.type.cardName.copy(fontSize = 30.sp, lineHeight = 1.1.em),
                 color = colors.ink,
                 modifier = Modifier.semantics { heading() },
             )
-            Text(stringResource(R.string.play_style_help), style = Paper.type.caption, color = colors.muted)
             ModelChoice(model, onModel)
             Choices(R.string.play_style_length, StoryStyle.Length.entries, length, { it.label() }) { length = it }
             Choices(R.string.play_style_dialogue, StoryStyle.Dialogue.entries, dialogue, { it.label() }) {
                 dialogue = it
             }
             Choices(R.string.play_style_pace, StoryStyle.Pace.entries, pace, { it.label() }) { pace = it }
+            Choices(R.string.play_setup_desire, ContentLimits.Desire.entries, desire, { it.label() }) { desire = it }
+            Choices(R.string.play_setup_violence, ContentLimits.Violence.entries, violence, { it.label() }) {
+                violence = it
+            }
             val noteLabel = stringResource(R.string.play_style_note)
             Text(noteLabel, style = Paper.type.label, color = colors.muted, modifier = Modifier.padding(top = 8.dp))
             PaperField(
@@ -97,7 +104,9 @@ internal fun StyleSheet(
                 SheetButton(stringResource(R.string.play_cancel), onClick = onDismiss)
                 SheetButton(
                     stringResource(R.string.play_style_keep),
-                    onClick = { onKeep(StoryStyle(length, dialogue, pace, note.text.toString())) },
+                    onClick = {
+                        onKeep(StoryStyle(length, dialogue, pace, note.text.toString()), limits.copy(desire, violence))
+                    },
                     ink = true,
                 )
             }
@@ -175,4 +184,16 @@ private fun StoryStyle.Pace.label(): Int = when (this) {
     StoryStyle.Pace.Slow -> R.string.play_style_slow
     StoryStyle.Pace.Steady -> R.string.play_style_steady
     StoryStyle.Pace.Brisk -> R.string.play_style_brisk
+}
+
+private fun ContentLimits.Desire.label(): Int = when (this) {
+    ContentLimits.Desire.Unspoken -> R.string.play_setup_desire_unspoken
+    ContentLimits.Desire.Close -> R.string.play_setup_desire_close
+    ContentLimits.Desire.AllTheWay -> R.string.play_setup_desire_all_the_way
+}
+
+private fun ContentLimits.Violence.label(): Int = when (this) {
+    ContentLimits.Violence.Offstage -> R.string.play_setup_violence_offstage
+    ContentLimits.Violence.Felt -> R.string.play_setup_violence_felt
+    ContentLimits.Violence.Shown -> R.string.play_setup_violence_shown
 }

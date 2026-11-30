@@ -179,6 +179,20 @@ class EditBeatsTest {
     }
 
     @Test
+    fun `forward brings back the beats rewound, one at a time, then goes on with a new beat`() = test { session, _ ->
+        val all = session.playing.texts
+        session.rewind()
+        session.rewind()
+
+        session.forward()
+        assertEquals(all.dropLast(1), session.playing.texts)
+        session.forward()
+        assertEquals(all, session.playing.texts)
+        session.forward()
+        assertEquals(BeatAsk.Next(guide = null), beats.last.ask)
+    }
+
+    @Test
     fun `the only beat is never rewound`() = test(salt.copy(beats = listOf(opening))) { session, _ ->
         assertFalse(session.playing.rewindOffered)
 

@@ -20,7 +20,6 @@ import dev.opendungeon.domain.story.BeatId
 import dev.opendungeon.domain.story.StoryId
 import dev.opendungeon.domain.story.TurnMode
 import dev.opendungeon.feature.play.domain.ComposerState
-import dev.opendungeon.feature.play.domain.History
 import dev.opendungeon.feature.play.domain.Play
 import dev.opendungeon.feature.play.domain.PlayBeat
 import dev.opendungeon.feature.play.domain.PlayState
@@ -96,7 +95,7 @@ class PlayPageEndTest {
         show(writing)
 
         compose.onNodeWithText(text(R.string.play_stop)).assertIsDisplayed()
-        compose.onNodeWithText(text(R.string.play_continue)).assertDoesNotExist()
+        compose.onNodeWithContentDescription(text(R.string.play_forward)).assertDoesNotExist()
         compose.onNodeWithText(text(R.string.play_guide_button)).assertDoesNotExist()
         compose.onNodeWithText(text(R.string.play_you)).assertDoesNotExist()
     }
@@ -112,8 +111,8 @@ class PlayPageEndTest {
     fun `at the page's end the turn and its controls show, and nothing floats`() {
         show(idle)
 
-        compose.onNodeWithText(text(R.string.play_take_turn)).assertIsDisplayed()
-        compose.onNodeWithText(text(R.string.play_continue)).assertIsDisplayed()
+        compose.onNodeWithContentDescription(text(R.string.play_take_turn)).assertIsDisplayed()
+        compose.onNodeWithContentDescription(text(R.string.play_forward)).assertIsDisplayed()
         compose.onNodeWithContentDescription(text(R.string.play_retry)).assertIsDisplayed()
         compose.onNodeWithContentDescription(text(R.string.play_to_end)).assertDoesNotExist()
     }
@@ -124,9 +123,9 @@ class PlayPageEndTest {
 
         compose.onNode(hasScrollToIndexAction()).performScrollToIndex(BEATS / 2)
 
-        compose.onNodeWithText(text(R.string.play_continue)).assertDoesNotExist()
+        compose.onNodeWithContentDescription(text(R.string.play_forward)).assertDoesNotExist()
         compose.onNodeWithContentDescription(text(R.string.play_to_end)).assertIsDisplayed().performClick()
-        compose.onNodeWithText(text(R.string.play_continue)).assertIsDisplayed()
+        compose.onNodeWithContentDescription(text(R.string.play_forward)).assertIsDisplayed()
         compose.onNodeWithContentDescription(text(R.string.play_to_end)).assertDoesNotExist()
     }
 
@@ -151,7 +150,7 @@ class PlayPageEndTest {
     fun `holding Continue offers the narrator's ways on, and each acts at once`() {
         show(idle)
 
-        compose.onNodeWithText(text(R.string.play_continue)).performTouchInput { longClick() }
+        compose.onNodeWithContentDescription(text(R.string.play_forward)).performTouchInput { longClick() }
         compose.onNodeWithText(text(R.string.play_narrate_happens)).performClick()
 
         assertEquals(listOf<PlayIntent>(PlayIntent.Narrate(BeatLead.SomethingHappens)), sent)
@@ -164,7 +163,7 @@ class PlayPageEndTest {
         val say = text(R.string.play_mode_say)
         compose.onNodeWithText(say).assertDoesNotExist()
 
-        compose.onNodeWithText(text(R.string.play_take_turn)).performClick()
+        compose.onNodeWithContentDescription(text(R.string.play_take_turn)).performClick()
         compose.onNodeWithText(say).performClick()
         compose.onNodeWithText(text(R.string.play_guide_button)).performClick()
 
@@ -189,20 +188,23 @@ class PlayPageEndTest {
 
     @Test
     fun `back and forward sit under the story, taking a beat back and bringing it back`() {
-        show(idle.copy(rewindOffered = true, history = History(undo = true, redo = true)))
+        show(idle.copy(rewindOffered = true))
 
         compose.onNodeWithContentDescription(text(R.string.play_rewind)).performClick()
         compose.onNodeWithContentDescription(text(R.string.play_forward)).performClick()
 
-        assertEquals(listOf(PlayIntent.Rewind, PlayIntent.Redo), sent)
+        assertEquals(listOf(PlayIntent.Rewind, PlayIntent.Forward), sent)
     }
 
     @Test
-    fun `the story's settings wait behind one icon at the top`() {
+    fun `the story, its people and the assistant wait behind one icon at the top`() {
         show(idle)
-        compose.onNodeWithText(text(R.string.play_setup)).assertDoesNotExist()
+        compose.onNodeWithText(text(R.string.play_story)).assertDoesNotExist()
 
         compose.onNodeWithContentDescription(text(R.string.play_settings)).performClick()
+        compose.onNodeWithText(text(R.string.play_assistant)).assertIsDisplayed()
+        compose.onNodeWithText(text(R.string.play_settings_title)).assertIsDisplayed()
+        compose.onNodeWithText(text(R.string.play_story)).performClick()
         compose.onNodeWithText(text(R.string.play_people)).performClick()
 
         assertEquals(listOf<PlayIntent>(PlayIntent.OpenPeople), sent)
@@ -212,13 +214,13 @@ class PlayPageEndTest {
     fun `a turn being written sends with Send, and Cancel puts it away`() {
         show(idle)
 
-        compose.onNodeWithText(text(R.string.play_take_turn)).performClick()
+        compose.onNodeWithContentDescription(text(R.string.play_take_turn)).performClick()
         compose.onNodeWithText(text(R.string.play_cancel)).performClick()
-        compose.onNodeWithText(text(R.string.play_take_turn)).performClick()
+        compose.onNodeWithContentDescription(text(R.string.play_take_turn)).performClick()
         compose.onNodeWithText(text(R.string.play_send)).performClick()
 
         assertEquals(listOf(PlayIntent.TypeTurn(""), PlayIntent.Advance), sent)
-        compose.onNodeWithText(text(R.string.play_take_turn)).assertIsDisplayed()
+        compose.onNodeWithContentDescription(text(R.string.play_take_turn)).assertIsDisplayed()
     }
 
     @Test
@@ -246,11 +248,13 @@ class PlayPageEndTest {
     }
 
     @Test
-    fun `back and forward wait, greyed, when there is nothing to take back or bring back`() {
+    fun `back waits, greyed, when there is nothing to take back, while forward always goes on`() {
         show(idle)
 
         compose.onNodeWithContentDescription(text(R.string.play_rewind)).assertIsNotEnabled()
-        compose.onNodeWithContentDescription(text(R.string.play_forward)).assertIsNotEnabled()
+        compose.onNodeWithContentDescription(text(R.string.play_forward)).performClick()
+
+        assertEquals(listOf<PlayIntent>(PlayIntent.Forward), sent)
     }
 
     private companion object {

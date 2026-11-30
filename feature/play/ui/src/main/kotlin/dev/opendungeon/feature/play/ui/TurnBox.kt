@@ -1,5 +1,6 @@
 package dev.opendungeon.feature.play.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -82,6 +83,11 @@ internal fun TurnBox(
     var taking by rememberSaveable { mutableStateOf(false) }
     val guiding = state.composer?.takeIf { it.kind == ComposerState.Kind.Guide }
     val open = withActions && (taking || guiding != null || state.turn.text.isNotEmpty())
+    // Back puts an open turn away, as Cancel does, before it leaves the story.
+    BackHandler(enabled = taking) {
+        taking = false
+        onIntent(if (guiding != null) PlayIntent.Cancel else PlayIntent.TypeTurn(""))
+    }
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         state.scene?.let { SceneText(it, onIntent) }
         if (withActions && guiding == null) state.guide?.let { GuideChip(it, onIntent) }
@@ -291,51 +297,66 @@ private fun WritingField(
 }
 
 /**
- * The acts at rest, always in reach: take a turn on the left, Continue on the right, and in the middle back a beat,
- * write the last one again, and forward to bring back a beat taken back. Holding Continue offers the narrator's ways
- * on instead, each acting at once.
+ * The acts at rest, as one row of icons in the middle, always in reach: back a beat, take a turn, write the last beat
+ * again, and forward. Forward brings back a beat just taken back, and otherwise goes on; holding it offers the
+ * narrator's ways on instead, each acting at once.
  */
 @Composable
 private fun RestActions(state: PlayState, onTake: () -> Unit, onIntent: (PlayIntent) -> Unit) {
     var narrating by rememberSaveable { mutableStateOf(false) }
     Row(
         Modifier.fillMaxWidth().padding(bottom = 12.dp),
-        horizontalArrangement = Arrangement.spacedBy(2.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        // The longer name gets the larger share, so neither is cut short on a narrow phone.
-        BarButton(null, stringResource(R.string.play_take_turn), onClick = onTake, Modifier.weight(TAKE_SHARE))
-        GhostIconButton(
-            PaperIcons.Rewind,
-            stringResource(R.string.play_rewind),
-            onClick = { onIntent(PlayIntent.Rewind) },
-            enabled = state.rewindOffered,
-            tint = Paper.colors.ink,
-        )
-        GhostIconButton(
-            PaperIcons.Retry,
-            stringResource(R.string.play_retry),
-            onClick = { onIntent(PlayIntent.OpenReason) },
-            enabled = state.retryOffered,
-            tint = Paper.colors.ink,
-        )
-        GhostIconButton(
-            PaperIcons.Forward,
-            stringResource(R.string.play_forward),
-            onClick = { onIntent(PlayIntent.Redo) },
-            enabled = state.history.redo,
-            tint = Paper.colors.ink,
-        )
-        Box(Modifier.weight(1f)) {
-            BarButton(
-                null,
-                stringResource(R.string.play_continue),
-                onClick = { onIntent(PlayIntent.Advance) },
+        IconAct(PaperIcons.Rewind, stringResource(R.string.play_rewind), enabled = state.rewindOffered) {
+            onIntent(PlayIntent.Rewind)
+        }
+        IconAct(PaperIcons.Pen, stringResource(R.string.play_take_turn), onClick = onTake)
+        IconAct(PaperIcons.Retry, stringResource(R.string.play_retry), enabled = state.retryOffered) {
+            onIntent(PlayIntent.OpenReason)
+        }
+        Box {
+            IconAct(
+                PaperIcons.Forward,
+                stringResource(R.string.play_forward),
                 onLongClick = { narrating = true },
                 longClickLabel = stringResource(R.string.play_narrate),
+                onClick = { onIntent(PlayIntent.Forward) },
             )
             NarratorMenu(open = narrating, onClose = { narrating = false }, onIntent)
         }
+    }
+}
+
+/** One act at rest: an icon on a quiet round button, greyed when there is nothing for it to do. */
+@Composable
+private fun IconAct(
+    icon: ImageVector,
+    description: String,
+    enabled: Boolean = true,
+    onLongClick: (() -> Unit)? = null,
+    longClickLabel: String? = null,
+    onClick: () -> Unit,
+) {
+    val colors = Paper.colors
+    Box(
+        Modifier
+            .size(56.dp)
+            .alpha(if (enabled) 1f else DISABLED_ALPHA)
+            .clip(CircleShape)
+            .border(1.dp, colors.hairline, CircleShape)
+            .combinedClickable(
+                enabled = enabled,
+                role = Role.Button,
+                onLongClickLabel = longClickLabel,
+                onLongClick = onLongClick,
+                onClick = onClick,
+            )
+            .semantics { contentDescription = description },
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(icon, contentDescription = null, tint = colors.ink, modifier = Modifier.size(22.dp))
     }
 }
 
@@ -369,7 +390,7 @@ private fun OpenActions(state: PlayState, guiding: Boolean, onClose: () -> Unit,
 /** One named act under the story: an icon and a word on a quiet outlined block, or on ink for the one that sends. */
 @Composable
 private fun BarButton(
-    icon: ImageVector?,
+    icon: ImageVector,
     text: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -400,7 +421,7 @@ private fun BarButton(
         horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        icon?.let { Icon(it, contentDescription = null, tint = content, modifier = Modifier.size(18.dp)) }
+        Icon(icon, contentDescription = null, tint = content, modifier = Modifier.size(18.dp))
         Text(text, style = Paper.type.button, color = content, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
@@ -461,9 +482,6 @@ private fun TurnMode.hint(): Int = when (this) {
 /** A long turn scrolls inside its field past a few lines, so the story above keeps most of the page. */
 private const val TURN_MAX_HEIGHT = 168
 private const val DISABLED_ALPHA = 0.4f
-
-/** Take a turn's share of the row beside Continue's, by the length of their names. */
-private const val TAKE_SHARE = 1.18f
 
 /** Tighter than the story's own lines, so one line of turn sits centred in its field. */
 private const val TURN_LINE_HEIGHT = 1.35f
