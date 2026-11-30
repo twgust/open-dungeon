@@ -140,7 +140,7 @@ class WriteBeatTest {
 
         val (_, spoken) = writer(TextEvent.Delta("\"Go,\" she says. \"Now.\""), done)
         assertEquals(
-            WritingProgress.Written("\"Go,\" she says. \"Now.\""),
+            WritingProgress.Written("\"Go,\" she says.\n\n\"Now.\""),
             spoken(story, BeatAsk.Next(), drafter).toList().last(),
         )
     }
