@@ -197,11 +197,14 @@ class PlayPageEndTest {
     }
 
     @Test
-    fun `the story's settings wait behind one icon at the top`() {
+    fun `the story, its people and the assistant wait behind one icon at the top`() {
         show(idle)
-        compose.onNodeWithText(text(R.string.play_setup)).assertDoesNotExist()
+        compose.onNodeWithText(text(R.string.play_story)).assertDoesNotExist()
 
         compose.onNodeWithContentDescription(text(R.string.play_settings)).performClick()
+        compose.onNodeWithText(text(R.string.play_assistant)).assertIsDisplayed()
+        compose.onNodeWithText(text(R.string.play_settings_title)).assertIsDisplayed()
+        compose.onNodeWithText(text(R.string.play_story)).performClick()
         compose.onNodeWithText(text(R.string.play_people)).performClick()
 
         assertEquals(listOf<PlayIntent>(PlayIntent.OpenPeople), sent)

@@ -1,6 +1,7 @@
 package dev.opendungeon.feature.play.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -61,7 +62,10 @@ import dev.opendungeon.core.designsystem.component.PaperNotices
 import dev.opendungeon.core.designsystem.component.PaperSheet
 import dev.opendungeon.core.designsystem.component.SheetButton
 import dev.opendungeon.core.ui.CollectEffects
+import dev.opendungeon.domain.assistant.AssistantState
+import dev.opendungeon.domain.story.ContentLimits
 import dev.opendungeon.domain.story.StoryId
+import dev.opendungeon.domain.story.StoryStyle
 import dev.opendungeon.feature.play.domain.ComposerState
 import dev.opendungeon.feature.play.domain.LeaveAnswer
 import dev.opendungeon.feature.play.domain.Play
@@ -131,9 +135,7 @@ internal fun PlayScreen(
     modifier: Modifier = Modifier,
 ) {
     BackHandler { onIntent(PlayIntent.Back) }
-    var styling by rememberSaveable { mutableStateOf(false) }
-    var revising by rememberSaveable { mutableStateOf(false) }
-    var assisting by rememberSaveable { mutableStateOf(false) }
+    var menu by rememberSaveable { mutableStateOf<Menu?>(null) }
     val playing = (state.play as? Play.Playing)?.state
     Box(
         modifier = modifier
@@ -146,10 +148,8 @@ internal fun PlayScreen(
             Header(
                 // Back closes an open edit, guide or rewrite first, as system back does.
                 onBack = { onIntent(if (playing?.composer != null) PlayIntent.Cancel else PlayIntent.Back) },
-                onPeople = { onIntent(PlayIntent.OpenPeople) },
-                onAssist = if (playing != null) ({ assisting = true }) else null,
-                onStyle = if (playing != null && playing.writing == null) ({ styling = true }) else null,
-                onSetup = if (playing != null && playing.writing == null) ({ revising = true }) else null,
+                menu = menuOf(playing),
+                onMenu = { menu = it },
             )
             when (val play = state.play) {
                 // Reading a story takes a moment; an empty page is calmer than a flash of a spinner.
@@ -164,77 +164,108 @@ internal fun PlayScreen(
         }
         PaperNotices(notices, Modifier.align(Alignment.BottomCenter))
     }
-    if (styling && playing != null) {
-        StyleSheet(
-            style = playing.style,
-            model = playing.model,
-            onKeep = { style ->
-                styling = false
-                onIntent(PlayIntent.SetStyle(style))
-            },
-            onModel = {
-                styling = false
-                onIntent(PlayIntent.ChooseStoryModel)
-            },
-            onDismiss = { styling = false },
-        )
+    if (playing != null) {
+        MenuSheet(menu, playing, state.assistant, failures, onIntent, onClose = { menu = null })
     }
-    if (assisting && playing != null) {
-        AssistantSheet(state.assistant, failures, onIntent, onDismiss = { assisting = false })
-    }
-    if (revising && playing != null) {
-        SetupSheet(
+}
+
+/** What waits behind the icon at the top right; none is played every turn. */
+private enum class Menu(
+    @StringRes val title: Int,
+) {
+    Story(R.string.play_story),
+    Assistant(R.string.play_assistant),
+    Settings(R.string.play_settings_title),
+}
+
+/** What the menu offers now: the assistant once the story is open, the story and settings while nothing is written. */
+private fun menuOf(playing: PlayState?): List<Menu> = when {
+    playing == null -> emptyList()
+    playing.writing != null -> listOf(Menu.Assistant)
+    else -> Menu.entries
+}
+
+/** The sheet for what was picked from the menu, if any. */
+@Composable
+private fun MenuSheet(
+    open: Menu?,
+    playing: PlayState,
+    assistant: AssistantState,
+    failures: FailureMessages,
+    onIntent: (PlayIntent) -> Unit,
+    onClose: () -> Unit,
+) {
+    when (open) {
+        null -> Unit
+        Menu.Story -> StorySheet(
             setup = playing.setup,
             onKeep = { revision ->
-                revising = false
+                onClose()
                 onIntent(PlayIntent.ReviseSetup(revision))
             },
-            onDismiss = { revising = false },
+            onPeople = {
+                onClose()
+                onIntent(PlayIntent.OpenPeople)
+            },
+            onDismiss = onClose,
+        )
+        Menu.Assistant -> AssistantSheet(assistant, failures, onIntent, onDismiss = onClose)
+        Menu.Settings -> SettingsSheet(
+            style = playing.style,
+            limits = playing.setup.limits,
+            model = playing.model,
+            onKeep = { style, limits ->
+                onClose()
+                keepSettings(playing, style, limits, onIntent)
+            },
+            onModel = {
+                onClose()
+                onIntent(PlayIntent.ChooseStoryModel)
+            },
+            onDismiss = onClose,
         )
     }
 }
 
+/** Keeps what the settings sheet chose: the style, and what may be shown when that changed. */
+private fun keepSettings(playing: PlayState, style: StoryStyle, limits: ContentLimits, onIntent: (PlayIntent) -> Unit) {
+    onIntent(PlayIntent.SetStyle(style))
+    if (limits != playing.setup.limits) onIntent(PlayIntent.ReviseSetup(playing.setup.copy(limits = limits)))
+}
+
 /**
- * Back, and at the other end the story's settings behind one icon: its people, the assistant once the story is open,
- * and its setup and style when they can be changed. None is played with every turn, so none takes the bar.
+ * Back, and at the other end one icon for what is not played every turn: the story itself with its people, the
+ * assistant once the story is open, and the settings that steer how it is written.
  */
 @Composable
-private fun Header(
-    onBack: () -> Unit,
-    onPeople: () -> Unit,
-    onAssist: (() -> Unit)?,
-    onStyle: (() -> Unit)?,
-    onSetup: (() -> Unit)?,
-) {
+private fun Header(onBack: () -> Unit, menu: List<Menu>, onMenu: (Menu) -> Unit) {
     var open by rememberSaveable { mutableStateOf(false) }
-    val items = listOfNotNull(
-        R.string.play_people to onPeople,
-        onAssist?.let { R.string.play_assistant to it },
-        onSetup?.let { R.string.play_setup to it },
-        onStyle?.let { R.string.play_style to it },
-    )
     Row(
         Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         GhostIconButton(PaperIcons.Back, stringResource(R.string.play_back), onClick = onBack)
         Spacer(Modifier.weight(1f))
-        Box {
-            GhostIconButton(PaperIcons.Settings, stringResource(R.string.play_settings), onClick = { open = true })
-            DropdownMenu(
-                expanded = open,
-                onDismissRequest = { open = false },
-                shape = RoundedCornerShape(16.dp),
-                containerColor = Paper.colors.card,
-            ) {
-                items.forEach { (name, action) ->
-                    DropdownMenuItem(
-                        text = { Text(stringResource(name), style = Paper.type.button, color = Paper.colors.ink) },
-                        onClick = {
-                            open = false
-                            action()
-                        },
-                    )
+        if (menu.isNotEmpty()) {
+            Box {
+                GhostIconButton(PaperIcons.Settings, stringResource(R.string.play_settings), onClick = { open = true })
+                DropdownMenu(
+                    expanded = open,
+                    onDismissRequest = { open = false },
+                    shape = RoundedCornerShape(16.dp),
+                    containerColor = Paper.colors.card,
+                ) {
+                    menu.forEach { item ->
+                        DropdownMenuItem(
+                            text = {
+                                Text(stringResource(item.title), style = Paper.type.button, color = Paper.colors.ink)
+                            },
+                            onClick = {
+                                open = false
+                                onMenu(item)
+                            },
+                        )
+                    }
                 }
             }
         }
