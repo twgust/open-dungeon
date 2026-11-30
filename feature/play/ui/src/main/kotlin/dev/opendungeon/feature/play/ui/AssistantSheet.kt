@@ -5,6 +5,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -12,6 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.clearText
@@ -22,15 +25,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.em
-import androidx.compose.ui.unit.sp
 import dev.opendungeon.core.designsystem.Paper
 import dev.opendungeon.core.designsystem.component.GhostTextButton
 import dev.opendungeon.core.designsystem.component.PaperField
@@ -39,18 +40,18 @@ import dev.opendungeon.core.designsystem.component.SheetButton
 import dev.opendungeon.domain.assistant.AssistantLine
 import dev.opendungeon.domain.assistant.AssistantNotice
 import dev.opendungeon.domain.assistant.AssistantState
-import dev.opendungeon.domain.assistant.Change
 import dev.opendungeon.domain.assistant.DiffField
 import dev.opendungeon.domain.assistant.DiffLine
 import dev.opendungeon.domain.assistant.Proposal
 import dev.opendungeon.domain.assistant.ProposalState
 import dev.opendungeon.domain.assistant.StoryAssistant
+import dev.opendungeon.domain.assistant.StoryPart
+import dev.opendungeon.domain.assistant.Target
 import dev.opendungeon.domain.drafting.DraftingError
-import java.math.RoundingMode
 
 /**
- * The assistant beside the story, on a sheet from the bottom: the conversation, each proposed change in its place
- * as a diff to approve or reject, and the line to ask on. Nothing in the story changes until a change is approved.
+ * The assistant beside the story, on a sheet from the bottom. The parts of the story it can change head the sheet;
+ * each proposed change wears the same part, with the item it touches, above its diff to approve or reject.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -60,35 +61,52 @@ internal fun AssistantSheet(
     onIntent: (PlayIntent) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val colors = Paper.colors
     PaperSheet(onDismiss = onDismiss) {
-        Column(
-            Modifier.fillMaxWidth().padding(start = 28.dp, end = 28.dp, bottom = 20.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Text(
-                stringResource(R.string.play_assistant_title),
-                style = Paper.type.cardName.copy(fontSize = 30.sp, lineHeight = 1.1.em),
-                color = colors.ink,
-                modifier = Modifier.semantics { heading() },
-            )
-            Text(state.about(), style = Paper.type.caption, color = colors.muted)
-            Conversation(state, onIntent, Modifier.weight(1f, fill = false))
-            state.notice?.let { Notice(it, failures, onDismiss = { onIntent(PlayIntent.DismissAssistantNotice) }) }
-            AskLine(working = state.working, onIntent = onIntent)
-        }
+        AssistantPanel(state, failures, onIntent)
     }
 }
 
-/** Which model helps and what it has cost, or what to do when none can. */
+/** What the sheet holds: the parts, the conversation, a notice when there is one, and the line to ask on. */
 @Composable
-private fun AssistantState.about(): String {
-    val helping = model ?: return stringResource(R.string.play_assistant_help)
-    return if (spent.signum() == 0) {
-        stringResource(R.string.play_assistant_model, helping)
-    } else {
-        stringResource(R.string.play_assistant_model_spent, helping, spent.setScale(SPENT_DIGITS, RoundingMode.UP))
+internal fun AssistantPanel(state: AssistantState, failures: FailureMessages, onIntent: (PlayIntent) -> Unit) {
+    Column(
+        Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, bottom = 20.dp),
+        verticalArrangement = Arrangement.spacedBy(20.dp),
+    ) {
+        Parts()
+        if (state.lines.isNotEmpty()) Conversation(state, onIntent, Modifier.weight(1f, fill = false))
+        state.notice?.let { Notice(it, failures, onDismiss = { onIntent(PlayIntent.DismissAssistantNotice) }) }
+        AskLine(working = state.working, onIntent = onIntent)
     }
+}
+
+/** What the assistant can change. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun Parts() {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        StoryPart.entries.forEach { PartTag(it) }
+    }
+}
+
+/** A part of the story as a quiet tag, marked when a change adds to it or takes from it. */
+@Composable
+private fun PartTag(part: StoryPart, action: Target.Action? = null) {
+    val colors = Paper.colors
+    val mark = when (action) {
+        Target.Action.Add -> "+ "
+        Target.Action.Remove -> "\u2212 "
+        Target.Action.Edit, null -> ""
+    }
+    Text(
+        mark + part.label(),
+        style = Paper.type.caption,
+        color = colors.inkSoft,
+        maxLines = 1,
+        modifier = Modifier
+            .border(1.dp, colors.hairline, CircleShape)
+            .padding(horizontal = 11.dp, vertical = 6.dp),
+    )
 }
 
 @Composable
@@ -102,11 +120,6 @@ private fun Conversation(state: AssistantState, onIntent: (PlayIntent) -> Unit, 
         modifier = modifier.fillMaxWidth().heightIn(max = 520.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        if (state.lines.isEmpty()) {
-            item {
-                Text(stringResource(R.string.play_assistant_empty), style = Paper.type.body, color = Paper.colors.muted)
-            }
-        }
         itemsIndexed(state.lines) { _, line ->
             when (line) {
                 is AssistantLine.Player -> PlayerLine(line.text)
@@ -132,24 +145,26 @@ private fun PlayerLine(text: String) {
     }
 }
 
-/** A proposed change, field by field: what it held struck through, what it would hold beneath. */
+/**
+ * A proposed change: the part and item it lands on, then field by field what it held struck through and what it
+ * would hold beneath. Once rejected or outdated only the label stays, faded.
+ */
 @Composable
 private fun ProposalCard(proposal: Proposal, onIntent: (PlayIntent) -> Unit) {
     val colors = Paper.colors
+    val settled = proposal.state == ProposalState.Rejected || proposal.state == ProposalState.Outdated
     Column(
         Modifier
             .fillMaxWidth()
+            .alpha(if (settled) SETTLED_ALPHA else 1f)
             .border(1.dp, colors.hairline, RoundedCornerShape(16.dp))
             .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text(proposal.change.headline(), style = Paper.type.label, color = colors.muted)
-        proposal.diff.forEach { DiffRow(it) }
-        when (proposal.state) {
-            ProposalState.Pending -> Row(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End),
-            ) {
+        TargetRow(proposal.target, proposal.state)
+        if (!settled) proposal.diff.filterNot { it.naming(proposal.target) }.forEach { DiffRow(it) }
+        if (proposal.state == ProposalState.Pending) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End)) {
                 SheetButton(stringResource(R.string.play_assistant_reject), onClick = {
                     onIntent(PlayIntent.Reject(proposal.id))
                 })
@@ -159,8 +174,28 @@ private fun ProposalCard(proposal: Proposal, onIntent: (PlayIntent) -> Unit) {
                     ink = true,
                 )
             }
-            else -> Text(proposal.state.said(), style = Paper.type.caption, color = colors.muted)
         }
+    }
+}
+
+/** A new item's name, which its label already shows. */
+private fun DiffLine.naming(target: Target): Boolean =
+    target.action == Target.Action.Add && field == DiffField.Name && after == target.item
+
+@Composable
+private fun TargetRow(target: Target, state: ProposalState) {
+    val colors = Paper.colors
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        PartTag(target.part, target.action)
+        Text(
+            target.item.orEmpty(),
+            style = Paper.type.body,
+            color = colors.ink,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        state.said()?.let { Text(it, style = Paper.type.caption, color = colors.muted) }
     }
 }
 
@@ -219,7 +254,7 @@ private fun AskLine(working: Boolean, onIntent: (PlayIntent) -> Unit) {
         PaperField(
             state = text,
             label = label,
-            placeholder = stringResource(R.string.play_assistant_ask_hint),
+            underlined = true,
             maxLength = StoryAssistant.MAX_ASK_LENGTH,
             keyboardOptions = KeyboardOptions(
                 capitalization = KeyboardCapitalization.Sentences,
@@ -236,24 +271,25 @@ private fun AskLine(working: Boolean, onIntent: (PlayIntent) -> Unit) {
     }
 }
 
+/** How a decided change ended; nothing while it waits for the player. */
 @Composable
-private fun Change.headline(): String = when (this) {
-    is Change.AddPerson -> stringResource(R.string.play_assistant_add_person)
-    is Change.EditPerson -> stringResource(R.string.play_assistant_edit_person, before.name ?: before.role.orEmpty())
-    is Change.AddLore -> stringResource(R.string.play_assistant_add_lore)
-    is Change.EditLore -> stringResource(R.string.play_assistant_edit_lore, before.name)
-    is Change.RemoveLore -> stringResource(R.string.play_assistant_remove_lore)
-    is Change.ReviseSetup -> stringResource(R.string.play_assistant_revise_setup)
-    is Change.RewriteBeat -> stringResource(R.string.play_assistant_rewrite_beat)
-}
-
-@Composable
-private fun ProposalState.said(): String = when (this) {
-    ProposalState.Pending -> ""
+private fun ProposalState.said(): String? = when (this) {
+    ProposalState.Pending -> null
     ProposalState.Applied -> stringResource(R.string.play_assistant_applied)
     ProposalState.Rejected -> stringResource(R.string.play_assistant_rejected)
     ProposalState.Outdated -> stringResource(R.string.play_assistant_outdated)
 }
+
+@Composable
+private fun StoryPart.label(): String = stringResource(
+    when (this) {
+        StoryPart.People -> R.string.play_assistant_part_people
+        StoryPart.Places -> R.string.play_assistant_part_places
+        StoryPart.Lore -> R.string.play_assistant_part_lore
+        StoryPart.Setup -> R.string.play_assistant_part_setup
+        StoryPart.Beats -> R.string.play_assistant_part_beats
+    },
+)
 
 @Composable
 private fun DiffField.label(): String = stringResource(
@@ -278,5 +314,5 @@ private fun DiffField.label(): String = stringResource(
     },
 )
 
-/** Cents and a little: a request costs fractions of one. */
-private const val SPENT_DIGITS = 4
+/** A change that was not made stays in the conversation, faded. */
+private const val SETTLED_ALPHA = 0.5f
