@@ -60,7 +60,6 @@ internal fun RewriteSheet(composer: ComposerState, canRewrite: Boolean, onIntent
                 color = colors.ink,
                 modifier = Modifier.semantics { heading() },
             )
-            Text(stringResource(R.string.play_reason_help), style = Paper.type.caption, color = colors.muted)
             PaperField(
                 state = text,
                 label = stringResource(R.string.play_reason_label),
