@@ -424,12 +424,15 @@ public class DefaultWriteBeat(
 
         private val ACTION = Regex("""\*[^*]+\*""")
 
+        /** Between one quoted line and the next, with nothing else between them. */
+        private val NEXT_QUOTE = Regex("""(?<=["\u201D])\s+(?=["\u201C])""")
+
         /** Whether this is a turn that says what the player does. */
         fun Beat.isDeed(): Boolean = kind == Beat.Kind.Turn && mode == TurnMode.Do
 
         /**
-         * [line] with each action, between asterisks, in a paragraph of its own, apart from the words around it, so a
-         * reader tells what someone does from what they say at a glance.
+         * [line] with each action, between asterisks, and each of two quoted lines in a row, in a paragraph of its
+         * own, so a reader tells what someone does from what they say at a glance.
          */
         fun apart(line: String): String {
             val pieces = mutableListOf<String>()
@@ -440,7 +443,8 @@ public class DefaultWriteBeat(
                 at = action.range.last + 1
             }
             pieces += line.substring(at)
-            return pieces.map(String::trim).filter(String::isNotEmpty).joinToString("\n\n")
+            return pieces.flatMap { it.split(NEXT_QUOTE) }.map(String::trim).filter(String::isNotEmpty)
+                .joinToString("\n\n")
         }
 
         /** Whether [wanted] means this person: their whole name, one of its words, or their role. */
