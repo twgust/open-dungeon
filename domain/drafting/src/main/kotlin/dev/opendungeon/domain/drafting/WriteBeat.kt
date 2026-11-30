@@ -17,6 +17,7 @@ import dev.opendungeon.domain.story.Speaker
 import dev.opendungeon.domain.story.Story
 import dev.opendungeon.domain.story.Telling
 import dev.opendungeon.domain.story.Told
+import dev.opendungeon.domain.story.TurnMode
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.BindingContainer
 import dev.zacsweers.metro.ContributesBinding
@@ -124,7 +125,11 @@ public class DefaultWriteBeat(
             Voicing.Narrator -> whole(prompt.messages(context, story, ask, lead), story, model)
             Voicing.EachPerson -> {
                 val inScene = people.filter { it.id in present }.mapNotNull { it.name ?: it.role }
-                val narration = if (lead.narrated) prompt.messages(context, story, ask, lead, inScene) else null
+                // Nobody perceives what the player does but as the narration tells it, so a turn that does something
+                // is told before anyone answers it.
+                val acted = !ask.lead.narrated && story.beats.getOrNull(upTo - 1)?.isDeed() == true
+                val opens = if (acted) BeatLead.YourAct else lead
+                val narration = if (opens.narrated) prompt.messages(context, story, ask, opens, inScene) else null
                 Voiced(story, upTo, model, people, present).write(this, narration, answered = !nobody)
             }
         }
@@ -287,12 +292,13 @@ public class DefaultWriteBeat(
             speak(story.id, Cue(perspective, moment, story.style, allowance), model).collect { progress ->
                 when (progress) {
                     is WritingProgress.Writing -> {
-                        val told = told(parts + Told(progress.text, speaker = speaker, opensParagraph = ownLine))
+                        val said = Told(apart(progress.text), speaker = speaker, opensParagraph = ownLine)
+                        val told = told(parts + said)
                         if (told != null) out.emit(WritingProgress.Writing(told.text, told))
                     }
                     is WritingProgress.Written -> {
                         spend(progress.cost)
-                        line = Told(progress.text, speaker = speaker, opensParagraph = ownLine)
+                        line = Told(apart(progress.text), speaker = speaker, opensParagraph = ownLine)
                     }
                     is WritingProgress.Failed -> {
                         failed = true
@@ -404,6 +410,27 @@ public class DefaultWriteBeat(
                 kept += part
             }
             return Telling(kept)
+        }
+
+        private val ACTION = Regex("""\*[^*]+\*""")
+
+        /** Whether this is a turn that says what the player does. */
+        fun Beat.isDeed(): Boolean = kind == Beat.Kind.Turn && mode == TurnMode.Do
+
+        /**
+         * [line] with each action, between asterisks, in a paragraph of its own, apart from the words around it, so a
+         * reader tells what someone does from what they say at a glance.
+         */
+        fun apart(line: String): String {
+            val pieces = mutableListOf<String>()
+            var at = 0
+            ACTION.findAll(line).forEach { action ->
+                pieces += line.substring(at, action.range.first)
+                pieces += action.value
+                at = action.range.last + 1
+            }
+            pieces += line.substring(at)
+            return pieces.map(String::trim).filter(String::isNotEmpty).joinToString("\n\n")
         }
 
         /** Whether [wanted] means this person: their whole name, one of its words, or their role. */

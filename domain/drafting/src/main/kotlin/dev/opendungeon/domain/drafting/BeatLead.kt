@@ -22,4 +22,11 @@ public enum class BeatLead(
 
     /** The narrator lets time pass to the next moment worth playing, and sets it. */
     TimePasses(narrated = true),
+
+    /**
+     * The narrator tells what the people in the scene see of what the player's turn says they do, and what it does at
+     * once, and the people answer it. Never the player's to choose: a beat the people answer takes it when the turn
+     * is something done, which they perceive only as the narration tells it.
+     */
+    YourAct(narrated = true),
 }
