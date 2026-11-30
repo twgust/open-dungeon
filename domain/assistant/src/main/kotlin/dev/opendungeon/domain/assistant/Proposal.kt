@@ -4,6 +4,7 @@ import dev.opendungeon.domain.story.BeatId
 import dev.opendungeon.domain.story.Character
 import dev.opendungeon.domain.story.CharacterLine
 import dev.opendungeon.domain.story.LoreCard
+import dev.opendungeon.domain.story.LoreKind
 import dev.opendungeon.domain.story.SetupRevision
 
 @JvmInline
@@ -13,6 +14,27 @@ public value class ProposalId(public val value: Int)
 public data class Proposal(val id: ProposalId, val change: Change, val state: ProposalState = ProposalState.Pending) {
     /** What the change does, field by field, as the player reviews it. */
     val diff: List<DiffLine> get() = change.diff()
+
+    /** Where the change lands. */
+    val target: Target get() = change.target()
+}
+
+/** The parts of a story the assistant can change: one for each kind of thing its tools write. */
+public enum class StoryPart {
+    People,
+    Places,
+
+    /** Things, groups and what is known of the world. */
+    Lore,
+
+    /** Premise, tone, setting and the story's own limits. */
+    Setup,
+    Beats,
+}
+
+/** Where a change lands: the [part], the [item] in it by name when it has one, and what is done to it. */
+public data class Target(val part: StoryPart, val item: String?, val action: Action) {
+    public enum class Action { Add, Edit, Remove }
 }
 
 public enum class ProposalState {
@@ -85,6 +107,23 @@ internal val CARD_LINES: Map<CharacterLine, DiffField> = linkedMapOf(
     CharacterLine.Appearance to DiffField.Looks,
     CharacterLine.Habit to DiffField.Habit,
 )
+
+private fun Change.target(): Target = when (this) {
+    is Change.AddPerson -> Target(StoryPart.People, card.called(), Target.Action.Add)
+    is Change.EditPerson -> Target(StoryPart.People, after.called() ?: before.called(), Target.Action.Edit)
+    is Change.AddLore -> Target(card.kind.part(), card.name, Target.Action.Add)
+    is Change.EditLore -> Target(after.kind.part(), after.name, Target.Action.Edit)
+    is Change.RemoveLore -> Target(card.kind.part(), card.name, Target.Action.Remove)
+    is Change.ReviseSetup -> Target(StoryPart.Setup, null, Target.Action.Edit)
+    is Change.RewriteBeat -> Target(StoryPart.Beats, null, Target.Action.Edit)
+}
+
+private fun Character.called(): String? = name?.takeIf(String::isNotBlank) ?: role?.takeIf(String::isNotBlank)
+
+private fun LoreKind.part(): StoryPart = when (this) {
+    LoreKind.Place -> StoryPart.Places
+    LoreKind.Thing, LoreKind.Group, LoreKind.Lore -> StoryPart.Lore
+}
 
 private fun Change.diff(): List<DiffLine> = when (this) {
     is Change.AddPerson -> card.lines(null)
