@@ -94,6 +94,20 @@ class KoogStructuredGeneratorTest {
     }
 
     @Test
+    fun `an answer with no choices broke off rather than crashing`() = runTest {
+        val empty = json(
+            """{"id":"gen-3","object":"chat.completion","created":1764100000,"model":"nous/hermes-4-405b",""" +
+                """"choices":[]}""",
+        )
+        val openRouter = ScriptedOpenRouter(empty, empty, empty, empty, empty)
+        val keys = FakeApiKeyStore()
+
+        val result = KoogStructuredGenerator(openRouter.executor(keys), keys).generate(request(parameters = emptySet()))
+
+        assertEquals(Outcome.Failure(GenerationError.Interrupted), result)
+    }
+
+    @Test
     fun `a rejected key is an access failure`() = runTest {
         val openRouter = ScriptedOpenRouter(
             json("""{"error":{"code":401,"message":"User not found."}}""", status = 401),

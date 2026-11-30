@@ -29,7 +29,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -68,6 +68,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
@@ -99,10 +100,21 @@ import kotlin.time.Duration
  * The story, straight on the page: beats separated by hairlines, the newest at the bottom, then the
  * player's turn. The list is laid out from the bottom up, so it opens on the newest beat and stays there
  * while a model writes, without scrolling the reader away from an older beat they went back to.
+ *
+ * The turn is part of the page, not pinned under it: it shows at the page's end, with [controls] under it, only
+ * when [turn] says it is the player's to play, so reading further up gives the story the whole screen.
+ * [room] keeps the page's end clear of whatever floats over it.
  */
 @Composable
-internal fun StoryPage(state: PlayState, onIntent: (PlayIntent) -> Unit, modifier: Modifier = Modifier) {
-    val list = rememberLazyListState()
+internal fun StoryPage(
+    state: PlayState,
+    list: LazyListState,
+    turn: Boolean,
+    onIntent: (PlayIntent) -> Unit,
+    modifier: Modifier = Modifier,
+    room: Dp = 0.dp,
+    controls: @Composable () -> Unit = {},
+) {
     // Asking for a beat brings the bottom back into view: the reader wants to see it arrive.
     LaunchedEffect(state.writing != null) {
         if (state.writing != null) list.animateScrollToItem(0)
@@ -111,14 +123,17 @@ internal fun StoryPage(state: PlayState, onIntent: (PlayIntent) -> Unit, modifie
         state = list,
         reverseLayout = true,
         verticalArrangement = Arrangement.Top,
-        contentPadding = PaddingValues(start = 28.dp, end = 28.dp, top = 28.dp, bottom = 20.dp),
+        contentPadding = PaddingValues(start = 28.dp, end = 28.dp, top = 28.dp, bottom = room),
         modifier = modifier.fillMaxWidth().fadingTop(),
     ) {
         // Laid out bottom up: the first item here is the last on the page.
-        item(key = TURN_KEY, contentType = TURN_KEY) {
-            Column(Modifier.fillMaxWidth()) {
-                Rule()
-                TurnInput(state.turn, state.scene, onIntent)
+        if (turn) {
+            item(key = TURN_KEY, contentType = TURN_KEY) {
+                Column(Modifier.fillMaxWidth()) {
+                    Rule()
+                    TurnInput(state.turn, state.scene, onIntent)
+                    controls()
+                }
             }
         }
         state.recap?.let { recap ->

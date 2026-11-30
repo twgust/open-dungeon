@@ -71,6 +71,10 @@ public class KoogStructuredGenerator(
             return failureOf(e)
         } catch (e: KoogHttpClientException) {
             return failureOf(e)
+        } catch (_: NoSuchElementException) {
+            // Koog takes the one answer with `single()`, so a response with no choices at all, which OpenRouter
+            // sends now and then when a provider gives up, throws here. The model wrote nothing: it broke off.
+            return Outcome.Failure(GenerationError.Interrupted)
         }
         return result.fold(
             onSuccess = { Outcome.Success(it.data) },
@@ -97,6 +101,8 @@ public class KoogStructuredGenerator(
         val parseFailure = chain.firstOrNull { it is SerializationException }
         return when {
             !fromClient && parseFailure != null -> GenerationError.SchemaMismatch(parseFailure.message.orEmpty())
+            // A fixing request that came back with no choices, as above.
+            chain.any { it is NoSuchElementException } -> GenerationError.Interrupted
             else -> toGenerationErrorOrNull() ?: throw this
         }
     }

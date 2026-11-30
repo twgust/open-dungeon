@@ -133,6 +133,8 @@
     <string name="play_save">Save</string>
     <string name="play_delete_beat">Delete beat</string>
     <string name="play_stop">Stop</string>
+    <!-- Floats over the story when the reader has scrolled up from the end: takes them back down to their turn. -->
+    <string name="play_to_end">Back to your turn</string>
 
     <string name="play_leave_title">Stop generating and leave?</string>
     <string name="play_leave_note">The beat being written is discarded. Everything else is saved.</string>

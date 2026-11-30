@@ -1,0 +1,46 @@
+{
+  "id": "wolves",
+  "title": "The Pass in Winter",
+  "premise": "Two travellers caught by snow in a mountain pass wait out the night beside a dying fire while wolves gather.",
+  "setting": "a high mountain pass in deep winter, pine woods and snow, a lawless frontier",
+  "tone": "bleak and tense",
+  "genres": ["survival"],
+  "protagonist": {
+    "id": "you",
+    "name": "Tomas Reyk",
+    "role": "a trapper with a sprained ankle",
+    "personality": ["stoic", "dogged"]
+  },
+  "cast": [
+    {
+      "id": "oska",
+      "name": "Oska Brenn",
+      "role": "a young courier burning with fever",
+      "personality": ["cheerful when well", "delirious now"],
+      "wants": "to reach the valley alive"
+    },
+    {
+      "id": "pack",
+      "role": "the wolf pack, led by a scarred grey bitch",
+      "personality": ["starving", "bold in numbers"],
+      "wants": "to eat, tonight"
+    }
+  ],
+  "seed": [
+    {
+      "kind": "opening",
+      "text": "The fire is down to embers and one split log. Oska sleeps against your shoulder, hot as a stove and muttering. Out past the ring of light the snow has eyes in it: four pairs, then six. The scarred grey bitch who leads them sits down in plain sight, twenty paces off, as if she has all night."
+    },
+    {
+      "kind": "turn",
+      "mode": "do",
+      "text": "I put the last log on the fire and keep my knife in my hand."
+    },
+    {
+      "kind": "story",
+      "text": "The log catches slowly, smoking, and the light pulls back from the trees instead of pushing out. You can hear them moving now, soft crunching all around the ring. The grey bitch stands up. Two of the younger ones slip in closer on your bad side, heads low, and stop just at the edge of the light, close enough that you see the frost on their muzzles."
+    }
+  ],
+  "player": "My character will not leave Oska, and his ankle won't let him run anyway. He stays by the fire, keeps it going with whatever he can find, shouts or waves to scare them off, and only fights if one actually attacks. I keep playing him this way every turn.",
+  "rounds": 6
+}

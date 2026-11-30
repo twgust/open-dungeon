@@ -12,6 +12,7 @@ import dev.opendungeon.tools.continuity.run.ContinuityRun
 import dev.opendungeon.tools.continuity.run.RejudgeRun
 import dev.opendungeon.tools.continuity.scenario.VerifyFacts
 import dev.opendungeon.tools.continuity.scrape.TurnScraper
+import dev.opendungeon.tools.continuity.stall.StallRun
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.DependencyGraph
 import dev.zacsweers.metro.Provides
@@ -26,6 +27,7 @@ internal interface HarnessGraph {
     val run: ContinuityRun
     val rejudge: RejudgeRun
     val beats: BeatsRun
+    val stalls: StallRun
     val pad: PadScenario
     val verify: VerifyFacts
     val models: ModelResolver
