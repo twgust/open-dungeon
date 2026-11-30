@@ -316,7 +316,8 @@ internal fun PlayBar(state: PlayState, onIntent: (PlayIntent) -> Unit) {
             )
         }
         when (val primary = state.primary) {
-            is Primary.Advance -> ContinueButton(primary.sends, onIntent)
+            // The bar docks only under an open note or edit; at rest the turn's own acts show at the page's end.
+            is Primary.Advance -> Unit
             is Primary.Submit -> InkButton(
                 text = stringResource(primary.action.label()),
                 icon = PaperIcons.Wand.takeIf { primary.action == SubmitAction.Retry },

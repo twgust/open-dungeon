@@ -29,9 +29,11 @@
     <string name="play_editing_hint">Empty. Tap Delete beat to remove it.</string>
     <string name="play_writing">Writing…</string>
     <string name="play_stop_and_keep">Stop and keep this text</string>
-    <!-- Describes the round-arrow button under the last beat, which opens the sheet for writing it again. -->
-    <string name="play_retry">Write it again</string>
-    <!-- Describes the back button beside Continue, which takes the last beat out of the story. -->
+    <!-- The button under the story that opens the sheet for writing the last beat again. -->
+    <string name="play_retry">Retry</string>
+    <!-- The button under the story that opens the field for the player's own turn. -->
+    <string name="play_take_turn">Take a turn</string>
+    <!-- Describes the back button in the top bar, which takes the last beat out of the story. -->
     <string name="play_rewind">Take back the last beat</string>
     <!-- Said after rewinding, beside Undo. -->
     <string name="play_rewound">Beat taken back.</string>

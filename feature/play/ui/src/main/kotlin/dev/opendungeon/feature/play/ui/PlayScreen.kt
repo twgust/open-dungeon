@@ -147,6 +147,7 @@ internal fun PlayScreen(
                 onAssist = if (playing != null) ({ assisting = true }) else null,
                 onStyle = if (playing != null && playing.writing == null) ({ styling = true }) else null,
                 onSetup = if (playing != null && playing.writing == null) ({ revising = true }) else null,
+                onRewind = if (playing?.rewindOffered == true) ({ onIntent(PlayIntent.Rewind) }) else null,
             )
             when (val play = state.play) {
                 // Reading a story takes a moment; an empty page is calmer than a flash of a spinner.
@@ -191,7 +192,10 @@ internal fun PlayScreen(
     }
 }
 
-/** Back, then the assistant once the story is open, its setup and style when they can be changed, and its people. */
+/**
+ * Back, then taking back the last beat when there is one to take, the assistant once the story is open, its setup and
+ * style when they can be changed, and its people.
+ */
 @Composable
 private fun Header(
     onBack: () -> Unit,
@@ -199,6 +203,7 @@ private fun Header(
     onAssist: (() -> Unit)?,
     onStyle: (() -> Unit)?,
     onSetup: (() -> Unit)?,
+    onRewind: (() -> Unit)?,
 ) {
     Row(
         Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 12.dp),
@@ -206,6 +211,7 @@ private fun Header(
     ) {
         GhostIconButton(PaperIcons.Back, stringResource(R.string.play_back), onClick = onBack)
         Spacer(Modifier.weight(1f))
+        onRewind?.let { GhostIconButton(PaperIcons.Rewind, stringResource(R.string.play_rewind), onClick = it) }
         onAssist?.let { GhostTextButton(stringResource(R.string.play_assistant), onClick = it) }
         onSetup?.let { GhostTextButton(stringResource(R.string.play_setup), onClick = it) }
         onStyle?.let { GhostTextButton(stringResource(R.string.play_style), onClick = it) }
