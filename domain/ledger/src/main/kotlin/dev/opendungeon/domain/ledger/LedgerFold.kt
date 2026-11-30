@@ -56,6 +56,7 @@ private class Folding(private val ops: List<LedgerOp>, beats: List<BeatId>, priv
     private val unperceived = HashSet<PerceptionId>()
     private val confirmed = HashSet<PerceptionId>()
     private val met = LinkedHashMap<CharacterId, Newcomer>()
+    private val pins = LinkedHashMap<Pair<FactId, CharacterId>, Boolean>()
     private val dismissed: Set<OpId> = ops.filterIsInstance<LedgerOp.Dismiss>().mapTo(HashSet(), LedgerOp.Dismiss::op)
 
     fun ledger(): Ledger {
@@ -72,7 +73,10 @@ private class Folding(private val ops: List<LedgerOp>, beats: List<BeatId>, priv
             .mapNotNull { learned -> byId[learned.fact]?.let { Check.Unsure(learned, it) } } +
             detached.filterNot { it.id in dismissed }.map(Check::Detached)
         val newcomers = met.values.sortedBy { it.at }
-        return Ledger(you, points, entries, perceptions, presence, newcomers, checks)
+        val pinned = pins.filter { (key, on) -> on && key.first in byId }.keys
+            .groupBy({ it.second }, { it.first })
+            .mapValues { (_, facts) -> facts.toSet() }
+        return Ledger(you, points, entries, perceptions, presence, newcomers, checks, pinned)
     }
 
     private fun point(moment: Moment): Point? = when (moment) {
@@ -121,6 +125,8 @@ private class Folding(private val ops: List<LedgerOp>, beats: List<BeatId>, priv
             is LedgerOp.Retract -> if (facts.remove(op.fact) == null) detach(op)
             is LedgerOp.Unperceive -> unperceived += op.perception
             is LedgerOp.Confirm -> if (op.perception in explicit) confirmed += op.perception else detach(op)
+            // A pin of a fact that is gone pins nothing, and asks nothing of the player: the story is as it was.
+            is LedgerOp.Pin -> pins[op.fact to op.who] = op.pinned
             // A dismissal is read up front, and one naming an op that never lost its place does nothing.
             // Withdrawals were folded away before anything else was read.
             is LedgerOp.Scene, is LedgerOp.Establish, is LedgerOp.Perceive, is LedgerOp.Meet, is LedgerOp.Dismiss,

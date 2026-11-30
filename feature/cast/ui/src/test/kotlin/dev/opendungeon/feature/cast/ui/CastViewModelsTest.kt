@@ -13,7 +13,10 @@ import dev.opendungeon.domain.story.LoreKind
 import dev.opendungeon.domain.story.StoryId
 import dev.opendungeon.feature.cast.domain.CardText
 import dev.opendungeon.feature.cast.domain.CastBook
+import dev.opendungeon.feature.cast.domain.Knowledge
+import dev.opendungeon.feature.cast.domain.KnownSince
 import dev.opendungeon.feature.cast.domain.LoreBook
+import dev.opendungeon.feature.cast.domain.NewKnowledge
 import dev.opendungeon.feature.cast.domain.PeopleSheet
 import dev.opendungeon.feature.cast.domain.PersonSheet
 import dev.opendungeon.feature.cast.domain.RemovalFailure
@@ -81,6 +84,12 @@ class CastViewModelsTest {
         override suspend fun confirm(story: StoryId, perception: PerceptionId) = record("confirm(${perception.value})")
 
         override suspend fun dismiss(story: StoryId, op: OpId) = record("dismiss(${op.value})")
+
+        override suspend fun addKnowledge(story: StoryId, person: CharacterId, knowledge: NewKnowledge) =
+            record("addKnowledge(${person.value}, ${knowledge.text}, ${knowledge.untrue}, ${knowledge.since})")
+
+        override suspend fun pin(story: StoryId, person: CharacterId, fact: FactId, pinned: Boolean) =
+            record("pin(${person.value}, ${fact.value}, $pinned)")
 
         override suspend fun addPerson(
             story: StoryId,
@@ -217,6 +226,8 @@ class CastViewModelsTest {
             PersonIntent.LearnsNow(FactId("f3")),
             PersonIntent.Confirm(PerceptionId("p2")),
             PersonIntent.Dismiss(OpId("o1")),
+            PersonIntent.AddKnowledge(NewKnowledge("A lie", null, untrue = true, KnownSince.Now, pinned = false)),
+            PersonIntent.Pin(FactId("f5"), pinned = true),
         ).forEach(viewModel::onIntent)
 
         assertEquals(
@@ -229,6 +240,8 @@ class CastViewModelsTest {
                 "learnsNow(pip, f3)",
                 "confirm(p2)",
                 "dismiss(o1)",
+                "addKnowledge(pip, A lie, true, Now)",
+                "pin(pip, f5, true)",
             ),
             book.changes,
         )
@@ -364,7 +377,9 @@ class CastViewModelsTest {
         time = StoryClock(listOf(TimeMark(0, null), TimeMark(1, "dusk")), at = 1),
         now = emptyList(),
         suggestedLabels = emptyList(),
-        knows = emptyList(),
+        knows = Knowledge.None,
+        aboutChoices = emptyList(),
+        canBelieve = true,
         unaware = emptyList(),
         surprises = emptyList(),
         checks = emptyList(),

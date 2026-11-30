@@ -87,8 +87,9 @@ internal object Window {
 /**
  * The facts someone is given beside the beats they read: every fact so far that [knower] knows, held now or
  * replaced since as far as they know, except those [leaveOut] says are shown elsewhere, such as a property on a
- * card. When they outgrow [budget] characters, those about the people in [scene] or the cards it names are kept
- * first, then the newest; the rest are counted, not shown.
+ * card. What the knower has pinned is always kept, whatever it costs: the player asked for it to be there. When the
+ * rest outgrow what is left of [budget] characters, those about the people in [scene] or the cards it names are
+ * kept first, then the newest; the others are counted, not shown.
  *
  * The narrator's knower is the player's character, whose cards show every property that holds now.
  */
@@ -113,17 +114,19 @@ internal class Recall(
         val words = scene.flatMapTo(HashSet()) { beat -> beat.text.lowercase().split(NON_LETTER) }
         val involved = involved(words)
         val named = lore.filter { it.name.namedIn(words) }.mapTo(HashSet()) { it.id }
+        val pinned = ledger.pinned(knower)
         val chosen = HashSet<Entry>()
         var left = budget
         candidates.withIndex()
             .sortedWith(
-                compareByDescending<IndexedValue<Entry>> { (_, entry) ->
-                    entry.fact.about.any(involved::contains) || entry.fact.concerns.any(named::contains)
-                }.thenByDescending { it.index },
+                compareByDescending<IndexedValue<Entry>> { (_, entry) -> entry.id in pinned }
+                    .thenByDescending { (_, entry) ->
+                        entry.fact.about.any(involved::contains) || entry.fact.concerns.any(named::contains)
+                    }.thenByDescending { it.index },
             )
             .forEach { (_, entry) ->
                 val cost = entry.fact.text.length + (entry.fact.property?.length ?: 0) + LINE_OVERHEAD
-                if (cost <= left) {
+                if (entry.id in pinned || cost <= left) {
                     chosen += entry
                     left -= cost
                 }

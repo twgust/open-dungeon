@@ -6,6 +6,7 @@ import dev.opendungeon.domain.ledger.PerceptionId
 import dev.opendungeon.domain.story.Character
 import dev.opendungeon.domain.story.CharacterId
 import dev.opendungeon.domain.story.LoreCard
+import dev.opendungeon.domain.story.LoreId
 import dev.opendungeon.domain.story.StoryId
 
 /*
@@ -69,7 +70,12 @@ public data class PersonSheet(
     val now: List<PropertyLine>,
     /** Labels a new property might take, those they already have left out. */
     val suggestedLabels: List<String>,
-    val knows: List<KnownLine>,
+    /** What they know at [time]'s point, grouped by whom or what it is about and weighted to browse. */
+    val knows: Knowledge,
+    /** Whom or what something added to what they know can be about: people first, then cards. */
+    val aboutChoices: List<Subject>,
+    /** Whether something added to what they know may be a belief that is not so: never for the player's character. */
+    val canBelieve: Boolean,
     /** What has happened by [time]'s point that they do not know. Only for others than the player's character. */
     val unaware: List<UnawareLine>,
     /** What changed about the player's character since they last shared a scene, as they would find it. */
@@ -118,6 +124,49 @@ public data class PastValue(val value: String?, val since: TimeMark)
 /** Who put something in the ledger. */
 public enum class Author { Creation, Story, Player }
 
+/**
+ * What someone knows at one point, laid out to browse: what they keep always in mind, then everything they know
+ * under whom or what it is about, the groups that bear most on them first.
+ */
+public data class Knowledge(
+    /** What they have pinned and know at this point, oldest first. Each is in its group too. */
+    val pinned: List<KnownLine>,
+    val groups: List<KnowledgeGroup>,
+) {
+    /** Every line once, group by group. */
+    val all: List<KnownLine> get() = groups.flatMap { it.lines }
+
+    public companion object {
+        public val None: Knowledge = Knowledge(emptyList(), emptyList())
+    }
+}
+
+/** What someone knows about one [subject]. */
+public data class KnowledgeGroup(
+    val subject: Subject,
+    /** Its properties, label by label in the order first set, each label's latest value before the older ones. */
+    val properties: List<KnownLine>,
+    /** Everything else, newest first. */
+    val happenings: List<KnownLine>,
+    /** How many lines show before the rest wait behind "more"; all of them when only one more would wait. */
+    val lead: Int,
+    /** Whether it starts closed: what someone knows of themselves, which they hardly need to be told. */
+    val folded: Boolean,
+) {
+    val lines: List<KnownLine> get() = properties + happenings
+}
+
+/** Whom or what something known is about. */
+public sealed interface Subject {
+    /** [you] when they are the player's character; [self] when they are the one whose sheet it is. */
+    public data class Person(val id: CharacterId, val name: String?, val you: Boolean, val self: Boolean) : Subject
+
+    public data class Lore(val id: LoreId, val name: String) : Subject
+
+    /** Nobody and nothing in particular: what happened, or how the world is. */
+    public data object World : Subject
+}
+
 /** Something the person knows at the sheet's point. */
 public data class KnownLine(
     val fact: FactId,
@@ -125,6 +174,8 @@ public data class KnownLine(
     val text: String?,
     /** For a property, whose and which: "Alex · Body". */
     val about: String?,
+    /** For a property, which: "Body". */
+    val property: String?,
     val how: Learning,
     val since: TimeMark,
     /** The perception to take back, when they learned it rather than it being public. */
@@ -134,6 +185,10 @@ public data class KnownLine(
     val outdated: Boolean,
     /** It no longer holds, but they have not learned so: they still believe it. */
     val stale: Boolean,
+    /** It was never so: they believe it all the same. */
+    val untrue: Boolean = false,
+    /** They keep it always in mind: it goes into all they are given to speak from. */
+    val pinned: Boolean = false,
 )
 
 /** How someone came to know a fact. */

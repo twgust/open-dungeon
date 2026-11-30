@@ -39,6 +39,28 @@ public enum class Verb {
     FromNowOn,
 }
 
+/** Since when someone knows what is added to what they know. */
+public enum class KnownSince {
+    /** From before the story began: they always knew it. */
+    AllAlong,
+
+    /** From the story's latest beat: someone told them, the story does not say who. */
+    Now,
+}
+
+/**
+ * Something the player adds to what someone knows, in their own words. It is [about] one of the sheet's
+ * [PersonSheet.aboutChoices], or nobody in particular when `null`. A true one is a fact of the story that only they
+ * know until others learn it; an [untrue] one is a belief, theirs alone, which the story never makes so.
+ */
+public data class NewKnowledge(
+    val text: String,
+    val about: Subject?,
+    val untrue: Boolean,
+    val since: KnownSince,
+    val pinned: Boolean,
+)
+
 /**
  * The people of a story, to look at and to change, and the places, things and lore it keeps cards for, to look at;
  * [LoreBook] changes those, and [Removals] takes facts, knowings and cards out. Sheets follow the story and its ledger
@@ -84,6 +106,28 @@ public interface CastBook {
 
     /** [person] learns [fact] now, at the story's latest beat. */
     public suspend fun learnsNow(story: StoryId, person: CharacterId, fact: FactId): Outcome<Unit, StorageError>
+
+    /**
+     * Adds [knowledge] to what [person] knows. Nothing is added when its words are blank, when what it is about is
+     * not in the story, or when it is a belief of the player's character: the story is told through them, and a
+     * belief of theirs would be told as true.
+     */
+    public suspend fun addKnowledge(
+        story: StoryId,
+        person: CharacterId,
+        knowledge: NewKnowledge,
+    ): Outcome<Unit, StorageError>
+
+    /**
+     * Keeps [fact] always in [person]'s mind, or no longer when not [pinned]: it goes into everything they are given
+     * to speak from, the narrator's too for the player's character. Only what they know can be pinned.
+     */
+    public suspend fun pin(
+        story: StoryId,
+        person: CharacterId,
+        fact: FactId,
+        pinned: Boolean,
+    ): Outcome<Unit, StorageError>
 
     /** An unsure perception was real. */
     public suspend fun confirm(story: StoryId, perception: PerceptionId): Outcome<Unit, StorageError>
@@ -174,6 +218,49 @@ public class DefaultCastBook(
         val ledger = current(story)?.ledger ?: return done
         if (ledger.entry(fact) == null) return done
         return logs.append(story, listOf(perceive(fact, person, ledger.now.moment, How.Told())))
+    }
+
+    override suspend fun addKnowledge(
+        story: StoryId,
+        person: CharacterId,
+        knowledge: NewKnowledge,
+    ): Outcome<Unit, StorageError> {
+        val text = knowledge.text.trim().takeIf(String::isNotEmpty) ?: return done
+        val read = current(story) ?: return done
+        val setup = read.story.setup
+        if (setup.people.none { it.id == person } || (knowledge.untrue && person == read.you)) return done
+        val about = when (val subject = knowledge.about) {
+            is Subject.Person -> setup.people.firstOrNull { it.id == subject.id } ?: return done
+            else -> null
+        }
+        val card = when (val subject = knowledge.about) {
+            is Subject.Lore -> setup.lore.firstOrNull { it.id == subject.id } ?: return done
+            else -> null
+        }
+        val fact = Fact(
+            id = FactId(ids.next()),
+            text = text,
+            about = setOfNotNull(about?.id),
+            concerns = setOfNotNull(card?.id),
+            untrue = knowledge.untrue,
+        )
+        val learned = when (knowledge.since) {
+            KnownSince.AllAlong -> perceive(fact.id, person, Moment.Start, How.FromTheStart)
+            KnownSince.Now -> perceive(fact.id, person, read.ledger.now.moment, How.Told())
+        }
+        val pin = LedgerOp.Pin(op(), Source.Player, fact.id, person, pinned = true).takeIf { knowledge.pinned }
+        return logs.append(story, listOfNotNull(LedgerOp.Establish(op(), Source.Player, fact), learned, pin))
+    }
+
+    override suspend fun pin(
+        story: StoryId,
+        person: CharacterId,
+        fact: FactId,
+        pinned: Boolean,
+    ): Outcome<Unit, StorageError> {
+        val ledger = current(story)?.ledger ?: return done
+        if (!ledger.knows(person, fact, includeUnsure = true) || (fact in ledger.pinned(person)) == pinned) return done
+        return logs.append(story, listOf(LedgerOp.Pin(op(), Source.Player, fact, person, pinned)))
     }
 
     override suspend fun confirm(story: StoryId, perception: PerceptionId): Outcome<Unit, StorageError> =

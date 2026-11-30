@@ -3,7 +3,9 @@ package dev.opendungeon.feature.cast.domain
 import dev.opendungeon.domain.ledger.Certainty
 import dev.opendungeon.domain.ledger.Check
 import dev.opendungeon.domain.ledger.Entry
+import dev.opendungeon.domain.ledger.FactId
 import dev.opendungeon.domain.ledger.How
+import dev.opendungeon.domain.ledger.Known
 import dev.opendungeon.domain.ledger.Learned
 import dev.opendungeon.domain.ledger.Ledger
 import dev.opendungeon.domain.ledger.LedgerOp
@@ -81,6 +83,8 @@ internal object SheetViews {
                 ledger.properties(person, point).any { it.fact.property?.let(Property::keyOf) == Property.keyOf(label) }
             },
             knows = sheet.knows(),
+            aboutChoices = aboutChoices(read),
+            canBelieve = person != read.you,
             unaware = if (person == read.you) emptyList() else sheet.unaware(),
             surprises = if (person == read.you) emptyList() else sheet.surprises(),
             checks = sheet.checks(),
@@ -88,11 +92,16 @@ internal object SheetViews {
         )
     }
 
+    /** Everyone in the story, the player's character first, then every card. */
+    private fun aboutChoices(read: StoryLedger): List<Subject> = read.story.setup.people.map { person ->
+        Subject.Person(person.id, person.name ?: person.role, you = person.id == read.you, self = false)
+    } + read.story.setup.lore.map { Subject.Lore(it.id, it.name) }
+
     fun mark(point: Point): TimeMark = TimeMark(point.order, point.time?.label)
 
     /** One person's sheet being laid out at [at]. */
     private class Sheet(
-        read: StoryLedger,
+        private val read: StoryLedger,
         private val person: Character,
         private val at: Point,
         private val author: Boolean,
@@ -100,10 +109,16 @@ internal object SheetViews {
         private val ledger: Ledger = read.ledger
         private val you: CharacterId = read.you
         private val names: Map<CharacterId, String?> = read.story.setup.people.associate { it.id to it.name }
+        private val pinned: Set<FactId> = ledger.pinned(person.id)
 
-        /** [entry]'s words, or `null` while the player's character does not know them. */
-        private fun shown(entry: Entry): String? =
-            entry.fact.text.takeIf { author || ledger.knows(you, entry.id, at, includeUnsure = true) }
+        /**
+         * [entry]'s words, or `null` while the player's character does not know them. What the player wrote
+         * themselves, or had the assistant write, is never a spoiler to them.
+         */
+        private fun shown(entry: Entry): String? = entry.fact.text.takeIf {
+            author || entry.source == Source.Player || entry.source == Source.Assistant ||
+                ledger.knows(you, entry.id, at, includeUnsure = true)
+        }
 
         fun secret(): ShownSecret = when (val secret = person.secret) {
             Secret.None -> ShownSecret.None
@@ -122,21 +137,28 @@ internal object SheetViews {
             )
         }
 
-        fun knows(): List<KnownLine> = ledger.knowledgeOf(person.id, at).map { known ->
+        fun knows(): Knowledge = KnowledgeLayout(read, person.id, at).lay(
+            ledger.knowledgeOf(person.id, at).map { known -> known to line(known) },
+        )
+
+        private fun line(known: Known): KnownLine {
             val entry = known.entry
             val learned = known.learned
-            KnownLine(
+            return KnownLine(
                 fact = entry.id,
                 text = shown(entry),
                 about = entry.fact.property?.let { label ->
                     entry.fact.about.joinToString { names[it] ?: "?" } + " · " + label
                 },
+                property = entry.fact.property,
                 how = learned?.learning() ?: Learning.Public,
                 since = mark(learned?.at ?: entry.since),
                 perception = learned?.id,
                 unsure = learned?.certainty == Certainty.Unsure,
                 outdated = known.endsForThem != null,
                 stale = known.endsForThem == null && !entry.holdsAt(at),
+                untrue = entry.fact.untrue,
+                pinned = entry.id in pinned,
             )
         }
 

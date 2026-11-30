@@ -7,6 +7,7 @@ import dev.opendungeon.domain.ledger.PerceptionId
 import dev.opendungeon.domain.story.CharacterId
 import dev.opendungeon.domain.story.StoryId
 import dev.opendungeon.feature.cast.domain.CardText
+import dev.opendungeon.feature.cast.domain.NewKnowledge
 import dev.opendungeon.feature.cast.domain.PersonSheet
 import dev.opendungeon.feature.cast.domain.Removed
 import dev.opendungeon.feature.cast.domain.Verb
@@ -56,6 +57,12 @@ sealed interface PersonIntent {
     data class LearnsNow(val fact: FactId) : PersonIntent
 
     data class Confirm(val perception: PerceptionId) : PersonIntent
+
+    /** Add [knowledge] to what this person knows. */
+    data class AddKnowledge(val knowledge: NewKnowledge) : PersonIntent
+
+    /** Keep [fact] always in this person's mind, or no longer. */
+    data class Pin(val fact: FactId, val pinned: Boolean) : PersonIntent
 
     /** Let go of an edit that lost its place. */
     data class Dismiss(val op: OpId) : PersonIntent

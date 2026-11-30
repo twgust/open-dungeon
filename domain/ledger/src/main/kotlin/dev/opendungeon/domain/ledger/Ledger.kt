@@ -71,6 +71,8 @@ public class Ledger internal constructor(
     /** Everyone the story brought in that the setup did not cast, in the order they came. */
     public val newcomers: List<Newcomer>,
     public val checks: List<Check>,
+    /** What each person has pinned to keep always in mind, of the facts there are. */
+    private val pins: Map<CharacterId, Set<FactId>> = emptyMap(),
 ) {
     private val byId: Map<FactId, Entry> = entries.associateBy { it.id }
 
@@ -141,9 +143,12 @@ public class Ledger internal constructor(
         }
     }
 
-    /** What has happened by [at] that [who] knows nothing of, not even unsurely. */
+    /** What has happened by [at] that [who] knows nothing of, not even unsurely. A belief never happened. */
     public fun unknownTo(who: CharacterId, at: Point = now): List<Entry> =
-        entries.filter { it.since <= at && !knows(who, it.id, at, includeUnsure = true) }
+        entries.filter { !it.fact.untrue && it.since <= at && !knows(who, it.id, at, includeUnsure = true) }
+
+    /** The facts [who] keeps always in mind, whether or not they know them at a given point. */
+    public fun pinned(who: CharacterId): Set<FactId> = pins[who].orEmpty()
 
     /** Everyone who knows [fact], each by their first perception, sure ones first. */
     public fun knowers(fact: FactId): List<Learned> = byFact[fact].orEmpty()

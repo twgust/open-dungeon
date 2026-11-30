@@ -134,7 +134,8 @@ internal object ReadPrompt {
                     .filter { it.at <= frame.before }
                     .mapNotNull { frame.handle(it.who) }
                     .distinct()
-                "known by " + names(knowers, frame)
+                // A belief is passed on like a fact, but the story must never be read as making it so.
+                (if (entry.fact.untrue) "untrue, believed by " else "known by ") + names(knowers, frame)
             }
         }
         val concerns = entry.fact.concerns.mapNotNull(frame::handle).sorted()
