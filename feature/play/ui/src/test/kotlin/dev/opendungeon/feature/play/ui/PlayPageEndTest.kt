@@ -11,9 +11,11 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.test.core.app.ApplicationProvider
 import dev.opendungeon.core.designsystem.PaperTheme
+import dev.opendungeon.domain.drafting.BeatLead
 import dev.opendungeon.domain.story.Beat
 import dev.opendungeon.domain.story.BeatId
 import dev.opendungeon.domain.story.StoryId
+import dev.opendungeon.domain.story.TurnMode
 import dev.opendungeon.feature.play.domain.ComposerState
 import dev.opendungeon.feature.play.domain.Play
 import dev.opendungeon.feature.play.domain.PlayBeat
@@ -28,6 +30,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import kotlin.test.assertEquals
 
 /** The page shows only what the moment needs: Stop while a model writes, the turn at the end, a way back down above. */
 @RunWith(RobolectricTestRunner::class)
@@ -65,6 +68,8 @@ class PlayPageEndTest {
         primary = Primary.Stop,
     )
 
+    private val sent = mutableListOf<PlayIntent>()
+
     private fun show(state: PlayState, hint: Refusal? = null) {
         compose.setContent {
             PaperTheme(darkTheme = false) {
@@ -74,7 +79,7 @@ class PlayPageEndTest {
                     hint = hint,
                     notices = SnackbarHostState(),
                     failures = failureMessages(),
-                    onIntent = {},
+                    onIntent = { sent += it },
                 )
             }
         }
@@ -133,6 +138,31 @@ class PlayPageEndTest {
         compose.onNodeWithText(text(R.string.play_add_guide)).assertIsDisplayed()
         compose.onNodeWithText(text(R.string.play_cancel)).assertIsDisplayed()
         compose.onNodeWithContentDescription(text(R.string.play_to_end)).assertDoesNotExist()
+    }
+
+    @Test
+    fun `Continue's other part offers the narrator's ways on, and each acts at once`() {
+        show(idle)
+
+        compose.onNodeWithContentDescription(text(R.string.play_narrate)).performClick()
+        compose.onNodeWithText(text(R.string.play_narrate_happens)).performClick()
+
+        assertEquals(listOf<PlayIntent>(PlayIntent.Narrate(BeatLead.SomethingHappens)), sent)
+        compose.onNodeWithText(text(R.string.play_narrate_happens)).assertDoesNotExist()
+    }
+
+    @Test
+    fun `how a turn is meant shows at its start, and the other ways only when asked for`() {
+        show(idle)
+        val say = text(R.string.play_mode_say)
+        compose.onNodeWithText(say).assertDoesNotExist()
+
+        compose.onNodeWithContentDescription(context.getString(R.string.play_mode_change, text(R.string.play_mode_do)))
+            .performClick()
+        compose.onNodeWithText(say).performClick()
+
+        assertEquals(listOf<PlayIntent>(PlayIntent.ChooseMode(TurnMode.Say)), sent)
+        compose.onNodeWithText(text(R.string.play_mode_think)).assertDoesNotExist()
     }
 
     private companion object {

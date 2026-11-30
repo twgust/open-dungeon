@@ -39,6 +39,13 @@ public object PaperIcons {
         lineTo(18f, 13f)
     }
 
+    /** Opens a short list of choices below or above it. */
+    public val Chevron: ImageVector = stroked("Chevron") {
+        moveTo(6f, 9f)
+        lineTo(12f, 15f)
+        lineTo(18f, 9f)
+    }
+
     public val Close: ImageVector = stroked("Close") {
         moveTo(18f, 6f)
         lineTo(6f, 18f)
