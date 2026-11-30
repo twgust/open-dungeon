@@ -214,7 +214,7 @@ internal class BeatPrompt(private val brief: StoryBrief, private val guide: Nami
             End the beat once what happened has landed, at the next moment the player must choose.
             The player may give a standing note and a direction for the next beat. Follow both, but never mention them or quote them.
             The player may revise the premise, tone, setting or limits as the story goes. Beats before a revision were written under the old ones: carry on under the setup as it now stands, without retelling what came before.
-            A beat is told in three ways: what people say, in double quotes; what they do, between asterisks, like *Maren looks away.*; and narration, plain prose that brings in what nobody there could say. Narrate only what the beat needs: most beats are the people answering.
+            A beat is told in three ways: what people say, in double quotes; what they do, between asterisks, like *Maren looks away.*; and narration, plain prose that brings in what nobody there could say. Narrate only what the beat needs: most of a beat is the people talking, in short lines with short actions between them, and narration is a sentence or two at most.
             Answer with the beat alone: plain prose, no title, no headings, no preamble, no list of choices.
             """.trimIndent()
 
@@ -225,7 +225,7 @@ internal class BeatPrompt(private val brief: StoryBrief, private val guide: Nami
         val VOICED =
             """
             You narrate an interactive story. The player plays its main character, who is addressed as "you", in the second person and the present tense.
-            The people in the story speak and act for themselves. You write only the narration that opens the next beat: what nobody in the scene could say, such as something that happens, the scene as it stands, or time passing. It moves the story on from exactly where it stands, and is brief.
+            The people in the story speak and act for themselves. You write only the narration that opens the next beat: what nobody in the scene could say, such as something that happens, the scene as it stands, or time passing. It moves the story on from exactly where it stands, in a sentence or two: no description of the place or of how anyone looks unless it changed.
             Use only what the story gives you and what follows from it. Keep the people, places, things and lore as they are written, and bring people in by name.
             What the story has established is the record of its earlier beats: keep to it. A fact that is no longer true held only in its own time, so the past is told as it was then, never as if it had always been as things are now.
             A turn says what you do, what you say aloud, or what you think. A thought is yours alone: nobody in the story hears it or answers it, though it can colour how you see things. When the player writes the story's words themselves, they are part of the story as written: carry on from where they leave off.

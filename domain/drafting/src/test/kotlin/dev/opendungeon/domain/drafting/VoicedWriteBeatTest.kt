@@ -231,15 +231,20 @@ class VoicedWriteBeatTest {
     }
 
     @Test
-    fun `each action is a paragraph of its own, apart from the words around it`() = runTest {
+    fun `each action and each line said is a paragraph of its own`() = runTest {
         val stage = Stage(
             narrator = emptyList(),
-            voices = mapOf("Helga Berg" to said("*Helga sets down the can.* \"Morning.\" *She squints.* \"Well?\"")),
+            voices = mapOf(
+                "Helga Berg" to said("*Helga sets down the can.* \"Morning.\" *She squints.* \"Well?\" \"Speak up.\""),
+            ),
         )
 
         val done = assertIs<WritingProgress.Written>(written(stage).last())
 
-        assertEquals("*Helga sets down the can.*\n\n\"Morning.\"\n\n*She squints.*\n\n\"Well?\"", done.text)
+        assertEquals(
+            "*Helga sets down the can.*\n\n\"Morning.\"\n\n*She squints.*\n\n\"Well?\"\n\n\"Speak up.\"",
+            done.text,
+        )
     }
 
     @Test
