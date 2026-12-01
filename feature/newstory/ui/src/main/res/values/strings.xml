@@ -23,8 +23,8 @@
     <string name="wizard_own_hint_setting">Your setting</string>
     <string name="wizard_own_starring">Your own role</string>
     <string name="wizard_own_hint_starring">e.g. a deserter</string>
-    <string name="wizard_more_groups">Also</string>
-    <string name="wizard_show_group">Show %1$s</string>
+    <string name="wizard_more_groups">More</string>
+    <string name="wizard_story_groups">This story\'s groups</string>
     <string name="wizard_own_hint_limits">e.g. no harm to animals</string>
     <string name="wizard_own_hint_premise">Your premise</string>
 
