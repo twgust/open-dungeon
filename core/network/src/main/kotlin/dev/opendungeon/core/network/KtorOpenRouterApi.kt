@@ -6,15 +6,23 @@ import dev.opendungeon.core.network.di.OpenRouterHttpClient
 import dev.opendungeon.core.network.dto.CurrentKeyDto
 import dev.opendungeon.core.network.dto.CurrentKeyResponseDto
 import dev.opendungeon.core.network.dto.EndpointsResponseDto
+import dev.opendungeon.core.network.dto.ImageModelDto
+import dev.opendungeon.core.network.dto.ImageModelsResponseDto
+import dev.opendungeon.core.network.dto.ImageRequestDto
+import dev.opendungeon.core.network.dto.ImageResponseDto
 import dev.opendungeon.core.network.dto.ModelEndpointsDto
 import dev.opendungeon.core.network.dto.ModelsPageDto
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.Inject
 import io.ktor.client.HttpClient
+import io.ktor.client.plugins.timeout
 import io.ktor.client.request.bearerAuth
 import io.ktor.client.request.parameter
+import io.ktor.client.request.setBody
+import io.ktor.http.ContentType
 import io.ktor.http.HttpMethod
+import io.ktor.http.contentType
 import io.ktor.http.path
 
 @Inject
@@ -63,4 +71,21 @@ public class KtorOpenRouterApi(
             url { path("key") }
             bearerAuth(apiKey.value)
         }.map(CurrentKeyResponseDto::data)
+
+    override suspend fun listImageModels(apiKey: ApiKey): NetworkResult<List<ImageModelDto>> =
+        client.safeRequest<ImageModelsResponseDto> {
+            method = HttpMethod.Get
+            url { path("images", "models") }
+            bearerAuth(apiKey.value)
+        }.map(ImageModelsResponseDto::data)
+
+    override suspend fun generateImage(apiKey: ApiKey, request: ImageRequestDto): NetworkResult<ImageResponseDto> =
+        client.safeRequest {
+            method = HttpMethod.Post
+            url { path("images") }
+            bearerAuth(apiKey.value)
+            timeout { requestTimeoutMillis = OpenRouter.GenerationTimeout.inWholeMilliseconds }
+            contentType(ContentType.Application.Json)
+            setBody(request)
+        }
 }

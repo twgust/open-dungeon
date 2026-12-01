@@ -92,6 +92,9 @@ public interface PlaySession : StoryEdits {
      */
     public fun reviseSetup(revision: SetupRevision)
 
+    /** Paints the story's cover anew, in place of the one it has. Ignored while one is painted. */
+    public fun repaintCover()
+
     /** Puts away the recap shown on return. */
     public fun dismissRecap()
 

@@ -2,6 +2,7 @@ package dev.opendungeon.feature.play.domain
 
 import dev.opendungeon.core.model.StorageError
 import dev.opendungeon.domain.context.Recap
+import dev.opendungeon.domain.cover.Cover
 import dev.opendungeon.domain.drafting.DraftingError
 import dev.opendungeon.domain.story.Beat
 import dev.opendungeon.domain.story.BeatId
@@ -67,6 +68,8 @@ public data class PlayState(
     val scene: SceneLine? = null,
     /** Back was pressed while a model writes: leaving stops it, so the player is asked first. */
     val confirmingLeave: Boolean = false,
+    /** The story's cover, painted the first time the story is opened. */
+    val cover: CoverLine = CoverLine(),
 )
 
 /** A beat as shown. [mode] says how a turn was meant, so the page can set a line said apart from a thought. */
@@ -254,3 +257,9 @@ public enum class Refusal {
     /** Another beat was tapped while an edit with changes is open. */
     FinishEditFirst,
 }
+
+/**
+ * The story's cover: [image] once one was kept, [painting] while one is painted, and [failed] when the last painting
+ * did not come to one. Painting anew is offered while none is painted.
+ */
+public data class CoverLine(val image: Cover? = null, val painting: Boolean = false, val failed: Boolean = false)

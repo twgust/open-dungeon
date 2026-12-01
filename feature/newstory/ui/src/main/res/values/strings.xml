@@ -110,8 +110,10 @@
     <string name="choice_seeded">Seeded</string>
     <string name="choice_seeded_note">Fill in a premise and play</string>
     <string name="choice_custom">Custom</string>
-    <string name="choice_custom_new">Build it step by step</string>
-    <string name="choice_custom_resume">Resume your draft</string>
+    <string name="choice_custom_note">Build it step by step</string>
+    <string name="choice_resume">Resume draft</string>
+    <string name="choice_start_new">New story</string>
+    <string name="choice_start_new_failed">The draft could not be let go. Try again.</string>
 
     <string name="seeded_kind_person">Person</string>
     <string name="seeded_kind_thing">Thing</string>

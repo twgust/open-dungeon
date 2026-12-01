@@ -8,6 +8,7 @@ dependencies {
     api(projects.domain.openrouter)
     api(projects.domain.generation)
     api(projects.domain.story)
+    api(projects.domain.cover)
 
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.turbine)

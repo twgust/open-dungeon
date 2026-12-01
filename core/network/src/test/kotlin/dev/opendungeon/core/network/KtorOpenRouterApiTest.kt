@@ -3,6 +3,9 @@ package dev.opendungeon.core.network
 import dev.opendungeon.core.model.ApiKey
 import dev.opendungeon.core.model.Outcome
 import dev.opendungeon.core.network.dto.CurrentKeyDto
+import dev.opendungeon.core.network.dto.ImageModelDto
+import dev.opendungeon.core.network.dto.ImageRequestDto
+import dev.opendungeon.core.network.dto.ImageResponseDto
 import dev.opendungeon.core.network.dto.ModelEndpointsDto
 import dev.opendungeon.core.network.dto.ModelsPageDto
 import io.ktor.client.engine.mock.MockEngine
@@ -12,8 +15,11 @@ import io.ktor.client.request.HttpRequestData
 import io.ktor.client.request.HttpResponseData
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
+import io.ktor.http.content.TextContent
 import io.ktor.http.headersOf
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import java.io.IOException
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -140,5 +146,51 @@ class KtorOpenRouterApiTest {
         val result = api { json("""{"data":{"usage":"not a number"}}""") }.getCurrentKey(apiKey)
 
         assertIs<NetworkError.Decoding>(assertIs<Outcome.Failure<NetworkError>>(result).error)
+    }
+
+    @Test
+    fun `lists image models with the fields each takes`() = runTest {
+        val result = api {
+            json(
+                """
+                {"data": [{"id": "bytedance-seed/seedream-4.5", "name": "Seedream 4.5",
+                  "architecture": {"input_modalities": ["text", "image"], "output_modalities": ["image"]},
+                  "supported_parameters": {
+                    "aspect_ratio": {"type": "enum", "values": ["1:1", "3:4", "2:3"]},
+                    "n": {"type": "range", "min": 1, "max": 10},
+                    "seed": {"type": "boolean"}
+                  },
+                  "supports_streaming": false,
+                  "endpoints": "/api/v1/images/models/bytedance-seed/seedream-4.5/endpoints"}]}
+                """.trimIndent(),
+            )
+        }.listImageModels(apiKey)
+
+        val model = assertIs<Outcome.Success<List<ImageModelDto>>>(result).value.single()
+        assertEquals("bytedance-seed/seedream-4.5", model.id)
+        assertEquals(
+            listOf("1:1", "3:4", "2:3"),
+            model.supportedParameters.getValue("aspect_ratio").values.map {
+                it.jsonPrimitive.content
+            },
+        )
+        assertEquals("/api/v1/images/models", requests.single().url.encodedPath)
+    }
+
+    @Test
+    fun `paints an image inline, sending only the fields given`() = runTest {
+        val result = api {
+            json(
+                """{"created": 1, "data": [{"b64_json": "aGk=", "media_type": "image/png"}], "usage": {"cost": 0.04}}""",
+            )
+        }.generateImage(apiKey, ImageRequestDto(model = "a/b", prompt = "a lighthouse", aspectRatio = "3:4"))
+
+        val image = assertIs<Outcome.Success<ImageResponseDto>>(result).value
+        assertEquals("aGk=", image.data.single().base64)
+        val request = requests.single()
+        assertEquals("/api/v1/images", request.url.encodedPath)
+        val sent = OpenRouterJson.parseToJsonElement((request.body as TextContent).text).jsonObject
+        assertEquals(setOf("model", "prompt", "aspect_ratio", "response_format"), sent.keys)
+        assertEquals("b64_json", sent.getValue("response_format").jsonPrimitive.content)
     }
 }

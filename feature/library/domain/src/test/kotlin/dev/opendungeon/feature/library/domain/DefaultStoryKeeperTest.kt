@@ -81,7 +81,7 @@ class DefaultStoryKeeperTest {
     }
 
     private fun TestScope.keeper(): StoryKeeper =
-        DefaultStoryKeeper(backgroundScope, backups, syncs, clock, ZoneOffset.UTC)
+        DefaultStoryKeeper(backgroundScope, backups, syncs, { Outcome.Success(Unit) }, clock, ZoneOffset.UTC)
 
     private fun test(block: suspend TestScope.() -> Unit) = runTest(UnconfinedTestDispatcher(), testBody = block)
 

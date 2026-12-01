@@ -2,6 +2,9 @@ package dev.opendungeon.core.network
 
 import dev.opendungeon.core.model.ApiKey
 import dev.opendungeon.core.network.dto.CurrentKeyDto
+import dev.opendungeon.core.network.dto.ImageModelDto
+import dev.opendungeon.core.network.dto.ImageRequestDto
+import dev.opendungeon.core.network.dto.ImageResponseDto
 import dev.opendungeon.core.network.dto.ModelEndpointsDto
 import dev.opendungeon.core.network.dto.ModelsPageDto
 
@@ -35,6 +38,15 @@ public interface OpenRouterApi {
 
     /** `GET /key`: label, usage and limits of [apiKey]. A 401 means the key is not valid. */
     public suspend fun getCurrentKey(apiKey: ApiKey): NetworkResult<CurrentKeyDto>
+
+    /** `GET /images/models`: every model the Images API paints with, and the request fields each takes. */
+    public suspend fun listImageModels(apiKey: ApiKey): NetworkResult<List<ImageModelDto>>
+
+    /**
+     * `POST /images`: paints what [request] asks for. A painting takes far longer than a catalog call, so it has the
+     * generation timeout, not the REST one. A completed painting is billed even when nobody waits for it.
+     */
+    public suspend fun generateImage(apiKey: ApiKey, request: ImageRequestDto): NetworkResult<ImageResponseDto>
 
     public companion object {
         public const val MAX_PAGE_SIZE: Int = 1000

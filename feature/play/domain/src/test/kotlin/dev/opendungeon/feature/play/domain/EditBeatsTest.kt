@@ -2,6 +2,8 @@ package dev.opendungeon.feature.play.domain
 
 import app.cash.turbine.test
 import dev.opendungeon.core.model.StorageError
+import dev.opendungeon.domain.cover.testing.FakeCoverArtist
+import dev.opendungeon.domain.cover.testing.InMemoryCovers
 import dev.opendungeon.domain.drafting.BeatAsk
 import dev.opendungeon.domain.drafting.DraftingError
 import dev.opendungeon.domain.generation.GenerationError
@@ -37,6 +39,8 @@ import kotlin.test.assertTrue
 class EditBeatsTest {
 
     private val beats = ScriptedBeats()
+    private val covers = InMemoryCovers()
+    private val artist = FakeCoverArtist()
 
     private fun test(
         story: Story = salt,
@@ -54,6 +58,7 @@ class EditBeatsTest {
                 KeptLedgers(),
                 FakeRecap(),
                 FakeScenes(),
+                DefaultStoryCover(covers, artist),
             )
         if (open != null) session.start(open)
         block(session, repository)

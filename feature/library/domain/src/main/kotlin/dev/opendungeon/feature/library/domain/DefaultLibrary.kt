@@ -1,6 +1,8 @@
 package dev.opendungeon.feature.library.domain
 
 import dev.opendungeon.core.model.Outcome
+import dev.opendungeon.domain.cover.Cover
+import dev.opendungeon.domain.cover.CoverRepository
 import dev.opendungeon.domain.drafting.NameUntitledStories
 import dev.opendungeon.domain.story.Story
 import dev.opendungeon.domain.story.StoryId
@@ -19,6 +21,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.receiveAsFlow
@@ -44,6 +47,7 @@ internal class DefaultLibrary(
     private val scope: CoroutineScope,
     private val stories: StoryRepository,
     nameUntitled: NameUntitledStories,
+    private val covers: CoverRepository,
     private val undoWindow: Duration = UNDO_WINDOW,
 ) : Library {
 
@@ -72,7 +76,7 @@ internal class DefaultLibrary(
     /** Ends the offer of [Local.undo]. */
     private var undoOffer: Job? = null
 
-    override val state: StateFlow<LibraryState> = combine(stored.filterNotNull(), local, ::render)
+    override val state: StateFlow<LibraryState> = combine(stored.filterNotNull(), local, covers.covers, ::render)
         .stateIn(scope, SharingStarted.Eagerly, LibraryState())
 
     private val failureChannel = Channel<LibraryFailure>(Channel.BUFFERED)
@@ -81,7 +85,11 @@ internal class DefaultLibrary(
     init {
         // Before anything can be deleted here, so only earlier sessions' deletes are emptied. A failure
         // only leaves them in the trash, unseen, until the next library.
-        scope.launch { stories.emptyTrash() }
+        scope.launch {
+            stories.emptyTrash()
+            // Covers of stories gone for good go with them; a failure leaves them until the next library.
+            covers.keepOnly(stories.stories.first().mapTo(HashSet(), StorySummary::id))
+        }
         stories.stories
             .onEach { listed ->
                 stored.value = listed
@@ -202,7 +210,11 @@ internal class DefaultLibrary(
 
     private fun canSave(title: String, story: StorySummary): Boolean = title.isNotEmpty() && title != story.title
 
-    private fun render(stored: List<StorySummary>, local: Local): LibraryState {
+    private fun render(
+        stored: List<StorySummary>,
+        local: Local,
+        covers: Map<StoryId, Cover> = emptyMap(),
+    ): LibraryState {
         val listed =
             stored.filterNot { it.id in local.deleted } + local.restored.values.filter { it.id !in local.deleted }
         val shown = listed
@@ -219,7 +231,13 @@ internal class DefaultLibrary(
                 )
             }
         }
-        return LibraryState(loading = false, stories = shown, editing = editing, undo = local.undo)
+        return LibraryState(
+            loading = false,
+            stories = shown,
+            covers = covers.filterKeys { id -> shown.any { it.id == id } },
+            editing = editing,
+            undo = local.undo,
+        )
     }
 
     private companion object {
@@ -236,6 +254,7 @@ internal class DefaultLibrary(
 public class DefaultLibraryFactory(
     private val stories: StoryRepository,
     private val nameUntitled: NameUntitledStories,
+    private val covers: CoverRepository,
 ) : Library.Factory {
-    override fun create(scope: CoroutineScope): Library = DefaultLibrary(scope, stories, nameUntitled)
+    override fun create(scope: CoroutineScope): Library = DefaultLibrary(scope, stories, nameUntitled, covers)
 }

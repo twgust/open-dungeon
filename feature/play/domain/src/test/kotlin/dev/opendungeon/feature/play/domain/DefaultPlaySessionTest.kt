@@ -2,6 +2,8 @@ package dev.opendungeon.feature.play.domain
 
 import app.cash.turbine.test
 import dev.opendungeon.core.model.StorageError
+import dev.opendungeon.domain.cover.testing.FakeCoverArtist
+import dev.opendungeon.domain.cover.testing.InMemoryCovers
 import dev.opendungeon.domain.drafting.BeatAsk
 import dev.opendungeon.domain.drafting.DraftingError
 import dev.opendungeon.domain.generation.GenerationError
@@ -37,6 +39,8 @@ import kotlin.test.assertTrue
 class DefaultPlaySessionTest {
 
     private val beats = ScriptedBeats()
+    private val covers = InMemoryCovers()
+    private val artist = FakeCoverArtist()
     private val drafter = FakeDrafter()
     private val kept = KeptLedgers()
 
@@ -56,6 +60,7 @@ class DefaultPlaySessionTest {
                 kept,
                 FakeRecap(),
                 FakeScenes(),
+                DefaultStoryCover(covers, artist),
             )
         if (open != null) session.start(open)
         block(session, repository)
@@ -575,8 +580,17 @@ class DefaultPlaySessionTest {
     fun `what is unsaved is saved when the screen goes`() = runTest(UnconfinedTestDispatcher()) {
         val repository = InMemoryStories(salt)
         val scope = CoroutineScope(coroutineContext + Job())
-        val session =
-            DefaultPlaySession(scope, repository, beats, CountingIds(), drafter, kept, FakeRecap(), FakeScenes())
+        val session = DefaultPlaySession(
+            scope,
+            repository,
+            beats,
+            CountingIds(),
+            drafter,
+            kept,
+            FakeRecap(),
+            FakeScenes(),
+            DefaultStoryCover(covers, artist),
+        )
         session.start(salt.id)
         session.typeTurn("I wait.")
         scope.cancel()

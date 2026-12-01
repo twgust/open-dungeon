@@ -1,9 +1,16 @@
 package dev.opendungeon.feature.play.domain
 
+import dev.opendungeon.core.model.DataError
+import dev.opendungeon.core.model.Outcome
 import dev.opendungeon.domain.assistant.EditResult
 import dev.opendungeon.domain.context.Recap
 import dev.opendungeon.domain.context.Scene
 import dev.opendungeon.domain.context.ScenePerson
+import dev.opendungeon.domain.cover.Cover
+import dev.opendungeon.domain.cover.CoverFailure
+import dev.opendungeon.domain.cover.CoverWork
+import dev.opendungeon.domain.cover.testing.FakeCoverArtist
+import dev.opendungeon.domain.cover.testing.InMemoryCovers
 import dev.opendungeon.domain.drafting.BeatAsk
 import dev.opendungeon.domain.drafting.BeatLead
 import dev.opendungeon.domain.drafting.StoryModel
@@ -35,6 +42,7 @@ import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.days
+import kotlin.time.Instant
 
 /**
  * Play around the beats: the model that writes, what writing costs, how a beat was told, revising the setup, the recap
@@ -47,6 +55,8 @@ class PlayAroundBeatsTest {
     private val drafter = FakeDrafter()
     private val recaps = FakeRecap()
     private val scenes = FakeScenes()
+    private val covers = InMemoryCovers()
+    private val artist = FakeCoverArtist()
 
     private fun test(
         story: Story = salt,
@@ -64,6 +74,7 @@ class PlayAroundBeatsTest {
                 KeptLedgers(),
                 recaps,
                 scenes,
+                DefaultStoryCover(covers, artist),
             )
         if (open != null) session.start(open)
         block(session, repository)
@@ -85,6 +96,31 @@ class PlayAroundBeatsTest {
     @Test
     fun `nothing is followed before a story opens`() = test(open = null) { _, _ ->
         assertEquals(emptyList(), drafter.following)
+        assertEquals(emptyList(), artist.asked)
+    }
+
+    @Test
+    fun `opening a story asks for its cover, which shows as it is painted and kept`() = test { session, _ ->
+        assertEquals(listOf("ensure(${salt.id.value})"), artist.asked)
+        assertEquals(CoverLine(), session.playing.cover)
+
+        artist.work.value = mapOf(salt.id to CoverWork.Painting)
+        assertEquals(CoverLine(painting = true), session.playing.cover)
+        val kept =
+            assertIs<Outcome.Success<Cover>>(
+                covers.keep(salt.id, "harbour".encodeToByteArray(), Instant.fromEpochSeconds(500)),
+            )
+        artist.work.value = emptyMap()
+        assertEquals(CoverLine(image = kept.value), session.playing.cover)
+
+        artist.work.value = mapOf(salt.id to CoverWork.Failed(CoverFailure.Paint(salt.id, DataError.Network)))
+        assertEquals(CoverLine(image = kept.value, failed = true), session.playing.cover)
+    }
+
+    @Test
+    fun `painting the cover anew is the artist's to do`() = test { session, _ ->
+        session.repaintCover()
+        assertEquals(listOf("ensure(${salt.id.value})", "repaint(${salt.id.value})"), artist.asked)
     }
 
     @Test
@@ -158,6 +194,7 @@ class PlayAroundBeatsTest {
             KeptLedgers(),
             recaps,
             scenes,
+            DefaultStoryCover(covers, artist),
         )
         session.start(salt.id)
 
@@ -181,6 +218,7 @@ class PlayAroundBeatsTest {
                 KeptLedgers(),
                 recaps,
                 scenes,
+                DefaultStoryCover(covers, artist),
             )
             session.start(salt.id)
 

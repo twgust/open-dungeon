@@ -312,7 +312,7 @@ private fun ModelRow(model: AiModel, isChosen: Boolean, onClick: () -> Unit) {
 
 /** A row to choose, its lines in [content], marked when it is the choice. */
 @Composable
-private fun ChoiceRow(isChosen: Boolean, onClick: () -> Unit, content: @Composable () -> Unit) {
+internal fun ChoiceRow(isChosen: Boolean, onClick: () -> Unit, content: @Composable () -> Unit) {
     val colors = Paper.colors
     val chosenLabel = stringResource(R.string.picker_chosen)
     Row(
@@ -336,7 +336,7 @@ private fun ChoiceRow(isChosen: Boolean, onClick: () -> Unit, content: @Composab
 }
 
 @Composable
-private fun Missing(error: DataError, onRetry: () -> Unit) {
+internal fun Missing(error: DataError, onRetry: () -> Unit) {
     Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 24.dp)) {
         Text(errorMessages().of(error), style = Paper.type.body, color = Paper.colors.ink)
         GhostTextButton(stringResource(R.string.picker_retry), onClick = onRetry, emphasised = true)

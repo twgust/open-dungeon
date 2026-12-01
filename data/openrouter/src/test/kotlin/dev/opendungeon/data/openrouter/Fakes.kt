@@ -7,6 +7,9 @@ import dev.opendungeon.core.model.Outcome
 import dev.opendungeon.core.network.NetworkResult
 import dev.opendungeon.core.network.OpenRouterApi
 import dev.opendungeon.core.network.dto.CurrentKeyDto
+import dev.opendungeon.core.network.dto.ImageModelDto
+import dev.opendungeon.core.network.dto.ImageRequestDto
+import dev.opendungeon.core.network.dto.ImageResponseDto
 import dev.opendungeon.core.network.dto.ModelEndpointsDto
 import dev.opendungeon.core.network.dto.ModelsPageDto
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -56,4 +59,10 @@ internal class FakeOpenRouterApi(
     }
 
     override suspend fun getCurrentKey(apiKey: ApiKey): NetworkResult<CurrentKeyDto> = key()
+
+    override suspend fun listImageModels(apiKey: ApiKey): NetworkResult<List<ImageModelDto>> =
+        error("unexpected listImageModels")
+
+    override suspend fun generateImage(apiKey: ApiKey, request: ImageRequestDto): NetworkResult<ImageResponseDto> =
+        error("unexpected generateImage")
 }

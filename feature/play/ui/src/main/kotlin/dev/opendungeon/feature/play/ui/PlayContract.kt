@@ -62,6 +62,8 @@ sealed interface PlayIntent {
     /** Every beat from now on is written under the setup as [revision] has it. */
     data class ReviseSetup(val revision: SetupRevision) : PlayIntent
 
+    data object RepaintCover : PlayIntent
+
     data object DismissRecap : PlayIntent
 
     /** By the Stop button or by tapping the text being written. */
@@ -86,6 +88,9 @@ sealed interface PlayIntent {
 
     /** Choose the model this story alone is written with, or let it use the one for every story again. */
     data object ChooseStoryModel : PlayIntent
+
+    /** Choose the model that paints every story's cover. */
+    data object ChooseCoverModel : PlayIntent
 
     /** Open the story's people, to see and change who they are and what they know. */
     data object OpenPeople : PlayIntent
@@ -117,6 +122,8 @@ sealed interface PlayEffect {
 
     /** Open the choice of the model this story is written with. The story stays open beneath. */
     data object OpenStoryModel : PlayEffect
+
+    data object OpenCoverModel : PlayEffect
 
     /** Open the story's people. The story stays open beneath. */
     data object OpenPeople : PlayEffect

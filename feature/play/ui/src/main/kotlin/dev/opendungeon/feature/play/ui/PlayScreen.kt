@@ -82,6 +82,7 @@ fun PlayRoute(
     onLeave: () -> Unit,
     onModels: () -> Unit,
     onStoryModel: () -> Unit,
+    onCoverModel: () -> Unit,
     onPeople: () -> Unit,
     viewModel: PlayViewModel = metroViewModel(),
 ) {
@@ -101,6 +102,7 @@ fun PlayRoute(
             PlayEffect.Leave -> onLeave()
             PlayEffect.OpenModels -> onModels()
             PlayEffect.OpenStoryModel -> onStoryModel()
+            PlayEffect.OpenCoverModel -> onCoverModel()
             PlayEffect.OpenPeople -> onPeople()
             // A new hint restarts the wait, even when it says the same thing again.
             is PlayEffect.ShowRefusal -> hint = Hint(effect.reason, serial = (hint?.serial ?: 0) + 1)
@@ -214,6 +216,12 @@ private fun MenuSheet(
             style = playing.style,
             limits = playing.setup.limits,
             model = playing.model,
+            cover = playing.cover,
+            onRepaint = { onIntent(PlayIntent.RepaintCover) },
+            onPainter = {
+                onClose()
+                onIntent(PlayIntent.ChooseCoverModel)
+            },
             onKeep = { style, limits ->
                 onClose()
                 keepSettings(playing, style, limits, onIntent)

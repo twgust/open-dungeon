@@ -2,8 +2,10 @@ package dev.opendungeon.feature.newstory.ui.choice
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import dev.opendungeon.core.model.Outcome
 import dev.opendungeon.core.mvi.MviViewModel
 import dev.opendungeon.feature.newstory.domain.CreationPaths
+import dev.opendungeon.feature.newstory.domain.DraftSketch
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesIntoMap
 import dev.zacsweers.metro.Inject
@@ -11,12 +13,27 @@ import dev.zacsweers.metro.binding
 import dev.zacsweers.metrox.viewmodel.ViewModelKey
 import kotlinx.coroutines.launch
 
-/** The two ways into a story. Both are always offered; the custom one says whether it resumes a draft. */
-data class ChoiceUiState(val customResumes: Boolean = false)
+/** Where the way into a story stands: a draft is offered back first, then the two paths. */
+data class ChoiceUiState(val stage: ChoiceStage = ChoiceStage.Reading)
+
+sealed interface ChoiceStage {
+    /** Finding out whether a draft waits, so neither question shows only to give way to the other. */
+    data object Reading : ChoiceStage
+
+    /** A story was left half made: resume it, or start a new one. [failed] when letting it go did not work. */
+    data class Resume(val draft: DraftSketch, val failed: Boolean = false) : ChoiceStage
+
+    /** The two paths into a new story. */
+    data object Paths : ChoiceStage
+}
 
 sealed interface ChoiceIntent {
     /** The screen is showing. */
     data object Open : ChoiceIntent
+
+    data object ResumeDraft : ChoiceIntent
+
+    data object StartNew : ChoiceIntent
 
     data object Seeded : ChoiceIntent
 
@@ -33,7 +50,7 @@ sealed interface ChoiceEffect {
     data object Leave : ChoiceEffect
 }
 
-/** Asks which path resumes what, and turns taps into navigation. */
+/** Asks the paths what waits and turns taps into navigation. */
 @Inject
 @ViewModelKey
 @ContributesIntoMap(AppScope::class, binding = binding<ViewModel>())
@@ -41,15 +58,30 @@ class NewStoryChoiceViewModel(private val paths: CreationPaths) :
     MviViewModel<ChoiceUiState, ChoiceIntent, ChoiceEffect>(ChoiceUiState()) {
 
     override fun onIntent(intent: ChoiceIntent) = when (intent) {
-        ChoiceIntent.Open -> {
-            viewModelScope.launch {
-                val resumes = paths.customResumes()
-                reduce { copy(customResumes = resumes) }
-            }
-            Unit
-        }
+        ChoiceIntent.Open -> read()
+        ChoiceIntent.ResumeDraft -> sendEffect(ChoiceEffect.OpenCustom)
+        ChoiceIntent.StartNew -> startNew()
         ChoiceIntent.Seeded -> sendEffect(ChoiceEffect.OpenSeeded)
         ChoiceIntent.Custom -> sendEffect(ChoiceEffect.OpenCustom)
         ChoiceIntent.Back -> sendEffect(ChoiceEffect.Leave)
+    }
+
+    private fun read() {
+        if (state.value.stage != ChoiceStage.Reading) return
+        viewModelScope.launch {
+            val draft = paths.draft()
+            reduce { copy(stage = draft?.let { ChoiceStage.Resume(it) } ?: ChoiceStage.Paths) }
+        }
+    }
+
+    private fun startNew() {
+        val asked = state.value.stage as? ChoiceStage.Resume ?: return
+        viewModelScope.launch {
+            val stage = when (paths.discardDraft()) {
+                is Outcome.Success -> ChoiceStage.Paths
+                is Outcome.Failure -> asked.copy(failed = true)
+            }
+            reduce { copy(stage = stage) }
+        }
     }
 }
