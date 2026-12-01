@@ -52,8 +52,8 @@ internal fun GroupedStage(
     groups: List<OptionGroup>,
     key: Any,
     onIntent: (WizardIntent) -> Unit,
-    modifier: Modifier = Modifier,
     header: @Composable ColumnScope.() -> Unit,
+    modifier: Modifier = Modifier,
     above: @Composable ColumnScope.() -> Unit = {},
     below: @Composable ColumnScope.() -> Unit = {},
 ) {

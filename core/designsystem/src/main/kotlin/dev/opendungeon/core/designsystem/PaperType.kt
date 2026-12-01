@@ -37,7 +37,12 @@ public object PaperFonts {
     private fun newsreader(opticalSize: Float) = FontFamily(
         Font(R.font.newsreader, FontWeight.Normal, FontStyle.Normal, variationSettings = cut(REGULAR, opticalSize)),
         Font(R.font.newsreader, FontWeight.Medium, FontStyle.Normal, variationSettings = cut(MEDIUM, opticalSize)),
-        Font(R.font.newsreader_italic, FontWeight.Normal, FontStyle.Italic, variationSettings = cut(REGULAR, opticalSize)),
+        Font(
+            R.font.newsreader_italic,
+            FontWeight.Normal,
+            FontStyle.Italic,
+            variationSettings = cut(REGULAR, opticalSize),
+        ),
     )
 
     private fun weight(value: Int) = FontVariation.Settings(FontVariation.weight(value))

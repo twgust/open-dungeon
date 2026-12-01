@@ -18,26 +18,14 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.Immutable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import dev.opendungeon.core.designsystem.Paper
-
-/** One tab of [PaperTabs]: a word, or a mark that stands for one. */
-@Immutable
-public sealed interface PaperTab {
-    public val selected: Boolean
-
-    public data class Words(val text: String, override val selected: Boolean) : PaperTab
-
-    public data class Mark(val icon: ImageVector, val description: String, override val selected: Boolean) : PaperTab
-}
 
 /**
  * Tabs that are always all in sight: they wrap onto a second line rather than scroll, centred over a hairline, the
