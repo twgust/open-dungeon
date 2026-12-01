@@ -1,13 +1,20 @@
 package dev.opendungeon.feature.play.ui
 
 import androidx.annotation.StringRes
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -22,6 +29,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -32,12 +41,14 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import dev.opendungeon.core.designsystem.Paper
 import dev.opendungeon.core.designsystem.component.ChoicePill
+import dev.opendungeon.core.designsystem.component.CoverImage
 import dev.opendungeon.core.designsystem.component.GhostTextButton
 import dev.opendungeon.core.designsystem.component.PaperField
 import dev.opendungeon.core.designsystem.component.PaperSheet
 import dev.opendungeon.core.designsystem.component.SheetButton
 import dev.opendungeon.domain.story.ContentLimits
 import dev.opendungeon.domain.story.StoryStyle
+import dev.opendungeon.feature.play.domain.CoverLine
 import dev.opendungeon.feature.play.domain.ModelLine
 
 /**
@@ -51,6 +62,9 @@ internal fun SettingsSheet(
     style: StoryStyle,
     limits: ContentLimits,
     model: ModelLine?,
+    cover: CoverLine,
+    onRepaint: () -> Unit,
+    onPainter: () -> Unit,
     onKeep: (StoryStyle, ContentLimits) -> Unit,
     onModel: () -> Unit,
     onDismiss: () -> Unit,
@@ -76,6 +90,7 @@ internal fun SettingsSheet(
                 color = colors.ink,
                 modifier = Modifier.semantics { heading() },
             )
+            CoverChoice(cover, onRepaint, onPainter)
             ModelChoice(model, onModel)
             Choices(R.string.play_style_length, StoryStyle.Length.entries, length, { it.label() }) { length = it }
             Choices(R.string.play_style_dialogue, StoryStyle.Dialogue.entries, dialogue, { it.label() }) {
@@ -110,6 +125,44 @@ internal fun SettingsSheet(
                     ink = true,
                 )
             }
+        }
+    }
+}
+
+/**
+ * The story's cover, small, with the way to paint it anew and to choose who paints; while one is painted the picture breathes, and a painting
+ * that failed says so where the button stands.
+ */
+@Composable
+private fun CoverChoice(cover: CoverLine, onRepaint: () -> Unit, onPainter: () -> Unit) {
+    val colors = Paper.colors
+    val breathing by rememberInfiniteTransition(label = "painting").animateFloat(
+        initialValue = 1f,
+        targetValue = BREATH_LOW,
+        animationSpec = infiniteRepeatable(tween(BREATH_MS), RepeatMode.Reverse),
+        label = "breath",
+    )
+    Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(stringResource(R.string.play_cover), style = Paper.type.label, color = colors.muted)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            CoverImage(
+                file = cover.image?.file,
+                description = null,
+                modifier = Modifier
+                    .size(width = 56.dp, height = 84.dp)
+                    .clip(RoundedCornerShape(6.dp))
+                    .alpha(if (cover.painting) breathing else 1f),
+            )
+            Spacer(Modifier.weight(1f))
+            if (cover.failed && !cover.painting) {
+                Text(stringResource(R.string.play_cover_failed), style = Paper.type.caption, color = colors.muted)
+            }
+            GhostTextButton(stringResource(R.string.play_cover_painter), onClick = onPainter)
+            GhostTextButton(
+                stringResource(R.string.play_cover_repaint),
+                onClick = onRepaint,
+                enabled = !cover.painting,
+            )
         }
     }
 }
@@ -197,3 +250,6 @@ private fun ContentLimits.Violence.label(): Int = when (this) {
     ContentLimits.Violence.Felt -> R.string.play_setup_violence_felt
     ContentLimits.Violence.Shown -> R.string.play_setup_violence_shown
 }
+
+private const val BREATH_LOW = 0.45f
+private const val BREATH_MS = 900

@@ -8,8 +8,10 @@ dependencies {
     api(projects.domain.drafting)
     api(projects.domain.continuity)
     api(projects.domain.assistant)
+    api(projects.domain.cover)
 
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.turbine)
     testImplementation(testFixtures(projects.domain.openrouter))
+    testImplementation(testFixtures(projects.domain.cover))
 }

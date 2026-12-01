@@ -3,8 +3,10 @@ package dev.opendungeon.feature.library.domain
 import dev.opendungeon.core.model.AccountCredential
 import dev.opendungeon.core.model.Outcome
 import dev.opendungeon.core.model.flatMap
+import dev.opendungeon.core.model.map
 import dev.opendungeon.domain.backup.BackUpStories
 import dev.opendungeon.domain.backup.BackupError
+import dev.opendungeon.domain.cover.SyncCovers
 import dev.opendungeon.domain.sync.SyncAccount
 import dev.opendungeon.domain.sync.SyncError
 import dev.opendungeon.domain.sync.SyncStories
@@ -36,6 +38,7 @@ internal class DefaultStoryKeeper(
     private val scope: CoroutineScope,
     private val backups: BackUpStories,
     private val cloud: SyncStories,
+    private val covers: SyncCovers,
     private val clock: Clock,
     private val zone: ZoneId,
 ) : StoryKeeper {
@@ -53,12 +56,17 @@ internal class DefaultStoryKeeper(
         cloud.account.onEach { account -> mutableState.update { it.copy(account = account) } }.launchIn(scope)
     }
 
-    override fun shown() = syncing(quietly = true) { cloud.sync() }
+    override fun shown() = syncing(quietly = true) { syncAll() }
 
-    override fun syncNow() = syncing(quietly = false) { cloud.sync() }
+    override fun syncNow() = syncing(quietly = false) { syncAll() }
 
     override fun signIn(credential: AccountCredential) = syncing(quietly = false) {
-        cloud.signIn(credential).flatMap { cloud.sync() }
+        cloud.signIn(credential).flatMap { syncAll() }
+    }
+
+    /** The stories, then their covers, which only follow stories already in step. */
+    private suspend fun syncAll(): Outcome<Synced, SyncError> = cloud.sync().flatMap { synced ->
+        covers.sync().map { synced }
     }
 
     override fun signOut() {
@@ -121,8 +129,9 @@ internal class DefaultStoryKeeper(
 public class DefaultStoryKeeperFactory(
     private val backups: BackUpStories,
     private val cloud: SyncStories,
+    private val covers: SyncCovers,
     private val clock: Clock,
 ) : StoryKeeper.Factory {
     override fun create(scope: CoroutineScope): StoryKeeper =
-        DefaultStoryKeeper(scope, backups, cloud, clock, ZoneId.systemDefault())
+        DefaultStoryKeeper(scope, backups, cloud, covers, clock, ZoneId.systemDefault())
 }

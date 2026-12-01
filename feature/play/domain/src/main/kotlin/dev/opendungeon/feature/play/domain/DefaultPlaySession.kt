@@ -83,6 +83,7 @@ internal class DefaultPlaySession(
     private val keepLedger: KeepLedger,
     private val recapStory: RecapStory,
     private val scenes: FollowScene,
+    private val covers: StoryCover,
     private val typingSettles: Duration = TYPING_SETTLES,
 ) : PlaySession {
 
@@ -140,6 +141,9 @@ internal class DefaultPlaySession(
      */
     private var scene: Scene = Scene.Untold
 
+    /** The story's cover and its painting, followed: the painting goes on whether or not the story stays open. */
+    private var cover: CoverLine = CoverLine()
+
     init {
         scope.launch {
             try {
@@ -189,6 +193,13 @@ internal class DefaultPlaySession(
         follow(scenes(story), lost = Scene.Untold) { now ->
             scene = now
             render()
+        }
+        // A cover that can no longer be followed stays as last seen.
+        follow<CoverLine?>(covers.follow(story), lost = null) { now ->
+            now?.let {
+                cover = it
+                render()
+            }
         }
     }
 
@@ -363,6 +374,10 @@ internal class DefaultPlaySession(
         assisted(rewriteFor(story, writing != null, beat, before, after)) { current, rewritten ->
             keep(before = current, after = rewritten, change = Status.Change.EditSaved)
         }
+    }
+
+    override fun repaintCover() = enqueue {
+        story?.let { covers.repaint(it.id) }
     }
 
     override fun dismissRecap() = enqueue {
@@ -748,8 +763,8 @@ internal class DefaultPlaySession(
             retryOffered = run == null && open == null && story.endsOnNarration(),
             rewindOffered = run == null && story.canRewind(),
             versions = versionsOf(story, idle = run == null),
-            history = historyOf(story, run),
-            status = statusOf(story, run),
+            history = historyOf(story, idle = run == null, undoable.lastOrNull(), redoable.lastOrNull()),
+            status = statusOf(story, run, aftermath),
             secondary = if (open != null && run == null) {
                 Secondary.Cancel
             } else {
@@ -763,33 +778,8 @@ internal class DefaultPlaySession(
             recap = recap?.takeIf { run == null },
             scene = sceneLineOf(scene),
             confirmingLeave = confirmingLeave,
+            cover = cover,
         )
-    }
-
-    /** Undo and redo, each while the beats are as the change it would reverse left them, and nothing is open. */
-    private fun historyOf(story: Story, run: Run?): History {
-        val idle = run == null && story.unsent.composer == null
-        return History(
-            undo = idle && undoable.lastOrNull()?.after?.beats == story.beats,
-            redo = idle && redoable.lastOrNull()?.before?.beats == story.beats,
-        )
-    }
-
-    private fun statusOf(story: Story, run: Run?): Status? {
-        if (run != null) return Status.Writing(again = run.ask is BeatAsk.Again)
-        return when (val left = aftermath) {
-            null -> null
-            is Aftermath.Failed -> Status.Failed(
-                again = left.ask is BeatAsk.Again,
-                error = left.error,
-                fix = fixFor(left.error),
-            )
-            // What changed shows while the story is as the change left it and no composer covers the line.
-            is Aftermath.Changed -> Status.Changed(left.change).takeIf {
-                story == left.after &&
-                    story.unsent.composer == null
-            }
-        }
     }
 
     companion object {
@@ -799,6 +789,33 @@ internal class DefaultPlaySession(
         /** How many changes can be taken back, one by one: a long evening's worth. */
         const val HISTORY: Int = 100
     }
+}
+
+/** The line above the bar: what is being written, else what the last change left, while it still holds. */
+private fun statusOf(story: Story, run: Run?, aftermath: Aftermath?): Status? {
+    if (run != null) return Status.Writing(again = run.ask is BeatAsk.Again)
+    return when (val left = aftermath) {
+        null -> null
+        is Aftermath.Failed -> Status.Failed(
+            again = left.ask is BeatAsk.Again,
+            error = left.error,
+            fix = fixFor(left.error),
+        )
+        // What changed shows while the story is as the change left it and no composer covers the line.
+        is Aftermath.Changed -> Status.Changed(left.change).takeIf {
+            story == left.after &&
+                story.unsent.composer == null
+        }
+    }
+}
+
+/**
+ * Undo and redo, each while the beats are as the change it would reverse, [undo] or [redo], left them, and nothing
+ * writes or is open.
+ */
+private fun historyOf(story: Story, idle: Boolean, undo: Step?, redo: Step?): History {
+    val free = idle && story.unsent.composer == null
+    return History(undo = free && undo?.after?.beats == story.beats, redo = free && redo?.before?.beats == story.beats)
 }
 
 /** One run of a model writing [ask], which started on [from] and shows [shown] while it writes. */
@@ -851,7 +868,8 @@ public class DefaultPlaySessionFactory(
     private val keepLedger: KeepLedger,
     private val recapStory: RecapStory,
     private val scenes: FollowScene,
+    private val covers: StoryCover,
 ) : PlaySession.Factory {
     override fun create(scope: CoroutineScope): PlaySession =
-        DefaultPlaySession(scope, repository, writeBeat, ids, models, keepLedger, recapStory, scenes)
+        DefaultPlaySession(scope, repository, writeBeat, ids, models, keepLedger, recapStory, scenes, covers)
 }

@@ -14,12 +14,14 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -38,6 +40,8 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -54,6 +58,7 @@ import dev.opendungeon.core.auth.AccountPick
 import dev.opendungeon.core.auth.AccountPicker
 import dev.opendungeon.core.designsystem.Paper
 import dev.opendungeon.core.designsystem.PaperIcons
+import dev.opendungeon.core.designsystem.component.CoverImage
 import dev.opendungeon.core.designsystem.component.GhostIconButton
 import dev.opendungeon.core.designsystem.component.GhostTextButton
 import dev.opendungeon.core.designsystem.component.InkButton
@@ -143,10 +148,16 @@ internal fun LibraryScreen(
         // Reading the list takes a moment; an empty page is calmer than a flash of a spinner.
         if (!library.loading) {
             LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = BAR_ROOM)) {
-                items(library.stories, key = { it.id.value }) { story ->
+                itemsIndexed(library.stories, key = { _, story -> story.id.value }) { index, story ->
+                    val cover = library.covers[story.id]?.file
                     Column(Modifier.animateItem()) {
-                        StoryRow(story, now, onIntent)
-                        HorizontalDivider(color = Paper.colors.divider)
+                        // The story played last leads, on its cover, once it has one.
+                        if (index == 0 && cover != null) {
+                            StoryHero(story, cover, now, onIntent)
+                        } else {
+                            StoryRow(story, cover, now, onIntent)
+                            HorizontalDivider(color = Paper.colors.divider)
+                        }
                     }
                 }
                 if (state.sync.account != SyncAccount.NotSetUp) {
@@ -212,21 +223,80 @@ private fun Sync(sync: KeeperState, onIntent: (LibraryIntent) -> Unit, modifier:
     }
 }
 
+/**
+ * The story played last, on its cover: the picture the whole width, its title and when it was played set over the
+ * picture's darkened foot, its pen in the corner.
+ */
 @Composable
-private fun StoryRow(story: StorySummary, now: Instant, onIntent: (LibraryIntent) -> Unit) {
+private fun StoryHero(story: StorySummary, cover: String, now: Instant, onIntent: (LibraryIntent) -> Unit) {
+    val shape = RoundedCornerShape(20.dp)
+    Box(
+        Modifier
+            .padding(top = 8.dp, bottom = 16.dp)
+            .fillMaxWidth()
+            .aspectRatio(HERO_RATIO)
+            .clip(shape)
+            .opens(story, onIntent),
+    ) {
+        CoverImage(cover, description = null, modifier = Modifier.fillMaxSize())
+        Box(
+            Modifier
+                .fillMaxSize()
+                .background(Brush.verticalGradient(0.5f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.78f))),
+        )
+        Column(
+            Modifier.align(Alignment.BottomStart).padding(start = 20.dp, end = 56.dp, bottom = 18.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            val title = story.title
+            Text(
+                text = title ?: stringResource(R.string.library_untitled),
+                style = titleStyle().copy(
+                    fontSize = 32.sp,
+                    fontStyle = if (title == null) FontStyle.Italic else FontStyle.Normal,
+                ),
+                color = OnCover,
+                maxLines = 3,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(story.meta(now), style = Paper.type.caption, color = OnCover.copy(alpha = 0.75f), maxLines = 1)
+        }
+        GhostIconButton(
+            PaperIcons.Pen,
+            stringResource(R.string.library_edit_story),
+            onClick = { onIntent(LibraryIntent.Edit(story.id)) },
+            iconSize = 18,
+            tint = OnCover,
+            modifier = Modifier.align(Alignment.BottomEnd).padding(8.dp),
+        )
+    }
+}
+
+/** A tap opens the story; a long press opens its title. */
+@Composable
+private fun Modifier.opens(story: StorySummary, onIntent: (LibraryIntent) -> Unit): Modifier = combinedClickable(
+    role = Role.Button,
+    onLongClickLabel = stringResource(R.string.library_edit_story),
+    onLongClick = { onIntent(LibraryIntent.Edit(story.id)) },
+    onClick = { onIntent(LibraryIntent.Open(story.id)) },
+)
+
+@Composable
+private fun StoryRow(story: StorySummary, cover: String?, now: Instant, onIntent: (LibraryIntent) -> Unit) {
     val colors = Paper.colors
     Row(
         Modifier
             .fillMaxWidth()
-            .combinedClickable(
-                role = Role.Button,
-                onLongClickLabel = stringResource(R.string.library_edit_story),
-                onLongClick = { onIntent(LibraryIntent.Edit(story.id)) },
-                onClick = { onIntent(LibraryIntent.Open(story.id)) },
-            )
-            .padding(start = 4.dp, top = 18.dp, bottom = 16.dp),
+            .opens(story, onIntent)
+            .padding(start = 4.dp, top = 14.dp, bottom = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
+        CoverImage(
+            cover,
+            description = null,
+            modifier = Modifier.size(width = 48.dp, height = 72.dp).clip(RoundedCornerShape(6.dp)),
+        )
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             val title = story.title
             Text(
@@ -342,6 +412,11 @@ private fun LaunchedFocus(focus: FocusRequester) {
         focus.requestFocus()
     }
 }
+
+/** Ink for words set over a cover, light on every theme, since the cover's foot is darkened. */
+private val OnCover = Color(0xFFF6F1E7)
+
+private const val HERO_RATIO = 4f / 5f
 
 @Composable
 private fun titleStyle(): TextStyle = Paper.type.cardName.copy(fontSize = 25.sp, lineHeight = 1.15.em)

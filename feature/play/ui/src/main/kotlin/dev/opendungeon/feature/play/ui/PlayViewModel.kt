@@ -58,6 +58,7 @@ class PlayViewModel(sessionFactory: PlaySession.Factory, assistantFactory: Story
         PlayIntent.Stop -> session.stop()
         is PlayIntent.SetStyle -> session.setStyle(intent.style)
         is PlayIntent.ReviseSetup -> session.reviseSetup(intent.revision)
+        PlayIntent.RepaintCover -> session.repaintCover()
         PlayIntent.DismissRecap -> session.dismissRecap()
         PlayIntent.Undo -> session.undo()
         PlayIntent.Redo -> session.redo()
@@ -68,6 +69,7 @@ class PlayViewModel(sessionFactory: PlaySession.Factory, assistantFactory: Story
         // Choosing a model is the models screen's work; going there is navigation, not a rule.
         PlayIntent.ChooseModel -> sendEffect(PlayEffect.OpenModels)
         PlayIntent.ChooseStoryModel -> sendEffect(PlayEffect.OpenStoryModel)
+        PlayIntent.ChooseCoverModel -> sendEffect(PlayEffect.OpenCoverModel)
         PlayIntent.OpenPeople -> sendEffect(PlayEffect.OpenPeople)
         PlayIntent.Back -> session.back()
         is PlayIntent.AnswerLeave -> session.answerLeave(intent.answer)

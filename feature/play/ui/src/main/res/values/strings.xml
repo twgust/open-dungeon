@@ -65,6 +65,10 @@
     <string name="play_edit_saved">Edit saved.</string>
     <string name="play_beat_deleted">Beat deleted.</string>
     <string name="play_style_model">Model</string>
+    <string name="play_cover">Cover</string>
+    <string name="play_cover_repaint">Paint anew</string>
+    <string name="play_cover_painter">Painter</string>
+    <string name="play_cover_failed">Not painted</string>
     <string name="play_story">Story</string>
     <string name="play_setup_limit_note">Custom limit</string>
     <string name="play_settings_title">Settings</string>

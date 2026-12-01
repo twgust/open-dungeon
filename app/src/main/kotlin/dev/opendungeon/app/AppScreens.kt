@@ -16,6 +16,7 @@ import dev.opendungeon.feature.cast.ui.PersonRoute
 import dev.opendungeon.feature.connect.ui.ConnectRoute
 import dev.opendungeon.feature.library.ui.LibraryRoute
 import dev.opendungeon.feature.models.domain.ModelPurpose
+import dev.opendungeon.feature.models.ui.picker.CoverPickerRoute
 import dev.opendungeon.feature.models.ui.picker.ModelPickerRoute
 import dev.opendungeon.feature.models.ui.trial.TryRoute
 import dev.opendungeon.feature.models.ui.tuner.ModelTunerRoute
@@ -61,6 +62,10 @@ private data object SeededStory : NavKey
 /** A story being played. Holds the id's text, since that is what survives the process. */
 @Serializable
 private data class Play(val story: String) : NavKey
+
+/** The model that paints every story's cover. */
+@Serializable
+private data object CoverModel : NavKey
 
 /** Everyone in a story, to inspect and to change. */
 @Serializable
@@ -124,6 +129,7 @@ internal fun AppScreens(accountPicker: AccountPicker) {
                     onOpenReader = {},
                 )
             }
+            entry<CoverModel> { CoverPickerRoute(onBack = backStack::pop) }
             entry<Tuning> { ModelTunerRoute(onBack = backStack::pop, onTry = { backStack.add(Trial) }) }
             entry<Trial> { TryRoute(onLeave = backStack::pop) }
             entry<NewStory> {
@@ -155,6 +161,7 @@ internal fun AppScreens(accountPicker: AccountPicker) {
                     onLeave = backStack::pop,
                     onModels = { backStack.add(Models) },
                     onStoryModel = { backStack.add(StoryModel(key.story)) },
+                    onCoverModel = { backStack.add(CoverModel) },
                     onPeople = { backStack.add(People(key.story)) },
                 )
             }

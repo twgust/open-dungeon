@@ -59,6 +59,7 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -76,6 +77,7 @@ import androidx.compose.ui.unit.sp
 import dev.opendungeon.core.designsystem.Paper
 import dev.opendungeon.core.designsystem.PaperIcons
 import dev.opendungeon.core.designsystem.component.ChoicePill
+import dev.opendungeon.core.designsystem.component.CoverImage
 import dev.opendungeon.core.designsystem.component.GhostIconButton
 import dev.opendungeon.core.designsystem.component.GhostTextButton
 import dev.opendungeon.core.designsystem.component.Ornament
@@ -125,7 +127,12 @@ internal fun StoryPage(
         state = list,
         reverseLayout = true,
         verticalArrangement = Arrangement.Top,
-        contentPadding = PaddingValues(start = 28.dp, end = 28.dp, top = 28.dp, bottom = room),
+        contentPadding = PaddingValues(
+            start = PAGE_MARGIN.dp,
+            end = PAGE_MARGIN.dp,
+            top = PAGE_MARGIN.dp,
+            bottom = room,
+        ),
         modifier = modifier.fillMaxWidth().fadingTop(),
     ) {
         // Laid out bottom up: the first item here is the last on the page.
@@ -152,7 +159,39 @@ internal fun StoryPage(
             }
         }
         beats(state, onIntent)
+        state.cover.image?.let { cover ->
+            item(key = COVER_KEY, contentType = COVER_KEY) { CoverHeader(cover.file) }
+        }
     }
+}
+
+/**
+ * The story's cover over its first beat, across the page's whole width and fading into the paper below, so the story
+ * reads as if it began on the picture.
+ */
+@Composable
+private fun CoverHeader(file: String) {
+    val paper = Paper.colors.paper
+    CoverImage(
+        file = file,
+        description = null,
+        modifier = Modifier
+            .bleed(horizontal = PAGE_MARGIN.dp, top = PAGE_MARGIN.dp)
+            .height(COVER_HEIGHT.dp)
+            .drawWithContent {
+                drawContent()
+                drawRect(Brush.verticalGradient(0.45f to Color.Transparent, 1f to paper))
+            },
+    )
+}
+
+/** Reaches [horizontal] past each side and [top] past the top, into the page's margins. */
+private fun Modifier.bleed(horizontal: Dp, top: Dp): Modifier = layout { measurable, constraints ->
+    val side = horizontal.roundToPx()
+    val over = top.roundToPx()
+    val width = constraints.maxWidth + side * 2
+    val placeable = measurable.measure(constraints.copy(minWidth = width, maxWidth = width))
+    layout(constraints.maxWidth, (placeable.height - over).coerceAtLeast(0)) { placeable.place(-side, -over) }
 }
 
 private fun LazyListScope.beats(state: PlayState, onIntent: (PlayIntent) -> Unit) {
@@ -515,6 +554,9 @@ private fun Modifier.fadingTop(): Modifier = this
     }
 
 private const val TURN_KEY = "turn"
+private const val COVER_KEY = "cover"
+private const val PAGE_MARGIN = 28
+private const val COVER_HEIGHT = 300
 private const val RECAP_KEY = "recap"
 private const val WRITING_KEY = "writing"
 private const val BEAT_KEY = "beat"

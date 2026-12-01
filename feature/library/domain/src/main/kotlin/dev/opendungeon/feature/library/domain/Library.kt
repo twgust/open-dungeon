@@ -1,6 +1,7 @@
 package dev.opendungeon.feature.library.domain
 
 import dev.opendungeon.core.model.StorageError
+import dev.opendungeon.domain.cover.Cover
 import dev.opendungeon.domain.story.StoryId
 import dev.opendungeon.domain.story.StorySummary
 import kotlinx.coroutines.CoroutineScope
@@ -56,6 +57,8 @@ public data class LibraryState(
     val loading: Boolean = true,
     /** The one played last first, as they now stand: a rename shows at once, a deleted story is gone. */
     val stories: List<StorySummary> = emptyList(),
+    /** The covers of the stories listed, for those that have one. */
+    val covers: Map<StoryId, Cover> = emptyMap(),
     val editing: TitleEdit? = null,
     /** The story just deleted, while it is offered back. */
     val undo: StoryId? = null,

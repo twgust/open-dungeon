@@ -2,6 +2,7 @@ package dev.opendungeon.feature.library.domain
 
 import app.cash.turbine.test
 import dev.opendungeon.core.model.StorageError
+import dev.opendungeon.domain.cover.testing.InMemoryCovers
 import dev.opendungeon.domain.drafting.NameUntitledStories
 import dev.opendungeon.domain.story.Beat
 import dev.opendungeon.domain.story.BeatId
@@ -55,7 +56,7 @@ class DefaultLibraryTest {
         stored.prepare()
         val naming = CountingNaming()
         val scope = CoroutineScope(backgroundScope.coroutineContext + Job(backgroundScope.coroutineContext[Job]))
-        return Setup(DefaultLibrary(scope, stored, naming, undoWindow = WINDOW), stored, naming)
+        return Setup(DefaultLibrary(scope, stored, naming, InMemoryCovers(), undoWindow = WINDOW), stored, naming)
     }
 
     private val Setup.shown get() = library.state.value.stories.map { it.title }
