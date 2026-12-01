@@ -22,7 +22,7 @@ import kotlin.math.roundToInt
 
 /**
  * Paints a cover with OpenRouter's Images API, upright in the first of [UPRIGHT] the model takes, and keeps it as a
- * WebP no taller than [MAX_HEIGHT]: small enough for a cloud record, sharp enough for a phone.
+ * JPEG no taller than [MAX_HEIGHT]: small enough for a cloud record, sharp enough for a phone.
  */
 @Inject
 @ContributesBinding(AppScope::class)
@@ -55,7 +55,7 @@ public class OpenRouterCoverPainter(
             }
             val image = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
                 ?: return@withContext Outcome.Failure(DataError.UnexpectedResponse)
-            Outcome.Success(image.fitted().webp())
+            Outcome.Success(image.fitted().jpeg())
         }
     }
 
@@ -65,8 +65,8 @@ public class OpenRouterCoverPainter(
         return Bitmap.createScaledBitmap(this, (width * scale).roundToInt(), MAX_HEIGHT, true)
     }
 
-    private fun Bitmap.webp(): ByteArray = ByteArrayOutputStream().use { out ->
-        compress(Bitmap.CompressFormat.WEBP_LOSSY, QUALITY, out)
+    private fun Bitmap.jpeg(): ByteArray = ByteArrayOutputStream().use { out ->
+        compress(Bitmap.CompressFormat.JPEG, QUALITY, out)
         out.toByteArray()
     }
 
@@ -74,6 +74,6 @@ public class OpenRouterCoverPainter(
         /** A book's shape first, then the nearest upright ones. */
         val UPRIGHT = listOf("2:3", "3:4", "4:5", "9:16")
         const val MAX_HEIGHT = 1200
-        const val QUALITY = 82
+        const val QUALITY = 85
     }
 }
