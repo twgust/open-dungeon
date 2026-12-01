@@ -7,13 +7,16 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.SnackbarHostState
@@ -31,6 +34,7 @@ import dev.opendungeon.core.designsystem.Paper
 import dev.opendungeon.core.designsystem.PaperIcons
 import dev.opendungeon.core.designsystem.component.BeginButton
 import dev.opendungeon.core.designsystem.component.DieButton
+import dev.opendungeon.core.designsystem.component.FloatingDockRoom
 import dev.opendungeon.core.designsystem.component.GhostIconButton
 import dev.opendungeon.core.designsystem.component.GhostTextButton
 import dev.opendungeon.core.designsystem.component.NextArrow
@@ -48,7 +52,9 @@ import dev.opendungeon.feature.newstory.ui.LeaveSheet
 import dev.opendungeon.feature.newstory.ui.R
 import dev.opendungeon.feature.newstory.ui.failureMessages
 import dev.opendungeon.feature.newstory.ui.step.ModelLineText
-import dev.opendungeon.feature.newstory.ui.step.OwnWordsBar
+import dev.opendungeon.feature.newstory.ui.step.OwnWords
+import dev.opendungeon.feature.newstory.ui.step.WizardDock
+import dev.opendungeon.feature.newstory.ui.step.ownWords
 import dev.zacsweers.metrox.viewmodel.metroViewModel
 
 @Composable
@@ -89,7 +95,8 @@ fun SeededScreen(
         modifier = modifier
             .fillMaxSize()
             .background(Paper.colors.paper)
-            .safeDrawingPadding()
+            // The page runs under the system bar at the foot; the dock floating there keeps clear of it.
+            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
             .imePadding(),
     ) {
         Column(Modifier.fillMaxSize()) {
@@ -114,15 +121,16 @@ private fun ColumnScope.StepPage(state: SeededState, onIntent: (SeededIntent) ->
         })
     }
     StepTransition(state = state, stepOf = SeededState::step, modifier = Modifier.weight(1f)) { shown ->
-        Column(Modifier.fillMaxSize()) {
-            (shown.body as? SeededBody.Seed)?.let { body ->
-                ShelfRow(body.shelves, onPick = { onIntent(SeededIntent.PickShelf(it)) })
+        Box(Modifier.fillMaxSize()) {
+            Column(Modifier.fillMaxSize()) {
+                (shown.body as? SeededBody.Seed)?.let { body ->
+                    ShelfRow(body.shelves, onPick = { onIntent(SeededIntent.PickShelf(it)) })
+                }
+                Stage(shown, onIntent, Modifier.weight(1f))
             }
-            Stage(shown, onIntent, Modifier.weight(1f))
-            if (shown.controls.takesOwnWords) OwnWords(shown, onIntent)
+            Dock(shown, onIntent, Modifier.align(Alignment.BottomCenter))
         }
     }
-    BottomBar(state, onIntent)
     if (state.confirmingLeave) {
         LeaveSheet(note = R.string.seeded_leave_note, onAnswer = { onIntent(SeededIntent.AnswerLeave(it)) })
     }
@@ -134,7 +142,7 @@ private fun Stage(state: SeededState, onIntent: (SeededIntent) -> Unit, modifier
         modifier = modifier
             .fillMaxWidth()
             .verticalScroll(rememberScrollState())
-            .padding(start = 32.dp, end = 32.dp, top = state.step.topPadding, bottom = 40.dp),
+            .padding(start = 32.dp, end = 32.dp, top = state.step.topPadding),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(18.dp),
     ) {
@@ -145,15 +153,17 @@ private fun Stage(state: SeededState, onIntent: (SeededIntent) -> Unit, modifier
             is SeededBody.Making -> MakingBody(body)
         }
         state.writer?.let { ModelLineText(it, onChoose = { onIntent(SeededIntent.ChooseModel) }) }
+        FloatingDockRoom()
     }
 }
 
-/** The "Custom" pill: words of the player's own for the picked blank, or their own limits. */
+/** The pen's words of the player's own: for the picked blank, or their own limits. */
 @Composable
-private fun OwnWords(state: SeededState, onIntent: (SeededIntent) -> Unit) {
-    when (val body = state.body) {
+private fun ownWordsOf(state: SeededState, onIntent: (SeededIntent) -> Unit): OwnWords? {
+    if (!state.controls.takesOwnWords) return null
+    return when (val body = state.body) {
         is SeededBody.Seed -> body.suggestions?.let { shown ->
-            OwnWordsBar(
+            OwnWords(
                 label = stringResource(shown.kind.ownLabel),
                 hint = stringResource(R.string.seeded_own_hint),
                 key = shown.blank,
@@ -162,45 +172,51 @@ private fun OwnWords(state: SeededState, onIntent: (SeededIntent) -> Unit) {
             )
         }
         // The limits are the custom wizard's step, so their own words are too.
-        is SeededBody.Limits -> OwnWordsBar(step = CreationStep.Limits, onUse = { onIntent(SeededIntent.Own(it)) })
-        is SeededBody.People, is SeededBody.Making -> Unit
+        is SeededBody.Limits -> ownWords(CreationStep.Limits, onUse = { onIntent(SeededIntent.Own(it)) })
+        is SeededBody.People, is SeededBody.Making -> null
     }
 }
 
 @Composable
-private fun BottomBar(state: SeededState, onIntent: (SeededIntent) -> Unit) {
+private fun Dock(state: SeededState, onIntent: (SeededIntent) -> Unit, modifier: Modifier = Modifier) {
     val controls = state.controls
-    Box(Modifier.fillMaxWidth().heightIn(min = 88.dp).padding(horizontal = 20.dp)) {
-        if (controls.canStop) {
-            GhostTextButton(
-                stringResource(R.string.wizard_stop),
-                onClick = { onIntent(SeededIntent.Stop) },
-                emphasised = true,
-                modifier = Modifier.align(Alignment.Center),
-            )
-        } else if (state.step == SeededStep.Seed) {
-            DieButton(
-                contentDescription = stringResource(R.string.seeded_die),
-                onClick = { onIntent(SeededIntent.RollSeed) },
-                enabled = controls.canRoll,
-                modifier = Modifier.align(Alignment.Center),
-            )
-        }
-        when {
-            controls.begins -> BeginButton(
-                stringResource(R.string.wizard_begin),
-                onClick = { onIntent(SeededIntent.Begin) },
-                enabled = controls.canAdvance,
-                modifier = Modifier.align(Alignment.CenterEnd),
-            )
-            state.step != SeededStep.Making -> NextArrow(
-                contentDescription = stringResource(R.string.wizard_next),
-                onClick = { onIntent(SeededIntent.Next) },
-                enabled = controls.canAdvance,
-                modifier = Modifier.align(Alignment.CenterEnd),
-            )
-        }
-    }
+    WizardDock(
+        own = ownWordsOf(state, onIntent),
+        modifier = modifier,
+        center = {
+            if (controls.canStop) {
+                GhostTextButton(
+                    stringResource(R.string.wizard_stop),
+                    onClick = { onIntent(SeededIntent.Stop) },
+                    emphasised = true,
+                    modifier = Modifier.align(Alignment.Center),
+                )
+            } else if (state.step == SeededStep.Seed) {
+                DieButton(
+                    contentDescription = stringResource(R.string.seeded_die),
+                    onClick = { onIntent(SeededIntent.RollSeed) },
+                    enabled = controls.canRoll,
+                    modifier = Modifier.align(Alignment.Center),
+                )
+            }
+        },
+        end = {
+            when {
+                controls.begins -> BeginButton(
+                    stringResource(R.string.wizard_begin),
+                    onClick = { onIntent(SeededIntent.Begin) },
+                    enabled = controls.canAdvance,
+                    modifier = Modifier.align(Alignment.CenterEnd),
+                )
+                state.step != SeededStep.Making -> NextArrow(
+                    contentDescription = stringResource(R.string.wizard_next),
+                    onClick = { onIntent(SeededIntent.Next) },
+                    enabled = controls.canAdvance,
+                    modifier = Modifier.align(Alignment.CenterEnd),
+                )
+            }
+        },
+    )
 }
 
 /** The seed stands alone in the middle of the page; the later steps lead with it at the top. */

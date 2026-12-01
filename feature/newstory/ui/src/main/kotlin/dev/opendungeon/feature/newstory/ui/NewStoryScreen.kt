@@ -2,23 +2,23 @@ package dev.opendungeon.feature.newstory.ui
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.SnackbarHostState
@@ -29,9 +29,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
@@ -42,6 +40,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.opendungeon.core.designsystem.Paper
 import dev.opendungeon.core.designsystem.PaperIcons
 import dev.opendungeon.core.designsystem.component.DieButton
+import dev.opendungeon.core.designsystem.component.FloatingDockRoom
 import dev.opendungeon.core.designsystem.component.GhostIconButton
 import dev.opendungeon.core.designsystem.component.GhostTextButton
 import dev.opendungeon.core.designsystem.component.NextArrow
@@ -64,14 +63,15 @@ import dev.opendungeon.feature.newstory.domain.StepBody
 import dev.opendungeon.feature.newstory.domain.WizardFailure
 import dev.opendungeon.feature.newstory.domain.WizardState
 import dev.opendungeon.feature.newstory.ui.step.CastBody
+import dev.opendungeon.feature.newstory.ui.step.GroupedStage
 import dev.opendungeon.feature.newstory.ui.step.LimitsBody
 import dev.opendungeon.feature.newstory.ui.step.ModelLineText
 import dev.opendungeon.feature.newstory.ui.step.OpeningBar
 import dev.opendungeon.feature.newstory.ui.step.OpeningStage
-import dev.opendungeon.feature.newstory.ui.step.OwnWordsBar
 import dev.opendungeon.feature.newstory.ui.step.PremiseBody
-import dev.opendungeon.feature.newstory.ui.step.StarringBody
-import dev.opendungeon.feature.newstory.ui.step.WordsBody
+import dev.opendungeon.feature.newstory.ui.step.StarringCard
+import dev.opendungeon.feature.newstory.ui.step.WizardDock
+import dev.opendungeon.feature.newstory.ui.step.ownWords
 import dev.zacsweers.metrox.viewmodel.metroViewModel
 
 @Composable
@@ -113,7 +113,8 @@ fun NewStoryScreen(
         modifier = modifier
             .fillMaxSize()
             .background(colors.paper)
-            .safeDrawingPadding()
+            // The page runs under the system bar at the foot; the dock floating there keeps clear of it.
+            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
             .imePadding(),
     ) {
         Column(Modifier.fillMaxSize()) {
@@ -189,20 +190,20 @@ private fun ColumnScope.StepPage(state: WizardState, onIntent: (WizardIntent) ->
         }
     }
     StepTransition(state = state, stepOf = WizardState::step, modifier = Modifier.weight(1f)) { shown ->
-        Column(Modifier.fillMaxSize()) {
-            val body = shown.body
-            if (body is StepBody.Opening) {
+        val body = shown.body
+        if (body is StepBody.Opening) {
+            // The opening is one text that fills the page, with its own controls under it rather than over it.
+            Column(Modifier.fillMaxSize()) {
                 OpeningStage(shown, body, onIntent, Modifier.weight(1f))
-            } else {
-                Stage(shown, onIntent, Modifier.weight(1f))
+                OpeningBar(shown, body, onIntent, Modifier.navigationBarsPadding())
             }
-            if (shown.controls.takesOwnWords) {
-                OwnWordsBar(step = shown.step, onUse = { onIntent(WizardIntent.Own(it)) })
+        } else {
+            Box(Modifier.fillMaxSize()) {
+                Stage(shown, onIntent, Modifier.fillMaxSize())
+                Dock(shown, onIntent, Modifier.align(Alignment.BottomCenter))
             }
         }
     }
-    val body = state.body
-    if (body is StepBody.Opening) OpeningBar(state, body, onIntent) else BottomBar(state, onIntent)
     if (state.confirmingLeave) {
         LeaveSheet(note = stepCopy(state.step).leaveNote, onAnswer = { onIntent(WizardIntent.AnswerLeave(it)) })
     }
@@ -211,29 +212,51 @@ private fun ColumnScope.StepPage(state: WizardState, onIntent: (WizardIntent) ->
 @Composable
 private fun Stage(state: WizardState, onIntent: (WizardIntent) -> Unit, modifier: Modifier = Modifier) {
     val copy = stepCopy(state.step)
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .verticalScroll(rememberScrollState())
-            .padding(start = 32.dp, end = 32.dp, top = copy.topPadding, bottom = 40.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(18.dp),
-    ) {
-        val lead = remember(state.lead) { state.lead.toAnnotatedString() }
-        SentenceLead(lead = lead, prompt = stringResource(copy.prompt))
-        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
-            val writing = state.writer?.writing == true
-            when (val body = state.body) {
-                is StepBody.Words -> WordsBody(body, onIntent)
-                is StepBody.Starring -> StarringBody(body, onIntent)
-                is StepBody.Limits -> LimitsBody(body.limits, onPick = { onIntent(WizardIntent.Pick(it)) })
-                is StepBody.Premise -> PremiseBody(body, writing, onIntent)
-                is StepBody.Cast -> CastBody(body, writing, onIntent)
-                // The opening lays out its own page, around a text that fills it.
-                is StepBody.Opening -> Unit
-            }
-        }
+    val lead = remember(state.lead) { state.lead.toAnnotatedString() }
+    val prompt = stringResource(copy.prompt)
+    val modelLine: @Composable ColumnScope.() -> Unit = {
         state.writer?.let { ModelLineText(it, onChoose = { onIntent(WizardIntent.ChooseModel) }) }
+    }
+    when (val body = state.body) {
+        is StepBody.Words -> GroupedStage(
+            groups = body.groups,
+            key = state.step,
+            onIntent = onIntent,
+            modifier = modifier,
+            header = { SentenceLead(lead = lead, prompt = prompt) },
+            below = modelLine,
+        )
+        is StepBody.Starring -> GroupedStage(
+            groups = body.roles,
+            key = state.step,
+            onIntent = onIntent,
+            modifier = modifier,
+            header = { SentenceLead(lead = lead, prompt = prompt) },
+            above = { StarringCard(body, onIntent) },
+            below = modelLine,
+        )
+        else -> Column(
+            modifier = modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(start = 32.dp, end = 32.dp, top = copy.topPadding),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(18.dp),
+        ) {
+            SentenceLead(lead = lead, prompt = prompt)
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+                val writing = state.writer?.writing == true
+                when (body) {
+                    is StepBody.Limits -> LimitsBody(body.limits, onPick = { onIntent(WizardIntent.Pick(it)) })
+                    is StepBody.Premise -> PremiseBody(body, writing, onIntent)
+                    is StepBody.Cast -> CastBody(body, writing, onIntent)
+                    // Grouped steps lay out their own page above; the opening lays out its own around its text.
+                    is StepBody.Words, is StepBody.Starring, is StepBody.Opening -> Unit
+                }
+            }
+            modelLine()
+            FloatingDockRoom()
+        }
     }
 }
 
@@ -273,32 +296,39 @@ internal fun LeaveSheet(note: Int?, onAnswer: (LeaveAnswer) -> Unit) {
 }
 
 @Composable
-private fun BottomBar(state: WizardState, onIntent: (WizardIntent) -> Unit) {
+private fun Dock(state: WizardState, onIntent: (WizardIntent) -> Unit, modifier: Modifier = Modifier) {
     val controls = state.controls
-    Box(Modifier.fillMaxWidth().heightIn(min = 88.dp).padding(horizontal = 20.dp)) {
-        if (state.writer?.writing == true) {
-            GhostTextButton(
-                stringResource(R.string.wizard_stop),
-                onClick = { onIntent(WizardIntent.Stop) },
-                emphasised = true,
-                modifier = Modifier.align(Alignment.Center),
-            )
-        } else if (controls.canRoll) {
-            DieButton(
-                contentDescription = stringResource(stepCopy(state.step).die),
-                onClick = { onIntent(WizardIntent.Roll()) },
-                modifier = Modifier.align(Alignment.Center),
-            )
-        }
-        if (!controls.advancesOnPick && !controls.begins) {
-            NextArrow(
-                contentDescription = stringResource(R.string.wizard_next),
-                onClick = { onIntent(WizardIntent.Next) },
-                enabled = controls.canAdvance,
-                modifier = Modifier.align(Alignment.CenterEnd),
-            )
-        }
-    }
+    val own = if (controls.takesOwnWords) ownWords(state.step, onUse = { onIntent(WizardIntent.Own(it)) }) else null
+    WizardDock(
+        own = own,
+        modifier = modifier,
+        center = {
+            if (state.writer?.writing == true) {
+                GhostTextButton(
+                    stringResource(R.string.wizard_stop),
+                    onClick = { onIntent(WizardIntent.Stop) },
+                    emphasised = true,
+                    modifier = Modifier.align(Alignment.Center),
+                )
+            } else if (controls.canRoll) {
+                DieButton(
+                    contentDescription = stringResource(stepCopy(state.step).die),
+                    onClick = { onIntent(WizardIntent.Roll()) },
+                    modifier = Modifier.align(Alignment.Center),
+                )
+            }
+        },
+        end = {
+            if (!controls.advancesOnPick && !controls.begins) {
+                NextArrow(
+                    contentDescription = stringResource(R.string.wizard_next),
+                    onClick = { onIntent(WizardIntent.Next) },
+                    enabled = controls.canAdvance,
+                    modifier = Modifier.align(Alignment.CenterEnd),
+                )
+            }
+        },
+    )
 }
 
 /** The words each step puts around its body. */

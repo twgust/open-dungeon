@@ -56,12 +56,12 @@ private fun PaperColors.toColorScheme(dark: Boolean) = (if (dark) darkColorSchem
 
 private val SansTypography: Typography = Typography().run {
     copy(
-        displayLarge = displayLarge.copy(fontFamily = PaperFonts.Serif),
-        displayMedium = displayMedium.copy(fontFamily = PaperFonts.Serif),
-        displaySmall = displaySmall.copy(fontFamily = PaperFonts.Serif),
-        headlineLarge = headlineLarge.copy(fontFamily = PaperFonts.Serif),
-        headlineMedium = headlineMedium.copy(fontFamily = PaperFonts.Serif),
-        headlineSmall = headlineSmall.copy(fontFamily = PaperFonts.Serif),
+        displayLarge = displayLarge.copy(fontFamily = PaperFonts.Display),
+        displayMedium = displayMedium.copy(fontFamily = PaperFonts.Display),
+        displaySmall = displaySmall.copy(fontFamily = PaperFonts.Display),
+        headlineLarge = headlineLarge.copy(fontFamily = PaperFonts.Display),
+        headlineMedium = headlineMedium.copy(fontFamily = PaperFonts.Display),
+        headlineSmall = headlineSmall.copy(fontFamily = PaperFonts.Display),
         titleLarge = titleLarge.copy(fontFamily = PaperFonts.Sans),
         titleMedium = titleMedium.copy(fontFamily = PaperFonts.Sans),
         titleSmall = titleSmall.copy(fontFamily = PaperFonts.Sans),

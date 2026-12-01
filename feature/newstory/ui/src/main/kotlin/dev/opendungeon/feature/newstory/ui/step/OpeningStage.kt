@@ -111,9 +111,14 @@ internal fun OpeningStage(
 
 /** The wand, or Stop while the model writes, and Begin. */
 @Composable
-internal fun OpeningBar(state: WizardState, body: StepBody.Opening, onIntent: (WizardIntent) -> Unit) {
+internal fun OpeningBar(
+    state: WizardState,
+    body: StepBody.Opening,
+    onIntent: (WizardIntent) -> Unit,
+    modifier: Modifier = Modifier,
+) {
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 84.dp).padding(horizontal = 20.dp),
+        modifier.fillMaxWidth().heightIn(min = 84.dp).padding(horizontal = 20.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {

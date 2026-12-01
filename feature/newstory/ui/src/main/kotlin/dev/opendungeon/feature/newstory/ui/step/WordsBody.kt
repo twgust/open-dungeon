@@ -1,121 +1,131 @@
 package dev.opendungeon.feature.newstory.ui.step
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Text
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontStyle
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.opendungeon.core.designsystem.Paper
+import dev.opendungeon.core.designsystem.PaperIcons
 import dev.opendungeon.core.designsystem.component.ChoicePill
+import dev.opendungeon.core.designsystem.component.FloatingDockRoom
+import dev.opendungeon.core.designsystem.component.PaperTab
+import dev.opendungeon.core.designsystem.component.PaperTabs
 import dev.opendungeon.feature.newstory.domain.Option
 import dev.opendungeon.feature.newstory.domain.OptionGroup
-import dev.opendungeon.feature.newstory.domain.StepBody
 import dev.opendungeon.feature.newstory.ui.R
 import dev.opendungeon.feature.newstory.ui.WizardIntent
 
-@Composable
-internal fun WordsBody(body: StepBody.Words, onIntent: (WizardIntent) -> Unit) {
-    PillGroups(body.groups, onIntent)
-}
-
 /** The pills in grouped lists are smaller than a lone row's, since a group can hold a dozen. */
-internal val GroupedPill: TextStyle @Composable get() = Paper.type.pill.copy(fontSize = 19.sp)
+internal val GroupedPill: TextStyle @Composable get() = Paper.type.pill.copy(fontSize = 18.sp)
 
 /**
- * Open groups under their labels, then one line naming the folded ones. Tapping a folded group's name
- * shows it under the open ones for as long as the step is on screen: which groups are open is the step's
- * to decide, and unfolding one only looks at it.
+ * A step whose pills come in groups. [header] and the groups' names stay pinned at the top as tabs, so every group is
+ * in sight without scrolling, and only the shown group's pills scroll beneath them, to the screen's foot. The tabs
+ * name the groups this story calls for; the rest wait behind "More", which swaps the tabs for theirs. The player's
+ * own words, in a group with no name, show over every group. [above] leads the pills, such as a dealt card.
+ *
+ * Which group is shown is only where the player is looking, kept for as long as [key]'s step is on screen: which
+ * groups are open, and what a pick does, is the step's to decide.
  */
 @Composable
-internal fun PillGroups(groups: List<OptionGroup>, onIntent: (WizardIntent) -> Unit, modifier: Modifier = Modifier) {
-    var unfolded by rememberSaveable { mutableStateOf(emptyList<String>()) }
-    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(22.dp)) {
-        groups.filter { it.open }.forEach { group -> PillGroup(group, onIntent) }
-        groups.filter { !it.open && it.label in unfolded }.forEach { group -> PillGroup(group, onIntent) }
-        val folded = groups.filter { !it.open && it.label !in unfolded }.mapNotNull(OptionGroup::label)
-        if (folded.isNotEmpty()) FoldedGroups(folded, onUnfold = { unfolded = unfolded + it })
-    }
-}
-
-@Composable
-private fun PillGroup(group: OptionGroup, onIntent: (WizardIntent) -> Unit) {
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        group.label?.let { GroupLabel(it) }
-        PillRow(group.options, onIntent, style = GroupedPill)
-    }
-}
-
-/** A group's name between two hairlines. */
-@Composable
-private fun GroupLabel(label: String) {
-    Row(
-        Modifier.fillMaxWidth().semantics { heading() },
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        Hairline(Modifier.weight(1f))
-        Text(label.uppercase(), style = Paper.type.label, color = Paper.colors.muted)
-        Hairline(Modifier.weight(1f))
-    }
-}
-
-@Composable
-private fun Hairline(modifier: Modifier = Modifier) {
-    Box(modifier.height(1.dp).background(Paper.colors.hairline))
-}
-
-/** "Also" and the folded groups' names, each a tap that unfolds it. */
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun FoldedGroups(labels: List<String>, onUnfold: (String) -> Unit) {
-    FlowRow(
-        Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
-        verticalArrangement = Arrangement.spacedBy(2.dp),
-        itemVerticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            stringResource(R.string.wizard_more_groups).uppercase(),
-            style = Paper.type.label,
-            color = Paper.colors.faint,
-            modifier = Modifier.padding(end = 6.dp),
+internal fun GroupedStage(
+    groups: List<OptionGroup>,
+    key: Any,
+    onIntent: (WizardIntent) -> Unit,
+    header: @Composable ColumnScope.() -> Unit,
+    modifier: Modifier = Modifier,
+    above: @Composable ColumnScope.() -> Unit = {},
+    below: @Composable ColumnScope.() -> Unit = {},
+) {
+    var looking by rememberSaveable(key) { mutableStateOf<String?>(null) }
+    var more by rememberSaveable(key) { mutableStateOf(false) }
+    val shelf = remember(groups) { GroupShelf(groups) }
+    val shown = shelf.shown(looking)
+    Column(modifier.fillMaxWidth()) {
+        Column(
+            Modifier.fillMaxWidth().padding(start = 32.dp, end = 32.dp, top = 24.dp, bottom = 8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            content = header,
         )
-        labels.forEach { label ->
-            Text(
-                text = label.uppercase(),
-                style = Paper.type.label,
-                color = Paper.colors.inkSoft,
-                textAlign = TextAlign.Center,
-                modifier = Modifier
-                    .heightIn(min = 48.dp)
-                    .clickable(onClickLabel = stringResource(R.string.wizard_show_group, label)) { onUnfold(label) }
-                    .padding(horizontal = 8.dp, vertical = 16.dp),
-            )
+        if (shelf.named.size > 1) {
+            val back = stringResource(R.string.wizard_story_groups)
+            val moreLabel = stringResource(R.string.wizard_more_groups)
+            val tabs = if (more) shelf.foldedTabs(shown, back) else shelf.openTabs(shown, moreLabel)
+            PaperTabs(tabs, onSelect = { index ->
+                when {
+                    more && index == 0 -> {
+                        more = false
+                        looking = shelf.open.firstOrNull()?.label
+                    }
+                    more -> looking = shelf.folded[index - 1].label
+                    index < shelf.open.size -> looking = shelf.open[index].label
+                    else -> {
+                        more = true
+                        looking = shelf.folded.first().label
+                    }
+                }
+            })
+        }
+        key(shown?.label) {
+            Column(
+                Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(start = 24.dp, end = 24.dp, top = 22.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(18.dp),
+            ) {
+                above()
+                shelf.own.forEach { PillRow(it.options, onIntent, style = GroupedPill) }
+                shown?.let { PillRow(it.options, onIntent, style = GroupedPill) }
+                below()
+                FloatingDockRoom()
+            }
         }
     }
+}
+
+/** A step's groups sorted for tabs: the player's own words, the open groups and the folded ones. */
+private class GroupShelf(groups: List<OptionGroup>) {
+    val own: List<OptionGroup> = groups.filter { it.label == null }
+    val named: List<OptionGroup> = groups.filter { it.label != null }
+    val open: List<OptionGroup> = named.filter(OptionGroup::open)
+    val folded: List<OptionGroup> = named.filterNot(OptionGroup::open)
+
+    /** The group the player is [looking] at, else the first with a pick, else the first the story calls for. */
+    fun shown(looking: String?): OptionGroup? = named.firstOrNull { it.label == looking }
+        ?: named.firstOrNull { group -> group.options.any(Option::picked) }
+        ?: open.firstOrNull()
+        ?: named.firstOrNull()
+
+    fun openTabs(shown: OptionGroup?, more: String): List<PaperTab> =
+        open.map { PaperTab.Words(it.label.orEmpty(), selected = it == shown) } +
+            if (folded.isEmpty()) emptyList() else listOf(PaperTab.Words(more, selected = shown in folded))
+
+    fun foldedTabs(shown: OptionGroup?, back: String): List<PaperTab> =
+        listOf(PaperTab.Mark(PaperIcons.Back, back, selected = false)) +
+            folded.map { PaperTab.Words(it.label.orEmpty(), selected = it == shown) }
 }
 
 /** Pills centred and wrapping, the player's own words in italics. */

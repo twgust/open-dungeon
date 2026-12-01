@@ -78,6 +78,7 @@ import dev.opendungeon.core.designsystem.PaperIcons
 import dev.opendungeon.core.designsystem.component.ChoicePill
 import dev.opendungeon.core.designsystem.component.GhostIconButton
 import dev.opendungeon.core.designsystem.component.GhostTextButton
+import dev.opendungeon.core.designsystem.component.Ornament
 import dev.opendungeon.core.designsystem.component.PaperField
 import dev.opendungeon.core.ui.rememberEditedText
 import dev.opendungeon.domain.context.Recap
@@ -145,7 +146,7 @@ internal fun StoryPage(
         if (writing != null && !writing.again) {
             item(key = WRITING_KEY, contentType = WRITING_KEY) {
                 Column(Modifier.fillMaxWidth()) {
-                    Rule()
+                    BeatBreak()
                     WritingText(writing, onStop = { onIntent(PlayIntent.Stop) })
                 }
             }
@@ -160,7 +161,7 @@ private fun LazyListScope.beats(state: PlayState, onIntent: (PlayIntent) -> Unit
         val beat = state.beats[index]
         item(key = beat.id.value, contentType = BEAT_KEY) {
             Column(Modifier.fillMaxWidth()) {
-                if (index > 0) Rule()
+                if (index > 0) BeatBreak()
                 when (beat.look) {
                     PlayBeat.Look.Editing -> BeatEditor(beat, state.composer, onIntent)
                     PlayBeat.Look.Rewritten -> state.writing?.let {
@@ -484,7 +485,13 @@ private const val SWIPE_DISTANCE = 72
 /** Marks a line may already open with, so a said line is never quoted twice. */
 private const val QUOTES = "\"\u201C\u2018'\u00AB"
 
-/** The hairline between beats. */
+/** The mark between two beats, as a book breaks a chapter. */
+@Composable
+private fun BeatBreak() {
+    Ornament(Modifier.padding(vertical = 24.dp))
+}
+
+/** The hairline over the player's turn: what follows is theirs to write, not a passage of the story. */
 @Composable
 private fun Rule() {
     Box(
