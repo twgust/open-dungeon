@@ -88,11 +88,19 @@ internal class WornNameList(entries: List<String>) {
             }
         }
 
-        /** [text] as plain lower case words: accents and apostrophes dropped, anything not a letter a break. */
+        /** Letters that carry no accent to drop but are written out in plain letters, as Ælfric is Aelfric. */
+        private val FOLDS =
+            mapOf('æ' to "ae", 'ø' to "o", 'ð' to "d", 'þ' to "th", 'ß' to "ss", 'ł' to "l", 'œ' to "oe")
+
+        /**
+         * [text] as plain lower case words: accents and apostrophes dropped, letters such as æ and ø written
+         * out, and anything not a letter a break.
+         */
         fun words(text: String): List<String> = Normalizer.normalize(text, Normalizer.Form.NFD)
             .replace(MARKS, "")
             .replace(APOSTROPHES, "")
             .lowercase()
+            .let { lower -> buildString { lower.forEach { append(FOLDS[it] ?: it) } } }
             .split(NOT_LETTERS)
             .filter(String::isNotEmpty)
     }

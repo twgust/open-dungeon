@@ -12,10 +12,14 @@ import dev.zacsweers.metro.SingleIn
  * every story getting the same invented fantasy names.
  */
 public interface NamingGuide {
+    /** The rule every story follows, whatever its genres: names come from the setting's families. */
+    public val rule: String
+
     /**
      * The naming notes for [story], one per line: the rule every story follows, then one for each of its
-     * genres the guide knows, in the order the player chose them. A genre the guide does not know adds
-     * nothing; the first rule still ties names to the setting.
+     * genres the guide knows, in the order the player chose them, and a reminder that their examples are
+     * only examples. A genre the guide does not know adds nothing; the first rule still ties names to the
+     * setting.
      */
     public fun of(story: StoryChoices): List<String>
 }
@@ -26,13 +30,17 @@ public interface NamingGuide {
 @ContributesBinding(AppScope::class)
 public class BundledNamingGuide : NamingGuide {
 
-    private val guide by lazy { GenreNaming(BundledNames.file.always, BundledNames.file.styles) }
+    private val guide by lazy {
+        BundledNames.file.let { GenreNaming(it.always, it.examplesNote, it.styles) }
+    }
+
+    override val rule: String get() = BundledNames.file.always
 
     override fun of(story: StoryChoices): List<String> = guide.of(story.genres.map(Phrase::text))
 }
 
 /** Matches genres, offered or in the player's own words, to the naming style that fits them. */
-internal class GenreNaming(private val always: String, styles: List<NameStyle>) {
+internal class GenreNaming(private val always: String, private val examplesNote: String, styles: List<NameStyle>) {
 
     /** Every genre phrase with its style and a pattern that finds it as whole words, longest first. */
     private val phrases: List<Pair<Regex, NameStyle>> = styles
@@ -49,7 +57,8 @@ internal class GenreNaming(private val always: String, styles: List<NameStyle>) 
     fun of(genres: List<String>): List<String> {
         val matched = LinkedHashMap<NameStyle, MutableList<String>>()
         genres.forEach { genre -> styleOf(genre)?.let { matched.getOrPut(it, ::mutableListOf) += genre.trim() } }
-        return listOf(always) + matched.map { (style, named) -> "${named.joinToString(" and ")}: ${style.names}" }
+        val styled = matched.map { (style, named) -> "${named.joinToString(" and ")}: ${style.names}" }
+        return listOf(always) + styled + listOfNotNull(examplesNote.takeIf { styled.isNotEmpty() })
     }
 
     /** The style whose longest phrase appears in [genre], so "cosmic horror" is not read as plain horror. */

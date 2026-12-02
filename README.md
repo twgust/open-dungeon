@@ -54,7 +54,7 @@ data/sync                Firebase Auth and Firestore for sync, and the marks of 
 data/generation          Text and structured generation on Koog, OpenRouterChatClient   (JVM)
 domain/openrouter        Catalog, setup and account repositories; test fixtures        (JVM)
 domain/story             Drafts, stories and beats, characters, the sentence builder, repositories; test fixtures (JVM)
-domain/drafting          Drafting model; seeds; premise, cast, opening, beat, title and seed use cases, prompts, the name slop guard (JVM)
+domain/drafting          Drafting model; seeds; premise, cast, opening, beat, title and seed use cases, prompts, naming traditions and the name guard (JVM)
 domain/context           The context engine: what a narrator is given, a short window of beats plus the ledger's dated facts (JVM)
 domain/ledger            The story ledger: dated facts, who knows them and since when, folded from an op log (JVM)
 domain/continuity        Keeping the ledger while a story is played: each model beat read into it (JVM)

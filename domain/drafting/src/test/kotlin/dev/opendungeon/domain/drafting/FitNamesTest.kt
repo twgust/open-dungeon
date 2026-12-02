@@ -18,7 +18,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
-class ReplaceWornNamesTest {
+class FitNamesTest {
 
     private val draft = fullDraft.copy(
         genres = listOf(Phrase.Offered("Slice of life")),
@@ -49,6 +49,14 @@ class ReplaceWornNamesTest {
             properties = listOf(Property("Gender", "woman")),
         )
 
+    private val marlow = Character(
+        id = CharacterId("p-4"),
+        role = "landlord",
+        name = "Marlow Finch",
+        properties = listOf(Property("Gender", "man")),
+    )
+    private val karen = CastMember(Character(CharacterId("m"), name = "Karen"), CastMember.Origin.Own, inStory = true)
+
     private fun renames(vararg names: Pair<Int, String>): Outcome<Any, GenerationError> =
         Outcome.Success(RenamesPayload(names.map { (person, name) -> RenamePayload(person, name) }))
 
@@ -56,7 +64,7 @@ class ReplaceWornNamesTest {
     fun `nobody with a fresh name costs a request`() = runTest {
         val generator = QueuedStructuredGenerator()
 
-        val named = replaceWornNames(generator)(listOf(ida), draft, drafter)
+        val named = fitNames(generator)(listOf(ida), draft, englishNaming, drafter)
 
         assertEquals(Outcome.Success(listOf(ida)), named)
         assertEquals(emptyList(), generator.requests)
@@ -64,20 +72,20 @@ class ReplaceWornNamesTest {
 
     @Test
     fun `a worn name is replaced, everywhere the person's lines use it, and nobody else changes`() = runTest {
-        val generator = QueuedStructuredGenerator(renames(1 to "Tom Berg"))
+        val generator = QueuedStructuredGenerator(renames(1 to "Tom Webb"))
 
         val named = assertIs<Outcome.Success<List<Character>>>(
-            replaceWornNames(generator)(listOf(kael, ida), draft, drafter),
+            fitNames(generator)(listOf(kael, ida), draft, englishNaming, drafter),
         ).value
 
         assertEquals(
             listOf(
                 kael.copy(
-                    name = "Tom Berg",
+                    name = "Tom Webb",
                     properties = listOf(Property("Gender", "man"), Property("Has", "Tom's old apron")),
                     habits = listOf(Habit("Tom hums", "when the milk burns")),
-                    voice = Voice(examples = listOf("Tom Berg, at your service.")),
-                    secret = Secret.Sealed("Berg is not his real name; Tom Berg owes the landlord"),
+                    voice = Voice(examples = listOf("Tom Webb, at your service.")),
+                    secret = Secret.Sealed("Webb is not his real name; Tom Webb owes the landlord"),
                 ),
                 ida,
             ),
@@ -88,9 +96,9 @@ class ReplaceWornNamesTest {
 
     @Test
     fun `the request goes to the drafting model, tuned, in the draft's session, with a described schema`() = runTest {
-        val generator = QueuedStructuredGenerator(renames(1 to "Tom Berg"))
+        val generator = QueuedStructuredGenerator(renames(1 to "Tom Webb"))
 
-        replaceWornNames(generator)(listOf(kael), draft, drafter)
+        fitNames(generator)(listOf(kael), draft, englishNaming, drafter)
 
         val request = generator.requests.single()
         assertEquals(drafter.model, request.model)
@@ -109,7 +117,7 @@ class ReplaceWornNamesTest {
         )
 
         val named = assertIs<Outcome.Success<List<Character>>>(
-            replaceWornNames(generator)(listOf(elara, kael), draft.copy(cast = listOf(taken)), drafter),
+            fitNames(generator)(listOf(elara, kael), draft.copy(cast = listOf(taken)), englishNaming, drafter),
         ).value
 
         assertEquals(listOf("Sanna", "Petra"), named.map { it.name })
@@ -123,7 +131,7 @@ class ReplaceWornNamesTest {
         val generator = QueuedStructuredGenerator(renames(1 to "Sanna", 2 to "Sanna"), renames(1 to "Petra"))
 
         val named = assertIs<Outcome.Success<List<Character>>>(
-            replaceWornNames(generator)(listOf(elara, kael), draft, drafter),
+            fitNames(generator)(listOf(elara, kael), draft, englishNaming, drafter),
         ).value
 
         assertEquals(listOf("Sanna", "Petra"), named.map { it.name })
@@ -133,14 +141,63 @@ class ReplaceWornNamesTest {
     }
 
     @Test
-    fun `a model that keeps missing makes the names unusable`() = runTest {
+    fun `someone the model keeps misnaming is given a name on offer`() = runTest {
+        val generator = QueuedStructuredGenerator(renames(1 to "Lyra"), renames(1 to "Marlowe"))
+
+        val named = assertIs<Outcome.Success<List<Character>>>(
+            fitNames(generator)(listOf(elara, kael), draft.copy(cast = listOf(karen)), englishNaming, drafter),
+        ).value
+
+        assertEquals(listOf("Lisa", "Gary Johnson"), named.map { it.name })
+        assertEquals(FitNames.ATTEMPTS, generator.requests.size)
+    }
+
+    @Test
+    fun `a tradition with nothing on offer leaves a model that keeps missing unusable`() = runTest {
         val generator = QueuedStructuredGenerator(renames(1 to "Lyra"), renames(1 to "Kaelith"))
 
         assertEquals(
             Outcome.Failure(DraftingError.Unusable),
-            replaceWornNames(generator)(listOf(elara), draft, drafter),
+            fitNames(generator)(listOf(elara), draft, Naming(tradition("open"), NameSample.NONE), drafter),
         )
-        assertEquals(ReplaceWornNames.ATTEMPTS, generator.requests.size)
+    }
+
+    @Test
+    fun `a name nobody in the setting carries is renamed, though no list calls it worn`() = runTest {
+        val generator = QueuedStructuredGenerator(renames(1 to "Gary Doyle"))
+
+        val named = assertIs<Outcome.Success<List<Character>>>(
+            fitNames(generator)(listOf(marlow, ida), draft, englishNaming, drafter),
+        ).value
+
+        assertEquals(listOf("Gary Doyle", "Ida"), named.map { it.name })
+        val ask = generator.requests.single().messages.filterIsInstance<ChatMessage.User>().single().text
+        assertTrue("Turned down, so never use: Marlow Finch\n" in ask, ask)
+        assertTrue("- Men: Gary, James, Tom" in ask, ask)
+    }
+
+    @Test
+    fun `an answer off the setting's names is turned down too`() = runTest {
+        val generator = QueuedStructuredGenerator(renames(1 to "Rowan Finch"), renames(1 to "James Webb"))
+
+        val named = assertIs<Outcome.Success<List<Character>>>(
+            fitNames(generator)(listOf(marlow), draft, englishNaming, drafter),
+        ).value
+
+        assertEquals(listOf("James Webb"), named.map { it.name })
+        val retry = generator.requests[1].messages.filterIsInstance<ChatMessage.User>().single().text
+        assertTrue("Turned down, so never use: Marlow Finch, Rowan Finch\n" in retry, retry)
+    }
+
+    @Test
+    fun `someone who is not human keeps a name of their own`() = runTest {
+        val generator = QueuedStructuredGenerator()
+        val cat = Character(CharacterId("c"), name = "Mister Pockets", properties = listOf(Property("Species", "cat")))
+
+        val named = fitNames(generator)(listOf(cat), draft, englishNaming, drafter)
+
+        assertEquals(Outcome.Success(listOf(cat)), named)
+        assertEquals(emptyList(), generator.requests)
     }
 
     @Test
@@ -148,7 +205,7 @@ class ReplaceWornNamesTest {
         val generator = QueuedStructuredGenerator(renames(2 to "Sanna"), renames(1 to "Petra"))
 
         val named = assertIs<Outcome.Success<List<Character>>>(
-            replaceWornNames(generator)(listOf(elara), draft, drafter),
+            fitNames(generator)(listOf(elara), draft, englishNaming, drafter),
         ).value
 
         assertEquals(listOf("Petra"), named.map { it.name })
@@ -156,13 +213,15 @@ class ReplaceWornNamesTest {
 
     @Test
     fun `a worn name the player wrote is theirs and stays`() = runTest {
-        val generator = QueuedStructuredGenerator(renames(1 to "Tom Berg"))
+        val generator = QueuedStructuredGenerator(renames(1 to "Tom Webb"))
 
         val named = assertIs<Outcome.Success<List<Character>>>(
-            replaceWornNames(generator)(listOf(elara, kael), draft, drafter, playerWords = listOf("my aunt Elara")),
+            fitNames(
+                generator,
+            )(listOf(elara, kael), draft, englishNaming, drafter, playerWords = listOf("my aunt Elara")),
         ).value
 
-        assertEquals(listOf("Elara", "Tom Berg"), named.map { it.name })
+        assertEquals(listOf("Elara", "Tom Webb"), named.map { it.name })
     }
 
     @Test
@@ -171,7 +230,7 @@ class ReplaceWornNamesTest {
 
         assertEquals(
             Outcome.Failure(DraftingError.Generation(GenerationError.Refused)),
-            replaceWornNames(generator)(listOf(kael), draft, drafter),
+            fitNames(generator)(listOf(kael), draft, englishNaming, drafter),
         )
     }
 
@@ -193,12 +252,13 @@ class ReplaceWornNamesTest {
 
     @Test
     fun `the prompt for new names`() {
-        val prompt = RenamePrompt(StoryBrief(DefaultSentenceBuilder()), BundledNamingGuide())
+        val prompt = RenamePrompt(StoryBrief(DefaultSentenceBuilder()), NamingNotes(BundledNamingGuide()))
 
         assertGolden(
             "rename",
             prompt.messages(
                 draft,
+                englishNaming,
                 listOf(kael, elara),
                 turnedDown = listOf("Kael Voss", "Elara"),
                 taken = listOf("Ida"),
@@ -209,9 +269,9 @@ class ReplaceWornNamesTest {
 
     @Test
     fun `no secret reaches the prompt for new names`() {
-        val prompt = RenamePrompt(StoryBrief(DefaultSentenceBuilder()), BundledNamingGuide())
+        val prompt = RenamePrompt(StoryBrief(DefaultSentenceBuilder()), NamingNotes(BundledNamingGuide()))
 
-        val text = prompt.messages(draft, listOf(kael), listOf("Kael Voss"), emptyList()).transcript()
+        val text = prompt.messages(draft, englishNaming, listOf(kael), listOf("Kael Voss"), emptyList()).transcript()
 
         assertTrue("landlord" !in text)
     }

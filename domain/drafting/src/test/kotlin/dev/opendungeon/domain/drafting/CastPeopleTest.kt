@@ -49,8 +49,9 @@ class CastPeopleTest {
         generator to DefaultCastPeople(
             generator,
             CountingIds("person"),
-            replaceWornNames(generator),
-            BundledWornNames(),
+            FixedPrepareNaming(),
+            fitNames(generator),
+            nameRules,
             BundledNamingGuide(),
             DefaultSentenceBuilder(),
         )
@@ -104,8 +105,9 @@ class CastPeopleTest {
         it to DefaultCastPeople(
             it,
             CountingIds("person"),
-            replaceWornNames(it),
-            BundledWornNames(),
+            FixedPrepareNaming(),
+            fitNames(it),
+            nameRules,
             BundledNamingGuide(),
             DefaultSentenceBuilder(),
         )
@@ -202,14 +204,14 @@ class CastPeopleTest {
 
     @Test
     fun `the prompt for a first cast`() {
-        val prompt = CastPrompt(StoryBrief(DefaultSentenceBuilder()), BundledNamingGuide())
+        val prompt = CastPrompt(StoryBrief(DefaultSentenceBuilder()), NamingNotes(BundledNamingGuide()))
 
-        assertGolden("cast-first", prompt.messages(draft, count = 3).transcript())
+        assertGolden("cast-first", prompt.messages(draft, englishNaming, count = 3).transcript())
     }
 
     @Test
     fun `the prompt for a recast names everyone already there`() {
-        val prompt = CastPrompt(StoryBrief(DefaultSentenceBuilder()), BundledNamingGuide())
+        val prompt = CastPrompt(StoryBrief(DefaultSentenceBuilder()), NamingNotes(BundledNamingGuide()))
         val cast = listOf(
             CastMember(
                 Character(
@@ -224,7 +226,7 @@ class CastPeopleTest {
             CastMember(Character(CharacterId("2"), name = "Sister Ottilie"), CastMember.Origin.Own, inStory = false),
         )
 
-        assertGolden("cast-recast", prompt.messages(draft.copy(cast = cast), count = 1).transcript())
+        assertGolden("cast-recast", prompt.messages(draft.copy(cast = cast), englishNaming, count = 1).transcript())
     }
 
     private fun SerialDescriptor.qualifiedNames(): List<String> = elementNames.map { "$serialName.$it" }

@@ -20,14 +20,15 @@ class NamingGuideTest {
         val notes = notesFor(Phrase.Offered("Slice of life"))
 
         assertEquals(BundledNames.file.always, notes.first())
-        assertEquals(2, notes.size)
+        assertEquals(3, notes.size)
+        assertEquals(BundledNames.file.examplesNote, notes.last())
         assertTrue(notes[1].startsWith("Slice of life: Ordinary names"), notes[1])
         assertTrue("Lisa" in notes[1])
     }
 
     @Test
     fun `the longest genre phrase wins, so cosmic horror is not plain horror`() {
-        val naming = GenreNaming(BundledNames.file.always, BundledNames.file.styles)
+        val naming = GenreNaming(BundledNames.file.always, BundledNames.file.examplesNote, BundledNames.file.styles)
 
         assertEquals(listOf("cosmic horror", "lovecraftian"), naming.styleOf("Cosmic horror")?.genres)
         assertEquals(listOf("southern gothic"), naming.styleOf("Southern gothic")?.genres)
@@ -48,7 +49,7 @@ class NamingGuideTest {
 
     @Test
     fun `a phrase matches only as whole words`() {
-        val naming = GenreNaming(BundledNames.file.always, BundledNames.file.styles)
+        val naming = GenreNaming(BundledNames.file.always, BundledNames.file.examplesNote, BundledNames.file.styles)
 
         assertEquals(null, naming.styleOf("salsa"))
         assertEquals(null, naming.styleOf("mythical beasts"))
@@ -56,18 +57,18 @@ class NamingGuideTest {
 
     @Test
     fun `two genres of one style share a line, and two of different styles get one each`() {
-        assertEquals(2, notesFor(Phrase.Offered("Comedy"), Phrase.Offered("Romance")).size)
+        assertEquals(3, notesFor(Phrase.Offered("Comedy"), Phrase.Offered("Romance")).size)
         assertTrue(notesFor(Phrase.Offered("Comedy"), Phrase.Offered("Romance"))[1].startsWith("Comedy and Romance: "))
-        assertEquals(3, notesFor(Phrase.Offered("Noir"), Phrase.Offered("Space opera")).size)
+        assertEquals(4, notesFor(Phrase.Offered("Noir"), Phrase.Offered("Space opera")).size)
     }
 
     @Test
     fun `phrases are lower case and belong to one style`() {
-        assertFailsWith<IllegalArgumentException> { GenreNaming("x", listOf(NameStyle(listOf("Noir"), "y"))) }
+        assertFailsWith<IllegalArgumentException> { GenreNaming("x", "z", listOf(NameStyle(listOf("Noir"), "y"))) }
         assertFailsWith<IllegalArgumentException> {
-            GenreNaming("x", listOf(NameStyle(listOf("noir"), "y"), NameStyle(listOf("noir"), "z")))
+            GenreNaming("x", "z", listOf(NameStyle(listOf("noir"), "y"), NameStyle(listOf("noir"), "z")))
         }
-        GenreNaming(BundledNames.file.always, BundledNames.file.styles)
+        GenreNaming(BundledNames.file.always, BundledNames.file.examplesNote, BundledNames.file.styles)
     }
 
     @Test

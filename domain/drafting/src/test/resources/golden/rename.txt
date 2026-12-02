@@ -1,7 +1,7 @@
 ## system
-You rename people in an interactive story. Their names were turned down as the stock names models overuse.
+You rename people in an interactive story. Their names were turned down: they do not belong in the story's world, or they are the stock names models overuse.
 Give each person a new name that fits who they are and the story's world, following the naming notes.
-Keep the shape of the old name: a surname only if it had one, and any title or nickname it carried.
+Keep the shape of the old name: a family name only if it had one, and any title or nickname it carried.
 Never use a name that was turned down, one already in the story, or one you give someone else.
 
 ## user
@@ -22,8 +22,13 @@ Limits:
 - The player also asks: no harm to animals
 
 Names:
-- Name people the way their families in this world would have: from the language, class and era the setting implies. Use names real people carry or have carried; a name never announces who someone is. Each genre's examples show the kind of name, so choose others like them.
-- Slice of life: Ordinary names of the setting's country and decade, the kind on a class list or a work rota: Lisa, Jonas, Emma Berg, Dave. Mostly common names, and nicknames the way friends use them.
+- Name people the way their families in this world would have: from the language, class and era the setting implies. Use names real people carry or have carried; a name never announces who someone is.
+- This story's people are named as in present-day United States, Britain, Ireland, Canada or Australia.
+- Choose every name from these lists: a first name, and a family name where they would carry one. Never invent a name or take one from anywhere else.
+- Only someone who is not human may carry a name of their own.
+- Women: Karen, Lisa, Debbie
+- Men: Gary, James, Tom
+- Family names: Johnson, Webb, Doyle
 
 Rename these people:
 1. Kael Voss, barista

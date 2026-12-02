@@ -24,9 +24,10 @@ import kotlinx.serialization.Serializable
 public interface CastPeople {
     /**
      * Up to [count] people who fit [draft] and are none of those already in it. Each has a want and a
-     * [Secret.Sealed] secret, which the player never sees, and a name that is not a worn one: see
-     * [ReplaceWornNames]. Someone whose worn name could not be replaced is left out. Fails with
-     * [DraftingError.Unusable] when the model named nobody usable.
+     * [Secret.Sealed] secret, which the player never sees, and a name from the story's naming tradition,
+     * chosen from names offered up front and held to it after: see [PrepareNaming] and [FitNames]. Someone
+     * whose name could not be made to fit is left out. Fails with [DraftingError.Unusable] when the model
+     * named nobody usable.
      */
     public suspend operator fun invoke(
         draft: StoryDraft,
@@ -44,13 +45,14 @@ public interface CastPeople {
 public class DefaultCastPeople(
     private val generator: StructuredGenerator,
     private val ids: IdGenerator,
-    private val replaceWornNames: ReplaceWornNames,
-    private val worn: WornNames,
+    private val prepareNaming: PrepareNaming,
+    private val fitNames: FitNames,
+    private val rules: NameRules,
     guide: NamingGuide,
     sentences: SentenceBuilder,
 ) : CastPeople {
 
-    private val prompt = CastPrompt(StoryBrief(sentences), guide)
+    private val prompt = CastPrompt(StoryBrief(sentences), NamingNotes(guide))
 
     override suspend fun invoke(
         draft: StoryDraft,
@@ -58,9 +60,21 @@ public class DefaultCastPeople(
         count: Int,
     ): Outcome<List<Character>, DraftingError> {
         require(count >= 1) { "Cast at least one person, not $count" }
+        return when (val naming = prepareNaming(draft, model)) {
+            is Outcome.Failure -> naming
+            is Outcome.Success -> cast(draft, naming.value, model, count)
+        }
+    }
+
+    private suspend fun cast(
+        draft: StoryDraft,
+        naming: Naming,
+        model: DraftingModel,
+        count: Int,
+    ): Outcome<List<Character>, DraftingError> {
         val request = StructuredRequest(
             model = model.model,
-            messages = prompt.messages(draft, count),
+            messages = prompt.messages(draft, naming, count),
             serializer = CastPayload.serializer(),
             descriptions = CastPayload.DESCRIPTIONS,
             examples = listOf(CastPayload.EXAMPLE),
@@ -78,10 +92,10 @@ public class DefaultCastPeople(
             .filterNot { it.name?.lowercase() in taken }
             .take(count)
         if (people.isEmpty()) return Outcome.Failure(DraftingError.Unusable)
-        return when (val named = replaceWornNames(people, draft, model)) {
+        return when (val named = fitNames(people, draft, naming, model)) {
             is Outcome.Success -> Outcome.Success(named.value)
-            // Better fewer people than a worn name: the rest of the cast is still good.
-            is Outcome.Failure -> people.filter { worn.foundIn(it.name.orEmpty()).isEmpty() }
+            // Better fewer people than a name that does not fit: the rest of the cast is still good.
+            is Outcome.Failure -> people.filter { rules.judge(it, naming.tradition) == NameVerdict.Fits }
                 .takeIf(List<Character>::isNotEmpty)
                 ?.let { Outcome.Success(it) }
                 ?: named
@@ -94,15 +108,15 @@ public class DefaultCastPeople(
 }
 
 /** The instructions and the ask for new people. */
-internal class CastPrompt(private val brief: StoryBrief, private val guide: NamingGuide) {
+internal class CastPrompt(private val brief: StoryBrief, private val notes: NamingNotes) {
 
-    fun messages(draft: StoryDraft, count: Int): List<ChatMessage> = listOf(
+    fun messages(draft: StoryDraft, naming: Naming, count: Int): List<ChatMessage> = listOf(
         ChatMessage.System(SYSTEM),
         ChatMessage.User(
             buildString {
                 append(brief.of(draft, withPremise = true))
                 append("\n\n")
-                append(guide.notes(draft))
+                append(notes.of(draft, naming))
                 val already = draft.cast.mapNotNull { it.character.tag() }
                 if (already.isNotEmpty()) {
                     append("\n\nAlready in the story, so cast someone else:")
@@ -160,7 +174,7 @@ internal data class CastPayload(val people: List<PersonPayload>) {
             listOf(
                 PersonPayload(
                     role = "reliquary keeper",
-                    name = "Maren Kask",
+                    name = "Ruth Pennick",
                     properties = listOf(PropertyPayload("Age", "fifty"), PropertyPayload("Gender", "woman")),
                     looks = listOf("ink-stained fingers", "a coat two winters too thin"),
                     personality = listOf("patient", "dry"),

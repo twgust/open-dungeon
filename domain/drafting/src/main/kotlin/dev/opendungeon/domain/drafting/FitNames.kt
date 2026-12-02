@@ -16,25 +16,29 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /**
- * The slop guard for names. A prompt alone does not keep a model off its favourite names, so every person a
- * model writes passes through here: worn names are found against [WornNames] and the model renames those
- * people, keeping everything else about them.
+ * The name guard. A prompt alone does not keep a model on the setting's names, so every person a model
+ * writes passes through here: each name is judged by [NameRules] against the story's tradition, and the
+ * model renames whoever does not fit, keeping everything else about them.
  */
-public interface ReplaceWornNames {
+public interface FitNames {
     /**
-     * [people], just written for [draft], in the same order, with every worn name replaced by a fresh one
-     * that fits the story. Nobody with a fresh name is touched, and no request is made when nobody needs it.
+     * [people], just written for [draft], in the same order, with every name that does not fit [naming]
+     * replaced by one that does. Nobody whose name fits is touched, and no request is made when nobody needs
+     * it.
      *
-     * A worn name the player wrote themselves, anywhere in [playerWords], is theirs and stays. A new name
-     * repeats nobody in [draft] or in [people]. Where the old name appears in a person's other lines, the
-     * new one takes its place.
+     * A word of a name the player wrote themselves, anywhere in [playerWords], is theirs and stays. A new
+     * name repeats nobody in [draft] or in [people]. Where the old name appears in a person's other lines,
+     * the new one takes its place.
      *
-     * Fails with [DraftingError.Unusable] when a worn name is still there after [ATTEMPTS] requests, and
-     * with [DraftingError.Generation] when a request fails.
+     * The model gets [ATTEMPTS] requests to choose from the names [naming] offers. Whoever still does not
+     * fit after them is given one of those names outright. Fails with [DraftingError.Unusable] only when
+     * there was nothing to give, as in a tradition that offers no names, and with [DraftingError.Generation]
+     * when a request fails.
      */
     public suspend operator fun invoke(
         people: List<Character>,
         draft: StoryDraft,
+        naming: Naming,
         model: DraftingModel,
         playerWords: List<String> = emptyList(),
     ): Outcome<List<Character>, DraftingError>
@@ -47,36 +51,35 @@ public interface ReplaceWornNames {
 
 @Inject
 @ContributesBinding(AppScope::class)
-public class DefaultReplaceWornNames(
+public class DefaultFitNames(
     private val generator: StructuredGenerator,
-    private val worn: WornNames,
+    private val rules: NameRules,
     guide: NamingGuide,
     sentences: SentenceBuilder,
-) : ReplaceWornNames {
+) : FitNames {
 
-    private val prompt = RenamePrompt(StoryBrief(sentences), guide)
+    private val prompt = RenamePrompt(StoryBrief(sentences), NamingNotes(guide))
 
     override suspend fun invoke(
         people: List<Character>,
         draft: StoryDraft,
+        naming: Naming,
         model: DraftingModel,
         playerWords: List<String>,
     ): Outcome<List<Character>, DraftingError> {
-        val theirs = playerWords.flatMapTo(HashSet(), worn::foundIn)
+        fun Character.fits(): Boolean = rules.judge(this, naming.tradition, playerWords) == NameVerdict.Fits
 
-        fun Character.isWorn(): Boolean = name?.let { (worn.foundIn(it) - theirs).isNotEmpty() } == true
-
-        val inDraft = (draft.cast.map { it.character } + listOfNotNull(draft.protagonist)).mapNotNull { it.name }
+        val inDraft = draft.names()
         val turnedDown = LinkedHashSet<String>()
         var current = people
-        repeat(ReplaceWornNames.ATTEMPTS) {
-            val due = current.filter { it.isWorn() }
+        repeat(FitNames.ATTEMPTS) {
+            val due = current.filterNot { it.fits() }
             if (due.isEmpty()) return Outcome.Success(current)
             due.mapNotNullTo(turnedDown) { it.name }
             val taken = inDraft + current.filterNot { it in due }.mapNotNull { it.name }
             val request = StructuredRequest(
                 model = model.model,
-                messages = prompt.messages(draft, due, turnedDown, taken),
+                messages = prompt.messages(draft, naming, due, turnedDown, taken),
                 serializer = RenamesPayload.serializer(),
                 descriptions = RenamesPayload.DESCRIPTIONS,
                 examples = listOf(RenamesPayload.EXAMPLE),
@@ -93,14 +96,35 @@ public class DefaultReplaceWornNames(
                 val proposal = proposals[number]?.takeIf(String::isNotEmpty)
                 when {
                     number == 0 || proposal == null -> person
-                    (worn.foundIn(proposal) - theirs).isNotEmpty() -> person.also { turnedDown += proposal }
+                    !person.copy(name = proposal).fits() -> person.also { turnedDown += proposal }
                     // Taken names are listed as taken on the next try, not as turned down.
                     !used.add(proposal.lowercase()) -> person
                     else -> person.renamed(proposal)
                 }
             }
         }
-        return if (current.none { it.isWorn() }) Outcome.Success(current) else Outcome.Failure(DraftingError.Unusable)
+        return given(current, inDraft, naming) { it.fits() }
+    }
+
+    /**
+     * [people] with everyone who still does not fit given a name [naming] offers, or
+     * [DraftingError.Unusable] when it has none left for someone.
+     */
+    private fun given(
+        people: List<Character>,
+        inDraft: List<String>,
+        naming: Naming,
+        fits: (Character) -> Boolean,
+    ): Outcome<List<Character>, DraftingError> {
+        val taken = (inDraft + people.filter(fits).mapNotNull { it.name }).toMutableList()
+        val named = people.map { person ->
+            if (fits(person)) return@map person
+            val name = rules.standIn(person, naming.offered, naming.tradition, taken)
+                ?: return Outcome.Failure(DraftingError.Unusable)
+            taken += name
+            person.renamed(name)
+        }
+        return Outcome.Success(named)
     }
 }
 
@@ -158,10 +182,11 @@ private val WHITESPACE = Regex("""\s+""")
 private const val MIN_SWAP = 3
 
 /** The instructions and the ask for new names. */
-internal class RenamePrompt(private val brief: StoryBrief, private val guide: NamingGuide) {
+internal class RenamePrompt(private val brief: StoryBrief, private val notes: NamingNotes) {
 
     fun messages(
         draft: StoryDraft,
+        naming: Naming,
         people: List<Character>,
         turnedDown: Collection<String>,
         taken: Collection<String>,
@@ -171,7 +196,7 @@ internal class RenamePrompt(private val brief: StoryBrief, private val guide: Na
             buildString {
                 append(brief.of(draft, withPremise = true))
                 append("\n\n")
-                append(guide.notes(draft))
+                append(notes.of(draft, naming))
                 append("\n\nRename these people:")
                 people.forEachIndexed { index, person -> append("\n${index + 1}. ${person.sheet()}") }
                 append("\n\nTurned down, so never use: ${turnedDown.joinToString(", ")}")
@@ -184,9 +209,9 @@ internal class RenamePrompt(private val brief: StoryBrief, private val guide: Na
     private companion object {
         val SYSTEM =
             """
-            You rename people in an interactive story. Their names were turned down as the stock names models overuse.
+            You rename people in an interactive story. Their names were turned down: they do not belong in the story's world, or they are the stock names models overuse.
             Give each person a new name that fits who they are and the story's world, following the naming notes.
-            Keep the shape of the old name: a surname only if it had one, and any title or nickname it carried.
+            Keep the shape of the old name: a family name only if it had one, and any title or nickname it carried.
             Never use a name that was turned down, one already in the story, or one you give someone else.
             """.trimIndent()
     }
@@ -203,7 +228,7 @@ internal data class RenamesPayload(val names: List<RenamePayload>) {
             "Rename.name" to "Their new name",
         )
 
-        val EXAMPLE = RenamesPayload(listOf(RenamePayload(person = 1, name = "Maren Kask")))
+        val EXAMPLE = RenamesPayload(listOf(RenamePayload(person = 1, name = "Ruth Pennick")))
     }
 }
 
