@@ -4,16 +4,17 @@ import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentHeight
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
@@ -22,6 +23,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -36,6 +38,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.Placeable
+import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -47,11 +51,14 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import dev.opendungeon.core.designsystem.Paper
 import dev.opendungeon.core.designsystem.PaperIcons
+import dev.opendungeon.core.designsystem.component.FloatingDockRoom
 import dev.opendungeon.core.designsystem.component.GhostIconButton
 import dev.opendungeon.core.designsystem.component.PaperField
 import dev.opendungeon.core.designsystem.component.SentenceLead
@@ -63,36 +70,84 @@ import dev.opendungeon.feature.newstory.domain.seeded.SeededBody
 import dev.opendungeon.feature.newstory.domain.seeded.Suggestions
 import dev.opendungeon.feature.newstory.ui.R
 import dev.opendungeon.feature.newstory.ui.step.LimitsBody
+import kotlin.math.roundToInt
 
 /**
- * The seed, large, its blanks empty slots until the player fills them, and under it the words for the
- * picked blank. Each slot and each word is a button of its own, so a screen reader reaches them in turn.
+ * The seed step. The sentence is what the player is filling in, so it holds still at the head of the page, set as
+ * large as fits its share of the height; only the picked blank's words move, running under it to the screen's foot
+ * and on under the dock. Each slot and each word is a button of its own, so a screen reader reaches them in turn.
+ * [footer] closes the words, before the room left for the dock.
  */
 @Composable
-internal fun SeedBody(body: SeededBody.Seed, onIntent: (SeededIntent) -> Unit, modifier: Modifier = Modifier) {
+internal fun SeedBody(
+    body: SeededBody.Seed,
+    onIntent: (SeededIntent) -> Unit,
+    modifier: Modifier = Modifier,
+    footer: @Composable () -> Unit = {},
+) {
+    Column(modifier.fillMaxSize()) {
+        FittedHead(SentenceSizes, share = HEAD_SHARE) { size ->
+            SeedHead(body, size, onPick = { onIntent(SeededIntent.PickBlank(it)) })
+        }
+        Credits(
+            shown = body.suggestions,
+            onFill = { blank, words -> onIntent(SeededIntent.FillBlank(blank, words)) },
+            onMore = { onIntent(SeededIntent.MoreWords(it)) },
+            footer = footer,
+            modifier = Modifier.weight(1f),
+        )
+    }
+}
+
+/** The genre over the sentence, at the given type size. */
+@Composable
+private fun SeedHead(body: SeededBody.Seed, size: TextUnit, onPick: (String) -> Unit) {
     val colors = Paper.colors
-    BodyColumn(modifier) {
+    BodyColumn(Modifier.padding(horizontal = PageMargin)) {
         Text(
             body.genre.uppercase(),
             style = Paper.type.label,
             color = if (body.replacing) colors.faint else colors.muted,
         )
-        Sentence(body, onPick = { onIntent(SeededIntent.PickBlank(it)) })
-        body.suggestions?.let { shown ->
-            SuggestionColumn(
-                shown,
-                onFill = { onIntent(SeededIntent.FillBlank(shown.blank, it)) },
-                onMore = { onIntent(SeededIntent.MoreWords(shown.blank)) },
-            )
+        Sentence(body, size, onPick)
+    }
+}
+
+/**
+ * Lays out [content] at the first of [sizes] whose height stays within [share] of the room given, falling back to
+ * the last. A long sentence steps down in size rather than leaving the words below no room, or scrolling itself.
+ */
+@Composable
+private fun FittedHead(
+    sizes: List<TextUnit>,
+    share: Float,
+    modifier: Modifier = Modifier,
+    content: @Composable (TextUnit) -> Unit,
+) {
+    SubcomposeLayout(modifier) { constraints ->
+        val loose = constraints.copy(minHeight = 0, maxHeight = Constraints.Infinity)
+        val budget = if (constraints.hasBoundedHeight) (constraints.maxHeight * share).roundToInt() else Int.MAX_VALUE
+        var placeables = emptyList<Placeable>()
+        for ((index, size) in sizes.withIndex()) {
+            placeables = subcompose(index) { content(size) }.map { it.measure(loose) }
+            if (placeables.sumOf { it.height } <= budget) break
+        }
+        val width = placeables.maxOfOrNull { it.width } ?: constraints.minWidth
+        var y = 0
+        layout(width.coerceIn(constraints.minWidth, constraints.maxWidth), placeables.sumOf { it.height }) {
+            placeables.forEach {
+                it.place(0, y)
+                y += it.height
+            }
         }
     }
 }
 
 /** The sentence, wrapped between words like text, with each blank and the words around it kept on one line. */
 @Composable
-private fun Sentence(body: SeededBody.Seed, onPick: (String) -> Unit) {
-    val style = SentenceStyle.copy(color = if (body.replacing) Paper.colors.faint else Paper.colors.ink)
-    val space = with(LocalDensity.current) { (SentenceStyle.fontSize * SPACE_EM).toDp() }
+private fun Sentence(body: SeededBody.Seed, size: TextUnit, onPick: (String) -> Unit) {
+    val style = sentenceStyle(size).copy(color = if (body.replacing) Paper.colors.faint else Paper.colors.ink)
+    val space = with(LocalDensity.current) { (size * SPACE_EM).toDp() }
     val words = remember(body.parts) { wordsOf(body.parts) }
     FlowRow(
         Modifier.fillMaxWidth(),
@@ -184,94 +239,105 @@ private fun Slot(
 }
 
 /**
- * The picked blank's words, small and spaced like film credits under its kind, in a short column that
- * scrolls and fades at an edge with more beyond it. The chosen words stand out; the wand asks for more.
+ * The picked blank's words, small and spaced like film credits under its kind. The kind stays with the sentence;
+ * the words roll from under it, edge to edge and down past the dock, fading at the top once rolled. Each blank keeps
+ * its own place in its words, and new words from the wand roll into view. The chosen words stand out.
  */
 @Composable
-private fun SuggestionColumn(shown: Suggestions, onFill: (String) -> Unit, onMore: () -> Unit) {
+private fun Credits(
+    shown: Suggestions?,
+    onFill: (blank: String, words: String) -> Unit,
+    onMore: (blank: String) -> Unit,
+    footer: @Composable () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val colors = Paper.colors
-    val scroll = rememberScrollState()
+    val scroll = rememberSaveable(shown?.blank, saver = ScrollState.Saver) { ScrollState(0) }
     // New words join the end, so the column rolls on to show them.
-    val count = shown.words.size
-    var seen by remember(shown.blank) { mutableIntStateOf(count) }
-    LaunchedEffect(shown.blank, count) {
+    val count = shown?.words?.size ?: 0
+    var seen by remember(shown?.blank) { mutableIntStateOf(count) }
+    LaunchedEffect(shown?.blank, count) {
         if (count > seen) scroll.animateScrollTo(scroll.maxValue)
         seen = count
     }
-    Column(
-        Modifier.fillMaxWidth().padding(top = 8.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Text(
-            stringResource(shown.kind.label).uppercase(),
-            style = Paper.type.label,
-            color = colors.faint,
-            modifier = Modifier.padding(bottom = 6.dp).semantics { heading() },
-        )
+    Column(modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+        if (shown != null) {
+            Text(
+                stringResource(shown.kind.label).uppercase(),
+                style = Paper.type.label,
+                color = colors.faint,
+                modifier = Modifier.padding(top = 26.dp, bottom = 6.dp).semantics { heading() },
+            )
+        }
         Column(
             Modifier
                 .fillMaxWidth()
-                .heightIn(max = CreditsHeight)
-                .fadingEdges(scroll)
+                .weight(1f)
+                .fadingTop(scroll)
                 .verticalScroll(scroll),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            shown.words.forEach { words ->
-                val chosen = words == shown.chosen
-                Text(
-                    words.uppercase(),
-                    style = CreditStyle.copy(fontWeight = if (chosen) FontWeight.SemiBold else FontWeight.Normal),
-                    color = when {
-                        chosen -> colors.ink
-                        shown.pending -> colors.faint
-                        else -> colors.muted
-                    },
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 44.dp)
-                        .clickable(role = Role.Button) { onFill(words) }
-                        .semantics {
-                            contentDescription = words
-                            selected = chosen
-                        }
-                        .wrapContentHeight()
-                        .padding(horizontal = 12.dp, vertical = 6.dp),
+            if (shown != null) {
+                shown.words.forEach { words ->
+                    Credit(
+                        words = words,
+                        chosen = words == shown.chosen,
+                        pending = shown.pending,
+                        onClick = { onFill(shown.blank, words) },
+                    )
+                }
+                GhostIconButton(
+                    PaperIcons.Wand,
+                    stringResource(R.string.seeded_more),
+                    onClick = { onMore(shown.blank) },
+                    enabled = shown.canSuggestMore,
+                    iconSize = 18,
                 )
             }
+            Box(Modifier.padding(horizontal = PageMargin, vertical = 18.dp)) { footer() }
+            FloatingDockRoom()
         }
-        GhostIconButton(
-            PaperIcons.Wand,
-            stringResource(R.string.seeded_more),
-            onClick = onMore,
-            enabled = shown.canSuggestMore,
-            iconSize = 18,
-        )
     }
 }
 
-/** Fades the top or bottom edge when the column scrolls beyond it, the way credits roll off a screen. */
-private fun Modifier.fadingEdges(scroll: ScrollState): Modifier = this
+/** One line of the credits, the full width of the page to tap. */
+@Composable
+private fun Credit(words: String, chosen: Boolean, pending: Boolean, onClick: () -> Unit) {
+    val colors = Paper.colors
+    Text(
+        words.uppercase(),
+        style = CreditStyle.copy(fontWeight = if (chosen) FontWeight.SemiBold else FontWeight.Normal),
+        color = when {
+            chosen -> colors.ink
+            pending -> colors.faint
+            else -> colors.muted
+        },
+        textAlign = TextAlign.Center,
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 44.dp)
+            .clickable(role = Role.Button, onClick = onClick)
+            .semantics {
+                contentDescription = words
+                selected = chosen
+            }
+            .wrapContentHeight()
+            .padding(horizontal = PageMargin, vertical = 6.dp),
+    )
+}
+
+/**
+ * Fades the top edge once the column has rolled past it, the way credits leave a screen. The foot needs no fade of
+ * its own: the column runs on under the dock, which fades it into the paper.
+ */
+private fun Modifier.fadingTop(scroll: ScrollState): Modifier = this
     .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
     .drawWithContent {
         drawContent()
-        val fade = FadeHeight.toPx()
         if (scroll.value > 0) {
+            val fade = FadeHeight.toPx()
             drawRect(
                 Brush.verticalGradient(0f to Color.Transparent, 1f to Color.Black, endY = fade),
-                size = Size(size.width, fade),
-                blendMode = BlendMode.DstIn,
-            )
-        }
-        if (scroll.value < scroll.maxValue) {
-            drawRect(
-                Brush.verticalGradient(
-                    0f to Color.Black,
-                    1f to Color.Transparent,
-                    startY = size.height - fade,
-                    endY = size.height,
-                ),
-                topLeft = Offset(0f, size.height - fade),
                 size = Size(size.width, fade),
                 blendMode = BlendMode.DstIn,
             )
@@ -295,8 +361,8 @@ internal val Seed.Kind.ownLabel: Int
         Seed.Kind.Place -> R.string.seeded_own_place
     }
 
-private val SentenceStyle: TextStyle
-    @Composable get() = Paper.type.body.copy(fontSize = 32.sp, lineHeight = 1.3.em)
+@Composable
+private fun sentenceStyle(size: TextUnit): TextStyle = Paper.type.body.copy(fontSize = size, lineHeight = 1.3.em)
 
 private val CreditStyle: TextStyle
     @Composable get() = Paper.type.caption.copy(fontSize = 13.sp, letterSpacing = 0.16.em, lineHeight = 1.35.em)
@@ -304,7 +370,13 @@ private val CreditStyle: TextStyle
 /** The gap between words, as a share of the type size: a serif's word space. */
 private const val SPACE_EM = 0.26f
 private val EmptySlotWidth = 76.dp
-private val CreditsHeight = 228.dp
+
+/** The sentence's sizes, largest first: it takes the first that keeps within its share of the page. */
+private val SentenceSizes = listOf(32.sp, 28.sp, 24.sp, 21.sp)
+
+/** The most of the page the genre and sentence may take, so the words under them always have room to roll. */
+private const val HEAD_SHARE = 0.5f
+private val PageMargin = 32.dp
 private val FadeHeight = 48.dp
 private val SlotShape = RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp)
 private val Dash = PathEffect.dashPathEffect(floatArrayOf(10f, 7f))

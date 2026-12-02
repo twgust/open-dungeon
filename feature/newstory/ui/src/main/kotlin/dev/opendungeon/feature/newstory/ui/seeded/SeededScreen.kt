@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
@@ -112,22 +111,25 @@ fun SeededScreen(
 @Composable
 private fun ColumnScope.StepPage(state: SeededState, onIntent: (SeededIntent) -> Unit) {
     ProgressLine(progress = state.progress)
-    Row(
-        Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        GhostIconButton(PaperIcons.Back, stringResource(R.string.wizard_back), onClick = {
-            onIntent(SeededIntent.Back)
-        })
+    // The shelf is the seed step's only setting, so it sits in the top bar rather than taking rows of the page.
+    Box(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 12.dp)) {
+        GhostIconButton(
+            PaperIcons.Back,
+            stringResource(R.string.wizard_back),
+            onClick = { onIntent(SeededIntent.Back) },
+            modifier = Modifier.align(Alignment.CenterStart),
+        )
+        (state.body as? SeededBody.Seed)?.let { body ->
+            ShelfMenu(
+                body.shelves,
+                onPick = { onIntent(SeededIntent.PickShelf(it)) },
+                modifier = Modifier.align(Alignment.Center),
+            )
+        }
     }
     StepTransition(state = state, stepOf = SeededState::step, modifier = Modifier.weight(1f)) { shown ->
         Box(Modifier.fillMaxSize()) {
-            Column(Modifier.fillMaxSize()) {
-                (shown.body as? SeededBody.Seed)?.let { body ->
-                    ShelfRow(body.shelves, onPick = { onIntent(SeededIntent.PickShelf(it)) })
-                }
-                Stage(shown, onIntent, Modifier.weight(1f))
-            }
+            Stage(shown, onIntent, Modifier.fillMaxSize())
             Dock(shown, onIntent, Modifier.align(Alignment.BottomCenter))
         }
     }
@@ -136,23 +138,46 @@ private fun ColumnScope.StepPage(state: SeededState, onIntent: (SeededIntent) ->
     }
 }
 
+/**
+ * The step's body. The seed holds its sentence still and rolls only the words for its blank; the later steps are
+ * read top to bottom, so the whole page scrolls. Either way the page runs on under the dock with room to clear it.
+ */
 @Composable
 private fun Stage(state: SeededState, onIntent: (SeededIntent) -> Unit, modifier: Modifier = Modifier) {
+    val writer: @Composable () -> Unit = {
+        state.writer?.let { ModelLineText(it, onChoose = { onIntent(SeededIntent.ChooseModel) }) }
+    }
+    when (val body = state.body) {
+        is SeededBody.Seed -> SeedBody(
+            body,
+            onIntent,
+            modifier = modifier.padding(top = state.step.topPadding),
+            footer = writer,
+        )
+        is SeededBody.People -> ReadingStage(state.step, writer, modifier) { PeopleBody(body, onIntent) }
+        is SeededBody.Limits -> ReadingStage(state.step, writer, modifier) { SeededLimitsBody(body, onIntent) }
+        is SeededBody.Making -> ReadingStage(state.step, writer, modifier) { MakingBody(body) }
+    }
+}
+
+/** A step read from the top down: the whole page scrolls, ending in the writer and the room for the dock. */
+@Composable
+private fun ReadingStage(
+    step: SeededStep,
+    writer: @Composable () -> Unit,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit,
+) {
     Column(
         modifier = modifier
             .fillMaxWidth()
             .verticalScroll(rememberScrollState())
-            .padding(start = 32.dp, end = 32.dp, top = state.step.topPadding),
+            .padding(start = 32.dp, end = 32.dp, top = step.topPadding),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(18.dp),
     ) {
-        when (val body = state.body) {
-            is SeededBody.Seed -> SeedBody(body, onIntent)
-            is SeededBody.People -> PeopleBody(body, onIntent)
-            is SeededBody.Limits -> SeededLimitsBody(body, onIntent)
-            is SeededBody.Making -> MakingBody(body)
-        }
-        state.writer?.let { ModelLineText(it, onChoose = { onIntent(SeededIntent.ChooseModel) }) }
+        content()
+        writer()
         FloatingDockRoom()
     }
 }
