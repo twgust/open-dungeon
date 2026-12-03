@@ -4,6 +4,7 @@ import dev.opendungeon.core.model.Outcome
 import dev.opendungeon.domain.cover.Cover
 import dev.opendungeon.domain.cover.CoverRepository
 import dev.opendungeon.domain.drafting.NameUntitledStories
+import dev.opendungeon.domain.story.PlantSeeds
 import dev.opendungeon.domain.story.Story
 import dev.opendungeon.domain.story.StoryId
 import dev.opendungeon.domain.story.StoryRepository
@@ -47,6 +48,7 @@ internal class DefaultLibrary(
     private val scope: CoroutineScope,
     private val stories: StoryRepository,
     nameUntitled: NameUntitledStories,
+    plantSeeds: PlantSeeds,
     private val covers: CoverRepository,
     private val undoWindow: Duration = UNDO_WINDOW,
 ) : Library {
@@ -97,6 +99,8 @@ internal class DefaultLibrary(
             }
             .launchIn(scope)
         scope.launch { nameUntitled() }
+        // The stories the app ships join the list once; a failure only leaves them for the next library.
+        scope.launch { plantSeeds() }
     }
 
     override fun edit(story: StoryId) {
@@ -254,7 +258,9 @@ internal class DefaultLibrary(
 public class DefaultLibraryFactory(
     private val stories: StoryRepository,
     private val nameUntitled: NameUntitledStories,
+    private val plantSeeds: PlantSeeds,
     private val covers: CoverRepository,
 ) : Library.Factory {
-    override fun create(scope: CoroutineScope): Library = DefaultLibrary(scope, stories, nameUntitled, covers)
+    override fun create(scope: CoroutineScope): Library =
+        DefaultLibrary(scope, stories, nameUntitled, plantSeeds, covers)
 }

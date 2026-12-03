@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.StateFlow
  *
  * Every verb shows its effect at once. If a change cannot be kept, the state goes back to how it was and
  * [failures] says why. While the library is open, untitled stories are named in the background.
+ * The stories the app ships are added as it opens, once per phone: one the player deletes stays deleted.
  * Deleting puts a story in the trash, which is emptied the next time a library opens.
  */
 public interface Library {
