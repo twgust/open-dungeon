@@ -23,7 +23,7 @@ internal object VoicePrompt {
         val view = cue.perspective
         val name = view.self.name ?: view.self.role ?: SOMEONE
         return listOf(
-            ChatMessage.System(Instructions.after(system(name), view.world.instructions)),
+            ChatMessage.System(system(name)),
             ChatMessage.User(
                 buildString {
                     world(view.world)

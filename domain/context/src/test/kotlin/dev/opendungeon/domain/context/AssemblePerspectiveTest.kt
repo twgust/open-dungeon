@@ -281,7 +281,7 @@ class AssemblePerspectiveTest {
 
             val helgas = assemble(story, Speaker.Person(helga.id), setOf(helga.id))
 
-            assertEquals("Keep it warm.", helgas.world.instructions)
+            assertEquals(story.setup.limits, helgas.world.limits)
             assertTrue(helgas.lore.isEmpty())
             ledgers.reread(
                 id,

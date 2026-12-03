@@ -22,6 +22,7 @@ import dev.opendungeon.domain.ledger.StoryTime
 import dev.opendungeon.domain.ledger.testing.InMemoryLedgers
 import dev.opendungeon.domain.story.Beat
 import dev.opendungeon.domain.story.BeatId
+import dev.opendungeon.domain.story.BuiltInPresets
 import dev.opendungeon.domain.story.Character
 import dev.opendungeon.domain.story.CharacterId
 import dev.opendungeon.domain.story.Hearers
@@ -308,6 +309,12 @@ class VoicedWriteBeatTest {
     }
 
     @Test
+    fun `the player's instructions are the narrator's whole system prompt`() {
+        assertEquals("Answer in haiku.", BeatPrompt.narrator("Answer in haiku."))
+        assertEquals(BuiltInPresets.DEFAULT_INSTRUCTIONS.text, BeatPrompt.narrator(""))
+    }
+
+    @Test
     fun `the narrator is told who is in the scene, and whom the turn names answers it`() = runTest {
         val stage = Stage(
             narrator = listOf(said("The street is quiet.")),
@@ -317,7 +324,7 @@ class VoicedWriteBeatTest {
         val done = assertIs<WritingProgress.Written>(written(stage, ask = narrated).last())
 
         val prompt = stage.narrated.single().messages
-        assertEquals(BeatPrompt.VOICED, prompt.first().text)
+        assertEquals(BuiltInPresets.DEFAULT_INSTRUCTIONS.text, prompt.first().text, "a story with no instructions")
         assertTrue("In the scene with you now: Helga Berg." in prompt.user())
         assertEquals(
             listOf(
