@@ -66,7 +66,7 @@ internal class AssistantTools(private val ids: IdGenerator) {
             "Propose changes to the story's setup, which the narrator follows from the next beat on. Fields left " +
                 "out stay as they are; an empty string clears one.",
             listOf(
-                optional(INSTRUCTIONS, "How the story is written: the narrator's standing rules, whole."),
+                optional(INSTRUCTIONS, "The narrator's whole system prompt: how the story is written and told, whole."),
                 optional(ESSENTIALS, "What is always true of the story: its world, premise and what matters, whole."),
                 optional(OWN_LIMITS, "The player's own limits on what the story shows, in their words."),
             ),

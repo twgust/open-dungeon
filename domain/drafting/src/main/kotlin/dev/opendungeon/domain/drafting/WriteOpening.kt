@@ -68,7 +68,7 @@ public class DefaultWriteOpening(private val generator: TextGenerator, guide: Na
 internal class OpeningPrompt(private val guide: NamingGuide) {
 
     fun messages(draft: StoryDraft): List<ChatMessage> = listOf(
-        ChatMessage.System(Instructions.after(SYSTEM, draft.instructions)),
+        ChatMessage.System(SYSTEM),
         ChatMessage.User(
             buildString {
                 append(StoryBrief.of(draft))

@@ -128,8 +128,8 @@ public data class StorySetup(
     public fun withoutLore(id: LoreId): StorySetup = copy(lore = lore.filterNot { it.id == id })
 
     public companion object {
-        /** Longest AI instructions: a page of standing rules, read ahead of every beat. */
-        public const val MAX_INSTRUCTIONS_LENGTH: Int = 4_000
+        /** Longest AI instructions: the narrator's whole system prompt, with room to add to the app's. */
+        public const val MAX_INSTRUCTIONS_LENGTH: Int = 12_000
 
         /** Longest plot essentials: what is always true, read with every beat; cards hold the rest. */
         public const val MAX_ESSENTIALS_LENGTH: Int = 4_000

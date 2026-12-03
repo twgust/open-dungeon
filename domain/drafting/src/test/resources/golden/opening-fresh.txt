@@ -5,9 +5,6 @@ Never decide what the player does, says, thinks or feels: "you" says nothing in 
 The author may give a note: follow it, but never mention it or quote it.
 Answer with the story text alone: plain prose, no title, no headings, no preamble, no list of choices.
 
-The author's instructions for how this story is written:
-Write in second person, present tense. Keep scenes short and let the player act.
-
 ## user
 Plot essentials:
 Gothic, salt-punk: a heist in a salt-war border town.

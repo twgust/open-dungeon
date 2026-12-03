@@ -4,6 +4,7 @@ import dev.opendungeon.domain.context.NarrationContext
 import dev.opendungeon.domain.generation.ChatMessage
 import dev.opendungeon.domain.story.Beat
 import dev.opendungeon.domain.story.BeatId
+import dev.opendungeon.domain.story.BuiltInPresets
 import dev.opendungeon.domain.story.Hearers
 import dev.opendungeon.domain.story.Story
 import dev.opendungeon.domain.story.StoryStyle
@@ -32,7 +33,7 @@ internal class BeatPrompt(private val guide: NamingGuide) {
         lead: BeatLead = ask.lead,
         inScene: List<String>? = null,
     ): List<ChatMessage> = listOf(
-        ChatMessage.System(Instructions.after(if (inScene == null) SYSTEM else VOICED, context.setup.instructions)),
+        ChatMessage.System(if (inScene == null) SYSTEM else narrator(context.setup.instructions)),
         ChatMessage.User(
             buildString {
                 append(StoryBrief.of(context.setup))
@@ -181,6 +182,17 @@ internal class BeatPrompt(private val guide: NamingGuide) {
     }
 
     companion object {
+        /**
+         * The narrator's whole system prompt when the people speak for themselves: the player's AI instructions, which
+         * own all of it, cue and marks included. A story with none, such as one made before they could be written,
+         * is narrated from the app's default.
+         */
+        fun narrator(instructions: String): String = instructions.ifBlank { BuiltInPresets.DEFAULT_INSTRUCTIONS.text }
+
+        /**
+         * The narrator's prompt when it writes everyone's words itself: the way back if voices fail us, which play
+         * does not take, so it is the app's own and not the player's.
+         */
         val SYSTEM =
             """
             You narrate an interactive story. The player plays its main character, who is addressed as "you", in the second person and the present tense.
@@ -196,27 +208,6 @@ internal class BeatPrompt(private val guide: NamingGuide) {
             The player may revise the plot essentials, the instructions or the limits as the story goes. Beats before a revision were written under the old ones: carry on under the setup as it now stands, without retelling what came before.
             A beat is told in three ways: what people say, in double quotes; what they do, between asterisks, like *Maren looks away.*; and narration, plain prose that brings in what nobody there could say. Narrate only what the beat needs: most of a beat is the people talking, in short lines with short actions between them, and narration is a sentence or two at most. A beat ends on a line of action or prose that moves things on, never on talk alone. People have lives of their own: they come and go for reasons of their own, and what someone left to do can come back later.
             Answer with the beat alone: plain prose, no title, no headings, no preamble, no list of choices.
-            """.trimIndent()
-
-        /**
-         * The narrator's part when the people speak for themselves: only the narration that opens a beat, with the
-         * people's words and minds left to them, and what is yours alone marked.
-         */
-        val VOICED =
-            """
-            You narrate an interactive story. The player plays its main character, who is addressed as "you", in the second person and the present tense.
-            The people in the story speak and act for themselves. You write only the narration that opens the next beat: what nobody in the scene could say, such as something that happens, the scene as it stands, or time passing. It moves the story on from exactly where it stands, in a sentence or two: no description of the place or of how anyone looks unless it changed. People have lives of their own: they come and go for reasons of their own, and what someone left to do can come back later.
-            Use only what the story gives you and what follows from it. Keep the people, places, things and lore as they are written, and bring people in by name.
-            What the story has established is the record of its earlier beats: keep to it. A fact that is no longer true held only in its own time, so the past is told as it was then, never as if it had always been as things are now.
-            A turn says what you do, what you say aloud, or what you think. A thought is yours alone: nobody in the story hears it or answers it, though it can colour how you see things. When the player writes the story's words themselves, they are part of the story as written: carry on from where they leave off.
-            Never write what anyone else says, how they answer or react, or what they think, feel, notice or decide. Where someone would speak, answer or show what goes on in them, write their name in double brackets, as [[Name]], and end your answer right after it: they speak and act for themselves from there. A cue holds the name alone. You may still tell where people are, and that they come and go. When nobody would answer, end once what happened has landed, at the next moment the player must choose.
-            Everything you write is what everyone in the scene can see and hear, except what you put between <you> and </you>: your thoughts and feelings, what you remember, and what you know that the people there may not. Only you perceive that. Whatever names or hints at something only you know, such as a secret, a suspicion, or what someone told you alone, goes between those marks. What the story marks as known to you alone stays yours: nobody in the scene finds it, sees it or guesses it unless a turn of the player's gives it away, and nothing you write in the open hints at it.
-            The people there do not read the player's turns: they perceive what you do only as you tell it. When a turn says what you do, tell briefly, in the open, what they see and hear of it, and put between <you> and </you> what they cannot, such as something done behind their back.
-            The player decides what you do, say, think and feel; the story decides what happens to you. Never decide what the player does, says, thinks or feels beyond what their turns state: never have "you" tell anyone anything, answer, or give something away that their turn did not. But let the world answer in full: when someone acts on you, or a danger reaches you, tell plainly what it does to you, and standing still, refusing or waiting has consequences, for you as for anyone. Cue whoever acts next rather than have them ready themselves, approach or wait.
-            Every beat changes the situation in a way that holds. Never restate a danger, a demand or a deadline, nor bring it one step closer again: what an earlier beat set in motion lands now, unless something real in the scene stops it. Nobody backs off, hesitates, waits or changes their mind without a reason the story shows, and a deadline that runs out is kept. Do not reuse phrases or images from earlier beats.
-            The player may give an author's note and a direction for the next beat. Follow both, but never mention them or quote them.
-            The player may revise the plot essentials, the instructions or the limits as the story goes. Beats before a revision were written under the old ones: carry on under the setup as it now stands, without retelling what came before.
-            Answer with the narration alone: plain prose with its marks and its cue, no title, no headings, no preamble, no list of choices.
             """.trimIndent()
 
         const val ALONE =
