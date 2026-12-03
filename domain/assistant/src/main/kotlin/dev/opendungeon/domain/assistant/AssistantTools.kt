@@ -7,12 +7,14 @@ import dev.opendungeon.domain.generation.ToolParameterType
 import dev.opendungeon.domain.generation.ToolSpec
 import dev.opendungeon.domain.story.Character
 import dev.opendungeon.domain.story.CharacterId
+import dev.opendungeon.domain.story.ContentLimits
 import dev.opendungeon.domain.story.IdGenerator
 import dev.opendungeon.domain.story.LoreCard
 import dev.opendungeon.domain.story.LoreId
 import dev.opendungeon.domain.story.LoreKind
 import dev.opendungeon.domain.story.SetupRevision
 import dev.opendungeon.domain.story.Story
+import dev.opendungeon.domain.story.StorySetup
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonNull
@@ -64,9 +66,8 @@ internal class AssistantTools(private val ids: IdGenerator) {
             "Propose changes to the story's setup, which the narrator follows from the next beat on. Fields left " +
                 "out stay as they are; an empty string clears one.",
             listOf(
-                optional(PREMISE, "What the story is about, in a few sentences."),
-                optional(TONE, "How it feels: its mood and register."),
-                optional(SETTING, "Where and when it takes place."),
+                optional(INSTRUCTIONS, "How the story is written: the narrator's standing rules, whole."),
+                optional(ESSENTIALS, "What is always true of the story: its world, premise and what matters, whole."),
                 optional(OWN_LIMITS, "The player's own limits on what the story shows, in their words."),
             ),
         ),
@@ -137,11 +138,10 @@ internal class AssistantTools(private val ids: IdGenerator) {
 
     private fun reviseSetup(args: JsonObject, before: SetupRevision): Outcome<Change, String> {
         val after = SetupRevision(
-            premise = args.text(PREMISE)?.cut(Story.MAX_SETUP_LENGTH) ?: before.premise,
-            tone = args.text(TONE)?.cut(Story.MAX_SETUP_LENGTH) ?: before.tone,
-            setting = args.text(SETTING)?.cut(Story.MAX_SETUP_LENGTH) ?: before.setting,
+            instructions = args.text(INSTRUCTIONS)?.let(StorySetup::instructions) ?: before.instructions,
+            essentials = args.text(ESSENTIALS)?.let(StorySetup::essentials) ?: before.essentials,
             limits = before.limits.copy(
-                note = args.text(OWN_LIMITS)?.let { it.cut(Story.MAX_SETUP_LENGTH).ifEmpty { null } }
+                note = args.text(OWN_LIMITS)?.let { it.cut(ContentLimits.MAX_NOTE_LENGTH).ifEmpty { null } }
                     ?: before.limits.note,
             ),
         )
@@ -218,9 +218,8 @@ internal class AssistantTools(private val ids: IdGenerator) {
         private const val KIND = "kind"
         private const val NAME = "name"
         private const val DESCRIPTION = "description"
-        private const val PREMISE = "premise"
-        private const val TONE = "tone"
-        private const val SETTING = "setting"
+        private const val INSTRUCTIONS = "instructions"
+        private const val ESSENTIALS = "essentials"
         private const val OWN_LIMITS = "own_limits"
         private const val BEAT = "beat"
         private const val TEXT = "text"

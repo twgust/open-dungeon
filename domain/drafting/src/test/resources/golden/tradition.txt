@@ -7,7 +7,8 @@ An invented world of swords and old magic is named in whichever medieval traditi
 Choose the open tradition only when none of the others fits.
 
 ## user
-Story: A slice of life story, twisted by a heist, starring a disgraced smuggler, told tenderly, set in a call centre in Leeds.
+Plot essentials:
+A slice of life in a call centre in Leeds.
 
 The player's character, addressed as "you":
 - Role: a disgraced smuggler

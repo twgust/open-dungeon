@@ -3,14 +3,11 @@ package dev.opendungeon.domain.drafting
 import dev.opendungeon.core.model.DataError
 import dev.opendungeon.domain.generation.GenerationError
 import dev.opendungeon.domain.generation.TextEvent
-import dev.opendungeon.domain.story.CastMember
 import dev.opendungeon.domain.story.Character
 import dev.opendungeon.domain.story.CharacterId
-import dev.opendungeon.domain.story.DefaultSentenceBuilder
 import dev.opendungeon.domain.story.DraftId
 import dev.opendungeon.domain.story.Feature
 import dev.opendungeon.domain.story.Habit
-import dev.opendungeon.domain.story.Phrase
 import dev.opendungeon.domain.story.Secret
 import dev.opendungeon.domain.story.StoryDraft
 import dev.opendungeon.domain.story.Voice
@@ -23,32 +20,22 @@ import kotlin.test.assertFalse
 class WriteOpeningTest {
 
     private fun opening(vararg events: TextEvent) = ScriptedTextGenerator(events.toList()).let { generator ->
-        generator to DefaultWriteOpening(generator, BundledNamingGuide(), DefaultSentenceBuilder())
+        generator to DefaultWriteOpening(generator, BundledNamingGuide())
     }
 
     private val done = TextEvent.Completed(usage = null, cutOff = false)
 
     private val castDraft = fullDraft.copy(
-        premise = Phrase.Own("You owe the salt-wardens a cargo you sank."),
         cast = listOf(
-            CastMember(
-                Character(
-                    id = CharacterId("maren"),
-                    role = "reliquary keeper",
-                    name = "Maren Kask",
-                    features = listOf(Feature("ink-stained fingers"), Feature("a coat two winters too thin")),
-                    wants = "To buy back the relic her brother sold",
-                    habits = listOf(Habit("counts the coins twice", "when she is lying")),
-                    voice = Voice(examples = listOf("Saints don't haggle. I do.")),
-                    secret = Secret.Sealed("She forged the relic herself"),
-                ),
-                CastMember.Origin.Offered,
-                inStory = true,
-            ),
-            CastMember(
-                Character(id = CharacterId("ilse"), name = "Ilse Brandt", secret = Secret.Sealed("Informer")),
-                CastMember.Origin.Offered,
-                inStory = false,
+            Character(
+                id = CharacterId("maren"),
+                role = "reliquary keeper",
+                name = "Maren Kask",
+                features = listOf(Feature("ink-stained fingers"), Feature("a coat two winters too thin")),
+                wants = "To buy back the relic her brother sold",
+                habits = listOf(Habit("counts the coins twice", "when she is lying")),
+                voice = Voice(examples = listOf("Saints don't haggle. I do.")),
+                secret = Secret.Sealed("She forged the relic herself"),
             ),
         ),
     )
@@ -70,36 +57,6 @@ class WriteOpeningTest {
                 WritingProgress.Written("Rain falls."),
             ),
             write(castDraft, drafter).toList(),
-        )
-    }
-
-    @Test
-    fun `a continuation is led by the space that joins it to the player's text`() = runTest {
-        val (_, write) = opening(TextEvent.Delta("Maren is late."), done)
-
-        assertEquals(
-            WritingProgress.Written(" Maren is late."),
-            write(castDraft.copy(opening = "You wait."), drafter).toList().last(),
-        )
-    }
-
-    @Test
-    fun `text that already ends in whitespace needs no space added`() = runTest {
-        val (_, write) = opening(TextEvent.Delta(" Maren is late."), done)
-
-        assertEquals(
-            WritingProgress.Written("Maren is late."),
-            write(castDraft.copy(opening = "You wait.\n"), drafter).toList().last(),
-        )
-    }
-
-    @Test
-    fun `a model that starts a new paragraph gets one`() = runTest {
-        val (_, write) = opening(TextEvent.Delta("\nMaren is late."), done)
-
-        assertEquals(
-            WritingProgress.Written("\n\nMaren is late."),
-            write(castDraft.copy(opening = "You wait."), drafter).toList().last(),
         )
     }
 
@@ -137,33 +94,24 @@ class WriteOpeningTest {
     }
 
     @Test
-    fun `no secret reaches the prompt, and nobody left out of the story does`() {
-        val prompt = OpeningPrompt(StoryBrief(DefaultSentenceBuilder()), BundledNamingGuide())
+    fun `no secret reaches the prompt`() {
+        val prompt = OpeningPrompt(BundledNamingGuide())
             .messages(castDraft)
             .transcript()
 
         assertFalse("forged" in prompt)
-        assertFalse("Ilse" in prompt)
     }
 
     @Test
     fun `the prompt for a fresh opening`() {
-        val prompt = OpeningPrompt(StoryBrief(DefaultSentenceBuilder()), BundledNamingGuide())
+        val prompt = OpeningPrompt(BundledNamingGuide())
 
         assertGolden("opening-fresh", prompt.messages(castDraft).transcript())
     }
 
     @Test
-    fun `the prompt for continuing the player's text`() {
-        val prompt = OpeningPrompt(StoryBrief(DefaultSentenceBuilder()), BundledNamingGuide())
-        val draft = castDraft.copy(opening = "You wait under the tannery awning. The rain has not stopped in three")
-
-        assertGolden("opening-continue", prompt.messages(draft).transcript())
-    }
-
-    @Test
-    fun `the prompt for a bare draft says only what was chosen`() {
-        val prompt = OpeningPrompt(StoryBrief(DefaultSentenceBuilder()), BundledNamingGuide())
+    fun `the prompt for a bare draft says only what was set up`() {
+        val prompt = OpeningPrompt(BundledNamingGuide())
 
         assertGolden("opening-bare", prompt.messages(StoryDraft(DraftId("bare"))).transcript())
     }

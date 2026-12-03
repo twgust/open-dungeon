@@ -1,13 +1,11 @@
 plugins {
     alias(libs.plugins.opendungeon.jvm.library)
     alias(libs.plugins.opendungeon.metro)
-    alias(libs.plugins.kotlin.serialization)
 }
 
-// The wizard's rules, with no Android in reach: the UI module can only call what StoryWizard exposes.
+// Setting a story up, with no Android in reach: the UI module can only call what StoryStart exposes.
 dependencies {
     api(projects.domain.drafting)
-    implementation(libs.kotlinx.serialization.json)
 
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.turbine)

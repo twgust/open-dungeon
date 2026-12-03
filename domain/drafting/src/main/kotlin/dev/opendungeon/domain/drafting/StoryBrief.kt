@@ -1,27 +1,23 @@
 package dev.opendungeon.domain.drafting
 
 import dev.opendungeon.domain.story.Character
-import dev.opendungeon.domain.story.CreationStep
 import dev.opendungeon.domain.story.Habit
-import dev.opendungeon.domain.story.SentenceBuilder
 import dev.opendungeon.domain.story.StoryChoices
 
 /**
- * The story so far, as every drafting prompt describes it to the model: the sentence, the player's
- * character and the limits. Only what the player chose goes in, so a prompt never invents a fact the
- * draft does not hold.
+ * The story as every drafting prompt describes it to the model: its plot essentials, the player's character and the
+ * limits. Only what the player set up goes in, so a prompt never invents a fact the story does not hold.
  */
-internal class StoryBrief(private val sentences: SentenceBuilder) {
+internal object StoryBrief {
 
-    fun of(choices: StoryChoices, withPremise: Boolean): String = buildString {
-        append("Story: ")
-        append(sentences.story(choices, before = CreationStep.Premise, ending = SentenceBuilder.Ending.Period).text)
+    fun of(choices: StoryChoices): String = buildString {
+        if (choices.essentials.isNotEmpty()) append("Plot essentials:\n").append(choices.essentials).append("\n\n")
         choices.protagonist?.let { you ->
-            append("\n\nThe player's character, addressed as \"you\":")
+            append("The player's character, addressed as \"you\":")
             you.lines(withName = true).forEach { (label, text) -> append("\n- $label: $text") }
+            append("\n\n")
         }
-        if (withPremise) choices.premise?.let { append("\n\nPremise: ${it.text}") }
-        append("\n\nLimits:")
+        append("Limits:")
         LimitsInstructions.of(choices.limits).forEach { append("\n- $it") }
     }
 }

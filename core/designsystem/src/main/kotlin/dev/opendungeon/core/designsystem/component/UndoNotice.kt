@@ -24,10 +24,10 @@ import dev.opendungeon.core.designsystem.Paper
 /**
  * What was just removed, and the way to bring it back: "Story deleted. Undo". Shown while [message] is not `null`;
  * the last message stays in place as it fades out. Every removal in the app offers its undo this way, so none of
- * them needs to ask first.
+ * them needs to ask first. A notice with no [undo] only says what happened.
  */
 @Composable
-public fun UndoNotice(message: String?, undo: String, onUndo: () -> Unit, modifier: Modifier = Modifier) {
+public fun UndoNotice(message: String?, undo: String?, onUndo: () -> Unit, modifier: Modifier = Modifier) {
     var shown by remember { mutableStateOf(message.orEmpty()) }
     if (message != null) shown = message
     AnimatedVisibility(
@@ -45,7 +45,7 @@ public fun UndoNotice(message: String?, undo: String, onUndo: () -> Unit, modifi
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f, fill = false).padding(start = 4.dp, end = 2.dp),
             )
-            GhostTextButton(undo, onClick = onUndo, emphasised = true)
+            undo?.let { GhostTextButton(it, onClick = onUndo, emphasised = true) }
         }
     }
 }

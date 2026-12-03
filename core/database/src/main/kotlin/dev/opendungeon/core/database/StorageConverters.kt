@@ -4,7 +4,6 @@ import androidx.room.TypeConverter
 import dev.opendungeon.core.database.model.TuningColumns
 import dev.opendungeon.core.database.play.TellingColumns
 import dev.opendungeon.core.database.story.CardColumns
-import dev.opendungeon.core.database.story.PhraseColumns
 import kotlinx.serialization.json.Json
 
 /** Short lists and a tuning are stored as JSON text: they are always read whole and never queried into. */
@@ -15,12 +14,6 @@ internal class StorageConverters {
 
     @TypeConverter
     fun jsonToStrings(text: String): List<String> = json.decodeFromString(text)
-
-    @TypeConverter
-    fun phrasesToJson(values: List<PhraseColumns>): String = json.encodeToString(values)
-
-    @TypeConverter
-    fun jsonToPhrases(text: String): List<PhraseColumns> = json.decodeFromString(text)
 
     @TypeConverter
     fun cardToJson(card: CardColumns?): String? = card?.let(json::encodeToString)

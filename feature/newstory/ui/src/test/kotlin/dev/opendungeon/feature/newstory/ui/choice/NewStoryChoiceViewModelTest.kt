@@ -15,7 +15,6 @@ import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertNull
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class NewStoryChoiceViewModelTest {
@@ -31,7 +30,7 @@ class NewStoryChoiceViewModelTest {
         }
     }
 
-    private val sketch = DraftSketch(listOf("Noir"), premise = "A drowned bell rings.")
+    private val sketch = DraftSketch("A drowned bell rings.", listOf("Maren"))
 
     @BeforeEach
     fun setUp() = Dispatchers.setMain(UnconfinedTestDispatcher())
@@ -40,9 +39,9 @@ class NewStoryChoiceViewModelTest {
     fun tearDown() = Dispatchers.resetMain()
 
     @Test
-    fun `a draft left half made is offered back before the paths`() {
+    fun `a draft left half set up is offered back first`() {
         val viewModel = NewStoryChoiceViewModel(FixedPaths(sketch))
-        assertEquals(ChoiceStage.Reading, viewModel.state.value.stage, "neither question shows before it is known")
+        assertEquals(ChoiceStage.Reading, viewModel.state.value.stage, "nothing shows before it is known")
 
         viewModel.onIntent(ChoiceIntent.Open)
 
@@ -50,12 +49,13 @@ class NewStoryChoiceViewModelTest {
     }
 
     @Test
-    fun `with no draft, the paths show at once`() {
+    fun `with no draft, setting up opens at once`() = runTest {
         val viewModel = NewStoryChoiceViewModel(FixedPaths(draft = null))
 
-        viewModel.onIntent(ChoiceIntent.Open)
-
-        assertEquals(ChoiceStage.Paths, viewModel.state.value.stage)
+        viewModel.effects.test {
+            viewModel.onIntent(ChoiceIntent.Open)
+            assertEquals(ChoiceEffect.OpenStart, awaitItem())
+        }
     }
 
     @Test
@@ -65,43 +65,23 @@ class NewStoryChoiceViewModelTest {
 
         viewModel.effects.test {
             viewModel.onIntent(ChoiceIntent.ResumeDraft)
-            assertEquals(ChoiceEffect.OpenCustom, awaitItem())
+            assertEquals(ChoiceEffect.OpenStart, awaitItem())
         }
     }
 
     @Test
-    fun `starting anew lets the draft go and offers the paths`() {
-        val paths = FixedPaths(sketch)
+    fun `starting anew lets the draft go, and stays when it cannot`() = runTest {
+        val paths = FixedPaths(sketch, discards = Outcome.Failure(StorageError.Full))
         val viewModel = NewStoryChoiceViewModel(paths)
         viewModel.onIntent(ChoiceIntent.Open)
 
         viewModel.onIntent(ChoiceIntent.StartNew)
-
-        assertEquals(ChoiceStage.Paths, viewModel.state.value.stage)
-        assertNull(paths.draft)
-    }
-
-    @Test
-    fun `a draft that cannot be let go stays offered, saying so`() {
-        val viewModel = NewStoryChoiceViewModel(FixedPaths(sketch, discards = Outcome.Failure(StorageError.Full)))
-        viewModel.onIntent(ChoiceIntent.Open)
-
-        viewModel.onIntent(ChoiceIntent.StartNew)
-
         assertEquals(ChoiceStage.Resume(sketch, failed = true), viewModel.state.value.stage)
-    }
 
-    @Test
-    fun `each choice becomes its navigation`() = runTest {
-        val viewModel = NewStoryChoiceViewModel(FixedPaths(draft = null))
-
+        paths.discards = Outcome.Success(Unit)
         viewModel.effects.test {
-            viewModel.onIntent(ChoiceIntent.Seeded)
-            assertEquals(ChoiceEffect.OpenSeeded, awaitItem())
-            viewModel.onIntent(ChoiceIntent.Custom)
-            assertEquals(ChoiceEffect.OpenCustom, awaitItem())
-            viewModel.onIntent(ChoiceIntent.Back)
-            assertEquals(ChoiceEffect.Leave, awaitItem())
+            viewModel.onIntent(ChoiceIntent.StartNew)
+            assertEquals(ChoiceEffect.OpenStart, awaitItem())
         }
     }
 }

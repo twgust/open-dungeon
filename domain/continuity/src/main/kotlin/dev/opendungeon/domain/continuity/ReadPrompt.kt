@@ -22,10 +22,12 @@ internal object ReadPrompt {
 
     private fun ask(frame: ReadingFrame): String = buildString {
         val setup = frame.story.setup
-        append("The story's setup:")
-        setup.premise?.let { append("\nPremise: ").append(it.text) }
-        setup.setting?.let { append("\nSetting: ").append(it.text) }
-        append("\n\n\"You\" (you) is the player's character")
+        if (setup.essentials.isNotEmpty()) {
+            append(
+                "The story's plot essentials:\n",
+            ).append(setup.essentials).append("\n\n")
+        }
+        append("\"You\" (you) is the player's character")
         setup.protagonist?.let { append(", ").append(person(it, frame)) }
         append(".")
         append("\n\nThe cast, by handle:")

@@ -13,10 +13,8 @@ import dev.opendungeon.domain.openrouter.testing.aiModel
 import dev.opendungeon.domain.story.Character
 import dev.opendungeon.domain.story.CharacterId
 import dev.opendungeon.domain.story.ContentLimits
-import dev.opendungeon.domain.story.DefaultSentenceBuilder
 import dev.opendungeon.domain.story.DraftId
 import dev.opendungeon.domain.story.IdGenerator
-import dev.opendungeon.domain.story.Phrase
 import dev.opendungeon.domain.story.StoryDraft
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.asFlow
@@ -82,7 +80,7 @@ internal class FixedPrepareNaming(private val naming: Naming = englishNaming) : 
 
 /** The real name guard over [generator], with the bundled lists. */
 internal fun fitNames(generator: StructuredGenerator): FitNames =
-    DefaultFitNames(generator, nameRules, BundledNamingGuide(), DefaultSentenceBuilder())
+    DefaultFitNames(generator, nameRules, BundledNamingGuide())
 
 internal class CountingIds(private val prefix: String) : IdGenerator {
     private var next = 0
@@ -92,11 +90,12 @@ internal class CountingIds(private val prefix: String) : IdGenerator {
 
 internal val drafter = DraftingModel(aiModel("acme/storyteller"), Tuning(temperature = 0.9))
 
-/** A draft with every step before the premise filled, the way a player leaves it. */
+/** A draft with every part filled, the way a player leaves it. */
 internal val fullDraft = StoryDraft(
     id = DraftId("draft-7"),
-    genres = listOf(Phrase.Offered("Gothic"), Phrase.Own("salt-punk")),
-    twist = Phrase.Offered("a heist"),
+    instructions = "Write in second person, present tense. Keep scenes short and let the player act.",
+    authorsNote = "Tender, with salt in the air.",
+    essentials = "Gothic, salt-punk: a heist in a salt-war border town.\nYou were thrown out of the smugglers' guild.",
     protagonist = Character(
         id = CharacterId("you"),
         role = "a disgraced smuggler",
@@ -104,8 +103,6 @@ internal val fullDraft = StoryDraft(
         flaw = "Lies easily",
         goodAt = "Picking locks",
     ),
-    tone = Phrase.Offered("tenderly"),
-    setting = Phrase.Offered("a salt-war border town"),
     limits = ContentLimits(
         ContentLimits.Desire.AllTheWay,
         ContentLimits.Violence.Offstage,

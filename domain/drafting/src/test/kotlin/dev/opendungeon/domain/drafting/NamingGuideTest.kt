@@ -1,7 +1,6 @@
 package dev.opendungeon.domain.drafting
 
 import dev.opendungeon.domain.story.DraftId
-import dev.opendungeon.domain.story.Phrase
 import dev.opendungeon.domain.story.StoryDraft
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -12,12 +11,12 @@ class NamingGuideTest {
 
     private val guide = BundledNamingGuide()
 
-    private fun notesFor(vararg genres: Phrase): List<String> =
-        guide.of(StoryDraft(id = DraftId("d"), genres = genres.toList()))
+    private fun notesFor(essentials: String): List<String> =
+        guide.of(StoryDraft(id = DraftId("d"), essentials = essentials))
 
     @Test
     fun `a slice of life names people the way everyday life does`() {
-        val notes = notesFor(Phrase.Offered("Slice of life"))
+        val notes = notesFor("A slice of life at a bakery.")
 
         assertEquals(BundledNames.file.always, notes.first())
         assertEquals(3, notes.size)
@@ -36,15 +35,15 @@ class NamingGuideTest {
     }
 
     @Test
-    fun `the player's own words find a style when they name a genre the guide knows`() {
-        val notes = notesFor(Phrase.Own("cosy slice of life with ghosts"))
+    fun `a genre is found anywhere in the essentials, as the player wrote it`() {
+        val notes = notesFor("Ghosts haunt a cosy Slice of Life.\nThe baker is one of them.")
 
-        assertTrue(notes[1].startsWith("cosy slice of life with ghosts: Ordinary names"), notes[1])
+        assertTrue(notes[1].startsWith("Slice of life: Ordinary names"), notes[1])
     }
 
     @Test
     fun `a genre the guide does not know leaves only the rule every story follows`() {
-        assertEquals(listOf(BundledNames.file.always), notesFor(Phrase.Own("salt-punk")))
+        assertEquals(listOf(BundledNames.file.always), notesFor("Salt-punk smugglers on the border."))
     }
 
     @Test
@@ -57,9 +56,9 @@ class NamingGuideTest {
 
     @Test
     fun `two genres of one style share a line, and two of different styles get one each`() {
-        assertEquals(3, notesFor(Phrase.Offered("Comedy"), Phrase.Offered("Romance")).size)
-        assertTrue(notesFor(Phrase.Offered("Comedy"), Phrase.Offered("Romance"))[1].startsWith("Comedy and Romance: "))
-        assertEquals(4, notesFor(Phrase.Offered("Noir"), Phrase.Offered("Space opera")).size)
+        assertEquals(3, notesFor("A comedy, and a romance.").size)
+        assertTrue(notesFor("A comedy, and a romance.")[1].startsWith("Comedy and romance: "))
+        assertEquals(4, notesFor("Noir in a space opera.").size)
     }
 
     @Test

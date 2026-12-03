@@ -1,8 +1,7 @@
 package dev.opendungeon.data.story
 
-import dev.opendungeon.core.database.story.PhraseColumns
 import dev.opendungeon.domain.story.ContentLimits
-import dev.opendungeon.domain.story.Phrase
+import dev.opendungeon.domain.story.LoreKind
 import dev.opendungeon.domain.story.Secret
 
 /*
@@ -11,10 +10,7 @@ import dev.opendungeon.domain.story.Secret
  * the safest reading.
  */
 
-internal fun Phrase.toColumns() = PhraseColumns(text = text, own = this is Phrase.Own)
-
 /** Blank own words cannot be built, so a blank stored phrase is read back as an offered one. */
-internal fun PhraseColumns.toPhrase(): Phrase = if (own && text.isNotBlank()) Phrase.Own(text) else Phrase.Offered(text)
 
 internal val ContentLimits.Desire.storageName: String
     get() = when (this) {
@@ -57,3 +53,14 @@ internal fun secretOf(kind: String, text: String?): Secret =
     text?.let { if (kind == KNOWN_SECRET) Secret.Known(it) else Secret.Sealed(it) } ?: Secret.None
 
 private const val KNOWN_SECRET = "known"
+
+internal val LoreKind.storageName: String
+    get() = when (this) {
+        LoreKind.Place -> "place"
+        LoreKind.Thing -> "thing"
+        LoreKind.Group -> "group"
+        LoreKind.Lore -> "lore"
+    }
+
+internal fun loreKindOf(name: String): LoreKind =
+    LoreKind.entries.firstOrNull { it.storageName == name } ?: LoreKind.Lore

@@ -130,6 +130,49 @@ class StoryMigrationTest {
         }
     }
 
+    @Test
+    fun `the wizard's choices become each story's and draft's plot essentials, and only people in the story stay`() {
+        helper.createDatabase(NAME, 10).use { db ->
+            db.execSQL(
+                "INSERT INTO story (id, genres, tone_text, tone_own, setting_text, setting_own, premise_text, " +
+                    "premise_own, limit_desire, limit_violence, unsent_turn, author_note, updated_at) VALUES ('s', " +
+                    "'[{\"text\":\"gothic\",\"own\":false}]', 'in a hush', 0, 'a salt town', 1, " +
+                    "'You owe the wardens.', 1, 'close', 'felt', '', 'Keep it short.', 7)",
+            )
+            db.execSQL(
+                "INSERT INTO story_draft (id, step, genres, limit_desire, limit_violence, opening) " +
+                    "VALUES ('d', 'cast', '[]', 'close', 'felt', 'Rain falls.')",
+            )
+            db.execSQL(
+                "INSERT INTO draft_character (id, draft_id, slot, position, in_story, name, personality, " +
+                    "secret_kind) VALUES ('kept', 'd', 'cast', 0, 1, 'Maren', '[]', 'none'), " +
+                    "('passed', 'd', 'cast', 1, 0, 'Ilse', '[]', 'none'), " +
+                    "('you', 'd', 'protagonist', 0, 1, 'Pip', '[]', 'none')",
+            )
+        }
+
+        helper.runMigrationsAndValidate(NAME, 11, true).close()
+        helper.runMigrationsAndValidate(NAME, 12, true).use { db ->
+            db.query("SELECT instructions, essentials, author_note FROM story").use { rows ->
+                rows.moveToFirst()
+                assertEquals("", rows.getString(0), "a story begun before instructions reads on as it was written")
+                assertEquals(
+                    "Genre: gothic\nTone: in a hush\nSetting: a salt town\n\nYou owe the wardens.",
+                    rows.getString(1),
+                )
+                assertEquals("Keep it short.", rows.getString(2))
+            }
+            db.query("SELECT instructions, author_note, essentials FROM story_draft").use { rows ->
+                rows.moveToFirst()
+                assertEquals(listOf("", "", ""), listOf(rows.getString(0), rows.getString(1), rows.getString(2)))
+            }
+            db.query("SELECT id FROM draft_character ORDER BY id").use { rows ->
+                val ids = buildList { while (rows.moveToNext()) add(rows.getString(0)) }
+                assertEquals(listOf("kept", "you"), ids)
+            }
+        }
+    }
+
     private companion object {
         const val NAME = "story-migration-test.db"
     }

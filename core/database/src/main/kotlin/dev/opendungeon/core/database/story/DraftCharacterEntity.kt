@@ -28,9 +28,6 @@ public data class DraftCharacterEntity(
     val slot: String,
     /** Order within the slot. */
     val position: Int,
-    /** Cast only: whether the app offered them or the player wrote them. */
-    val origin: String?,
-    @ColumnInfo(name = "in_story") val inStory: Boolean,
     val role: String?,
     val name: String?,
     val age: String?,

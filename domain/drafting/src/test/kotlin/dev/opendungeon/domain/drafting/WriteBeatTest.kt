@@ -26,12 +26,10 @@ import dev.opendungeon.domain.story.Beat
 import dev.opendungeon.domain.story.BeatId
 import dev.opendungeon.domain.story.Character
 import dev.opendungeon.domain.story.CharacterId
-import dev.opendungeon.domain.story.DefaultSentenceBuilder
 import dev.opendungeon.domain.story.Habit
 import dev.opendungeon.domain.story.LoreCard
 import dev.opendungeon.domain.story.LoreId
 import dev.opendungeon.domain.story.LoreKind
-import dev.opendungeon.domain.story.Phrase
 import dev.opendungeon.domain.story.Property
 import dev.opendungeon.domain.story.Secret
 import dev.opendungeon.domain.story.Story
@@ -63,7 +61,6 @@ class WriteBeatTest {
             DefaultSpeakInCharacter(generator, CheckLine.None),
             DefaultChooseResponders(),
             BundledNamingGuide(),
-            DefaultSentenceBuilder(),
             Voicing.Narrator,
         )
     }
@@ -92,10 +89,8 @@ class WriteBeatTest {
     private val story = Story(
         id = StoryId("story-3"),
         setup = StorySetup(
-            genres = listOf(Phrase.Offered("Gothic")),
-            twist = Phrase.Offered("a heist"),
-            setting = Phrase.Offered("a salt-war border town"),
-            premise = Phrase.Own("You owe the salt-wardens a cargo you sank."),
+            instructions = "Write in second person, present tense.",
+            essentials = "Gothic: a heist in a salt-war border town.\nYou owe the salt-wardens a cargo you sank.",
             cast = listOf(maren),
         ),
         beats = listOf(
@@ -105,7 +100,7 @@ class WriteBeatTest {
         ),
     )
 
-    private val prompt = BeatPrompt(StoryBrief(DefaultSentenceBuilder()), BundledNamingGuide())
+    private val prompt = BeatPrompt(BundledNamingGuide())
 
     /** The prompt's transcript for [ask] on [story], with the context [ledgers] give it. */
     private suspend fun prompted(story: Story, ask: BeatAsk, ledgers: InMemoryLedgers = InMemoryLedgers()): String {
@@ -207,7 +202,6 @@ class WriteBeatTest {
             DefaultSpeakInCharacter(endless, CheckLine.None),
             DefaultChooseResponders(),
             BundledNamingGuide(),
-            DefaultSentenceBuilder(),
             Voicing.Narrator,
         )
 

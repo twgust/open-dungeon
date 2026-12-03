@@ -6,7 +6,6 @@ import dev.opendungeon.domain.generation.ChatMessage
 import dev.opendungeon.domain.generation.TextEvent
 import dev.opendungeon.domain.generation.TextGenerator
 import dev.opendungeon.domain.generation.TextRequest
-import dev.opendungeon.domain.story.SentenceBuilder
 import dev.opendungeon.domain.story.Story
 import dev.opendungeon.domain.story.StoryId
 import dev.opendungeon.domain.story.StoryRepository
@@ -37,10 +36,9 @@ public class DefaultNameStory(
     private val stories: StoryRepository,
     private val drafting: ResolveDraftingModel,
     private val generator: TextGenerator,
-    sentences: SentenceBuilder,
 ) : NameStory {
 
-    private val prompt = TitlePrompt(StoryBrief(sentences))
+    private val prompt = TitlePrompt
 
     override suspend fun invoke(id: StoryId): Outcome<Unit, NamingError> {
         val story = when (val read = stories.story(id)) {
@@ -112,13 +110,13 @@ internal object Titles {
 }
 
 /** The instructions and the ask for a story's title. */
-internal class TitlePrompt(private val brief: StoryBrief) {
+internal object TitlePrompt {
 
     fun messages(story: Story): List<ChatMessage> = listOf(
         ChatMessage.System(SYSTEM),
         ChatMessage.User(
             buildString {
-                append(brief.of(story.setup, withPremise = true))
+                append(StoryBrief.of(story.setup))
                 append("\n\nHow it begins:\n")
                 append(story.beats.first().text.take(MAX_OPENING))
                 append("\n\nName the story.")
@@ -126,14 +124,12 @@ internal class TitlePrompt(private val brief: StoryBrief) {
         ),
     )
 
-    private companion object {
-        /** The start of the opening says enough; the rest only costs tokens. */
-        const val MAX_OPENING = 2_000
+    /** The start of the opening says enough; the rest only costs tokens. */
+    private const val MAX_OPENING = 2_000
 
-        val SYSTEM =
-            """
-            You name interactive stories. Write a title for the story you are given: two to five words that fit its genre and tone and promise what it is about, without giving away anything that has not happened yet.
-            Answer with the title alone, on one line: no quotation marks, no subtitle, no preamble.
-            """.trimIndent()
-    }
+    private val SYSTEM =
+        """
+        You name interactive stories. Write a title for the story you are given: two to five words that fit its genre and tone and promise what it is about, without giving away anything that has not happened yet.
+        Answer with the title alone, on one line: no quotation marks, no subtitle, no preamble.
+        """.trimIndent()
 }

@@ -33,7 +33,7 @@ public data class Story(
      */
     val spent: BigDecimal = BigDecimal.ZERO,
     /**
-     * The beat after which the player last revised the story's premise, tone, setting or limits; `null` while they
+     * The beat after which the player last revised the story's instructions, plot essentials or limits; `null` while they
      * never did, or that beat is gone. Beats up to it were written under the setup as it was then.
      */
     val revisedAfter: BeatId? = null,
@@ -44,27 +44,16 @@ public data class Story(
     }
 
     /**
-     * This story with its premise, tone, setting and limits as [revision] has them, marked as revised after its last
-     * beat; unchanged when the revision changes nothing. Blank words leave a choice out.
+     * This story with its AI instructions, plot essentials and limits as [revision] has them, marked as revised after
+     * its last beat; unchanged when the revision changes nothing.
      */
     public fun revised(revision: SetupRevision): Story {
         val after = setup.copy(
-            premise = revision.premise.asPhrase(setup.premise),
-            tone = revision.tone.asPhrase(setup.tone),
-            setting = revision.setting.asPhrase(setup.setting),
+            instructions = StorySetup.instructions(revision.instructions),
+            essentials = StorySetup.essentials(revision.essentials),
             limits = revision.limits.copy(note = revision.limits.note?.trim()?.takeIf(String::isNotEmpty)),
         )
         return if (after == setup) this else copy(setup = after, revisedAfter = beats.last().id)
-    }
-
-    /** These words as a phrase: [before] when they are its words, the player's own otherwise, none when blank. */
-    private fun String.asPhrase(before: Phrase?): Phrase? {
-        val words = trim().take(MAX_SETUP_LENGTH)
-        return when {
-            words.isEmpty() -> null
-            words == before?.text -> before
-            else -> Phrase.Own(words)
-        }
     }
 
     /** This story having spent [cost] more, when OpenRouter said what it cost. */
@@ -80,51 +69,44 @@ public data class Story(
         /** Longest direction, or reason for a retry: pointers, not a script. */
         public const val MAX_NOTE_LENGTH: Int = 1_000
 
-        /** Longest premise, tone or setting as the player revises it: a paragraph, not a treatment. */
-        public const val MAX_SETUP_LENGTH: Int = 1_000
-
         /** Longest title: one line in the library, with room for a long name. */
         public const val MAX_TITLE_LENGTH: Int = 60
     }
 }
 
 /**
- * The choices the player can revise once a story is under way, as they typed them: blank words leave a choice out.
- * Its people are changed on their cards instead.
+ * What the player can revise once a story is under way, as they typed it. Its people and lore are changed on their
+ * cards instead, and its author's note with its style.
  */
-public data class SetupRevision(
-    val premise: String,
-    val tone: String,
-    val setting: String,
-    val limits: ContentLimits,
-) {
+public data class SetupRevision(val instructions: String, val essentials: String, val limits: ContentLimits) {
     public companion object {
-        /** [setup]'s revisable choices as they stand, to revise from. */
-        public fun of(setup: StorySetup): SetupRevision = SetupRevision(
-            premise = setup.premise?.text.orEmpty(),
-            tone = setup.tone?.text.orEmpty(),
-            setting = setup.setting?.text.orEmpty(),
-            limits = setup.limits,
-        )
+        /** [setup]'s revisable parts as they stand, to revise from. */
+        public fun of(setup: StorySetup): SetupRevision =
+            SetupRevision(setup.instructions, setup.essentials, setup.limits)
     }
 }
 
 /**
- * What the player chose for a story when it began; its premise, tone, setting and limits can be revised since. Only
- * the people in the story are kept.
+ * What a story is told from, as the player set it up: the AI instructions the narrator follows, the plot essentials
+ * every beat is given, the limits, and the cards for its people and lore. The instructions, essentials and limits can
+ * be revised since; the cards are edited in place.
  */
 public data class StorySetup(
-    override val genres: List<Phrase> = emptyList(),
-    override val twist: Phrase? = null,
+    /** How the story is to be written, in the player's words: sent with every beat, ahead of everything else. */
+    override val instructions: String = "",
+    /** What is always true of the story, in the player's words: its world, its premise, what matters throughout. */
+    override val essentials: String = "",
     override val protagonist: Character? = null,
-    override val tone: Phrase? = null,
-    override val setting: Phrase? = null,
     override val limits: ContentLimits = ContentLimits(),
-    override val premise: Phrase? = null,
     val cast: List<Character> = emptyList(),
     /** The places, things, groups and lore the player keeps cards for, in the order added. */
-    val lore: List<LoreCard> = emptyList(),
+    override val lore: List<LoreCard> = emptyList(),
 ) : StoryChoices {
+    init {
+        require(instructions == instructions(instructions)) { "Instructions are kept trimmed and within length" }
+        require(essentials == essentials(essentials)) { "Essentials are kept trimmed and within length" }
+    }
+
     override val castInStory: List<Character> get() = cast
 
     /** Everyone in the story: the protagonist first, then the cast. */
@@ -140,27 +122,29 @@ public data class StorySetup(
     }
 
     /** [card] in place of the card with its id, or added after the others when there is none. */
-    public fun withLore(card: LoreCard): StorySetup = copy(
-        lore = if (lore.any { it.id == card.id }) lore.map { if (it.id == card.id) card else it } else lore + card,
-    )
+    public fun withLore(card: LoreCard): StorySetup = copy(lore = lore.withCard(card))
 
     /** Without the card [id]; unchanged when there is none. */
     public fun withoutLore(id: LoreId): StorySetup = copy(lore = lore.filterNot { it.id == id })
 
     public companion object {
-        /** The choices [draft] holds, with the people left out of the story dropped. */
-        public fun of(draft: StoryDraft): StorySetup = StorySetup(
-            genres = draft.genres,
-            twist = draft.twist,
-            protagonist = draft.protagonist,
-            tone = draft.tone,
-            setting = draft.setting,
-            limits = draft.limits,
-            premise = draft.premise,
-            cast = draft.castInStory,
-        )
+        /** Longest AI instructions: a page of standing rules, read ahead of every beat. */
+        public const val MAX_INSTRUCTIONS_LENGTH: Int = 4_000
+
+        /** Longest plot essentials: what is always true, read with every beat; cards hold the rest. */
+        public const val MAX_ESSENTIALS_LENGTH: Int = 4_000
+
+        /** [text] as instructions keep it: trimmed and cut to length. */
+        public fun instructions(text: String): String = text.trim().take(MAX_INSTRUCTIONS_LENGTH).trimEnd()
+
+        /** [text] as essentials keep it: trimmed and cut to length. */
+        public fun essentials(text: String): String = text.trim().take(MAX_ESSENTIALS_LENGTH).trimEnd()
     }
 }
+
+/** [card] in place of the card with its id, or added after the others when there is none. */
+internal fun List<LoreCard>.withCard(card: LoreCard): List<LoreCard> =
+    if (any { it.id == card.id }) map { if (it.id == card.id) card else it } else this + card
 
 /**
  * One passage of the story, set apart from the next on the page. [mode] says how a turn is meant; other beats keep

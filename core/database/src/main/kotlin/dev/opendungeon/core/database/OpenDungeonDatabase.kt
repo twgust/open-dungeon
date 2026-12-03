@@ -19,7 +19,10 @@ import dev.opendungeon.core.database.play.StoryCharacterEntity
 import dev.opendungeon.core.database.play.StoryDao
 import dev.opendungeon.core.database.play.StoryEntity
 import dev.opendungeon.core.database.play.StoryLoreEntity
+import dev.opendungeon.core.database.preset.PresetDao
+import dev.opendungeon.core.database.preset.PresetEntity
 import dev.opendungeon.core.database.story.DraftCharacterEntity
+import dev.opendungeon.core.database.story.DraftLoreEntity
 import dev.opendungeon.core.database.story.StoryDraftDao
 import dev.opendungeon.core.database.story.StoryDraftEntity
 import dev.opendungeon.core.database.sync.SyncMarkDao
@@ -47,8 +50,10 @@ import dev.opendungeon.core.database.sync.SyncMarkEntity
         BeatEntity::class,
         LedgerOpEntity::class,
         SyncMarkEntity::class,
+        DraftLoreEntity::class,
+        PresetEntity::class,
     ],
-    version = 10,
+    version = 12,
     exportSchema = true,
     autoMigrations = [
         // 2 adds the model catalog, the chosen model and tunings: new tables only.
@@ -75,6 +80,11 @@ import dev.opendungeon.core.database.sync.SyncMarkEntity
         AutoMigration(from = 8, to = 9),
         // 10 drops whom the unsent turn is said to alone: see [WhisperMigration].
         AutoMigration(from = 9, to = 10, spec = WhisperMigration::class),
+        // 11 sets stories up from four parts: see [PartsMigration]. It adds the player's own presets and each
+        // draft's lore cards as new tables.
+        AutoMigration(from = 10, to = 11, spec = PartsMigration::class),
+        // 12 drops the creation wizard's choices: see [WizardMigration].
+        AutoMigration(from = 11, to = 12, spec = WizardMigration::class),
     ],
 )
 @TypeConverters(StorageConverters::class)
@@ -92,6 +102,8 @@ public abstract class OpenDungeonDatabase : RoomDatabase() {
     public abstract fun ledgerDao(): LedgerDao
 
     public abstract fun syncMarkDao(): SyncMarkDao
+
+    public abstract fun presetDao(): PresetDao
 
     public companion object {
         public const val FILE_NAME: String = "open-dungeon.db"

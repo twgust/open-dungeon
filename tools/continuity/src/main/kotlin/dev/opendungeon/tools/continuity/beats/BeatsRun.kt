@@ -16,7 +16,6 @@ import dev.opendungeon.domain.drafting.WritingProgress
 import dev.opendungeon.domain.generation.ChatMessage
 import dev.opendungeon.domain.generation.StructuredGenerator
 import dev.opendungeon.domain.generation.TextGenerator
-import dev.opendungeon.domain.story.DefaultSentenceBuilder
 import dev.opendungeon.domain.story.Hearers
 import dev.opendungeon.domain.story.Speaker
 import dev.opendungeon.domain.story.Story
@@ -127,7 +126,6 @@ internal class DefaultBeatsRun(
             ),
             DefaultChooseResponders(),
             BundledNamingGuide(),
-            DefaultSentenceBuilder(),
             voicing,
         )
         val story = scenario.at(probe, action, mode)

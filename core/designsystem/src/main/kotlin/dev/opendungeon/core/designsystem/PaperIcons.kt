@@ -75,6 +75,14 @@ public object PaperIcons {
         lineTo(13.8f, 6.5f)
     }
 
+    /** A plus, for adding one more of what a list holds. */
+    public val Plus: ImageVector = stroked("Plus") {
+        moveTo(12f, 5f)
+        lineTo(12f, 19f)
+        moveTo(5f, 12f)
+        lineTo(19f, 12f)
+    }
+
     public val Close: ImageVector = stroked("Close") {
         moveTo(18f, 6f)
         lineTo(6f, 18f)

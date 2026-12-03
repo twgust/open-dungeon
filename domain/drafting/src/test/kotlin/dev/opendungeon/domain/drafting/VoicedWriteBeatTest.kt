@@ -24,9 +24,7 @@ import dev.opendungeon.domain.story.Beat
 import dev.opendungeon.domain.story.BeatId
 import dev.opendungeon.domain.story.Character
 import dev.opendungeon.domain.story.CharacterId
-import dev.opendungeon.domain.story.DefaultSentenceBuilder
 import dev.opendungeon.domain.story.Hearers
-import dev.opendungeon.domain.story.Phrase
 import dev.opendungeon.domain.story.Secret
 import dev.opendungeon.domain.story.Speaker
 import dev.opendungeon.domain.story.Story
@@ -100,10 +98,9 @@ class VoicedWriteBeatTest {
     private val story = Story(
         id = id,
         setup = StorySetup(
-            genres = listOf(Phrase.Offered("Slice of life")),
+            essentials = "A slice of life on a quiet street.\n" +
+                "Alex woke up a girl after stealing from a fortune-teller.",
             protagonist = you,
-            premise = Phrase.Own("Alex woke up a girl after stealing from a fortune-teller"),
-            setting = Phrase.Own("a quiet street"),
             cast = listOf(helga, pip),
         ),
         beats = listOf(
@@ -163,7 +160,6 @@ class VoicedWriteBeatTest {
         DefaultSpeakInCharacter(stage, check),
         DefaultChooseResponders(),
         BundledNamingGuide(),
-        DefaultSentenceBuilder(),
         Voicing.EachPerson,
     )
 

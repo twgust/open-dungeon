@@ -7,7 +7,6 @@ import dev.opendungeon.domain.story.Character
 import dev.opendungeon.domain.story.CharacterId
 import dev.opendungeon.domain.story.ContentLimits
 import dev.opendungeon.domain.story.LoreCard
-import dev.opendungeon.domain.story.Phrase
 import dev.opendungeon.domain.story.Speaker
 import dev.opendungeon.domain.story.Told
 import dev.opendungeon.domain.story.TurnMode
@@ -47,13 +46,12 @@ public data class Perspective(
     /** A secret, and whether the player's character knows it too. */
     public data class Secret(val text: String, val sharedWithYou: Boolean)
 
-    /** The setting, tone and limits of the story, which everyone in it lives under. */
-    public data class World(
-        val genres: List<Phrase>,
-        val tone: Phrase?,
-        val setting: Phrase?,
-        val limits: ContentLimits,
-    )
+    /**
+     * How the story is written and how far it may go, which every part of it follows: the player's AI instructions,
+     * their author's note and the limits. The plot essentials are not among them: they are the narrator's, and may
+     * hold what this person was never told.
+     */
+    public data class World(val instructions: String, val note: String?, val limits: ContentLimits)
 
     /**
      * Someone they can see: by name and role, how they look, and the properties of theirs they know, as they know

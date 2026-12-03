@@ -1,7 +1,6 @@
 package dev.opendungeon.domain.drafting
 
 import dev.opendungeon.core.model.Outcome
-import dev.opendungeon.domain.story.CastMember
 import dev.opendungeon.domain.story.StoryDraft
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
@@ -33,8 +32,7 @@ public class DefaultPrepareNaming(private val resolve: ResolveNameTradition, pri
 }
 
 /** Every name already in [this], the player's character's included. */
-internal fun StoryDraft.names(): List<String> =
-    cast.map(CastMember::character).plus(listOfNotNull(protagonist)).mapNotNull { it.name }
+internal fun StoryDraft.names(): List<String> = people.mapNotNull { it.name }
 
 /**
  * The names section of a prompt that writes people: the rule every story follows, then the names on offer

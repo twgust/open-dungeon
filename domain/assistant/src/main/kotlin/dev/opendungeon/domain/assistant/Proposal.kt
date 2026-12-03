@@ -27,7 +27,7 @@ public enum class StoryPart {
     /** Things, groups and what is known of the world. */
     Lore,
 
-    /** Premise, tone, setting and the story's own limits. */
+    /** AI instructions, plot essentials and the story's own limits. */
     Setup,
     Beats,
 }
@@ -66,9 +66,8 @@ public enum class DiffField {
     Habit,
     Kind,
     Description,
-    Premise,
-    Tone,
-    Setting,
+    Instructions,
+    Essentials,
     OwnLimits,
     Text,
 }
@@ -132,9 +131,8 @@ private fun Change.diff(): List<DiffLine> = when (this) {
     is Change.EditLore -> after.lines(before)
     is Change.RemoveLore -> listOf(DiffLine(DiffField.Name, card.name, null))
     is Change.ReviseSetup -> listOf(
-        DiffLine(DiffField.Premise, before.premise, after.premise),
-        DiffLine(DiffField.Tone, before.tone, after.tone),
-        DiffLine(DiffField.Setting, before.setting, after.setting),
+        DiffLine(DiffField.Instructions, before.instructions, after.instructions),
+        DiffLine(DiffField.Essentials, before.essentials, after.essentials),
         DiffLine(DiffField.OwnLimits, before.limits.note, after.limits.note),
     ).changed()
     is Change.RewriteBeat -> listOf(DiffLine(DiffField.Text, before, after))

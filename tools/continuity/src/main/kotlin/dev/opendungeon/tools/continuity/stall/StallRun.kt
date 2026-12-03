@@ -23,7 +23,6 @@ import dev.opendungeon.domain.ledger.Source
 import dev.opendungeon.domain.ledger.withNewcomers
 import dev.opendungeon.domain.story.Beat
 import dev.opendungeon.domain.story.BeatId
-import dev.opendungeon.domain.story.DefaultSentenceBuilder
 import dev.opendungeon.domain.story.Hearers
 import dev.opendungeon.domain.story.IdGenerator
 import dev.opendungeon.domain.story.Speaker
@@ -197,7 +196,6 @@ internal class DefaultStallRun(
         DefaultSpeakInCharacter(recording, CheckLine.None),
         DefaultChooseResponders(),
         BundledNamingGuide(),
-        DefaultSentenceBuilder(),
         voicing,
     )
 

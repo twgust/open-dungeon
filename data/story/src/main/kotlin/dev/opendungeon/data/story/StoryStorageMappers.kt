@@ -20,7 +20,6 @@ import dev.opendungeon.domain.story.Hearers
 import dev.opendungeon.domain.story.LoreCard
 import dev.opendungeon.domain.story.LoreId
 import dev.opendungeon.domain.story.LoreKind
-import dev.opendungeon.domain.story.Phrase
 import dev.opendungeon.domain.story.Secret
 import dev.opendungeon.domain.story.Speaker
 import dev.opendungeon.domain.story.Story
@@ -49,43 +48,13 @@ internal fun Story.toStored(updatedAt: Long): StoredStory = StoredStory(
     lore = setup.lore.mapIndexed { index, card -> card.toEntity(id, position = index) },
 )
 
-internal fun LoreCard.toEntity(story: StoryId, position: Int) = StoryLoreEntity(
-    id = id.value,
-    storyId = story.value,
-    position = position,
-    kind = kind.storageName,
-    name = name,
-    description = description,
-)
-
-/** A card whose name was blanked outside the app cannot be built, so it is left out rather than fail the story. */
-private fun StoryLoreEntity.toCard(): LoreCard? = name.takeIf(String::isNotBlank)?.let {
-    LoreCard(
-        id = LoreId(id),
-        kind = LoreKind.entries.firstOrNull { kind -> kind.storageName == this.kind } ?: LoreKind.Lore,
-        name = it,
-        description = description?.takeIf(String::isNotBlank),
-    )
-}
-
-private val LoreKind.storageName: String
-    get() = when (this) {
-        LoreKind.Place -> "place"
-        LoreKind.Thing -> "thing"
-        LoreKind.Group -> "group"
-        LoreKind.Lore -> "lore"
-    }
-
 internal fun Story.toEntity(updatedAt: Long): StoryEntity {
     val progress = toProgress(updatedAt)
     return StoryEntity(
         id = id.value,
         title = title,
-        genres = setup.genres.map { it.toColumns() },
-        twist = setup.twist?.toColumns(),
-        tone = setup.tone?.toColumns(),
-        setting = setup.setting?.toColumns(),
-        premise = setup.premise?.toColumns(),
+        instructions = setup.instructions,
+        essentials = setup.essentials,
         limitDesire = setup.limits.desire.storageName,
         limitViolence = setup.limits.violence.storageName,
         limitNote = setup.limits.note,
@@ -106,17 +75,32 @@ internal fun Story.toEntity(updatedAt: Long): StoryEntity {
     )
 }
 
+internal fun LoreCard.toEntity(story: StoryId, position: Int) = StoryLoreEntity(
+    id = id.value,
+    storyId = story.value,
+    position = position,
+    kind = kind.storageName,
+    name = name,
+    description = description,
+)
+
+/** A card whose name was blanked outside the app cannot be built, so it is left out rather than fail the story. */
+private fun StoryLoreEntity.toCard(): LoreCard? = name.takeIf(String::isNotBlank)?.let {
+    LoreCard(
+        id = LoreId(id),
+        kind = loreKindOf(this.kind),
+        name = it,
+        description = description?.takeIf(String::isNotBlank),
+    )
+}
+
 /** What a save writes of the story's row: see [StoryProgress]. */
 internal fun Story.toProgress(updatedAt: Long): StoryProgress {
     val composer = unsent.composer
     return StoryProgress(
         id = id.value,
-        premiseText = setup.premise?.text,
-        premiseOwn = setup.premise?.let { it is Phrase.Own },
-        toneText = setup.tone?.text,
-        toneOwn = setup.tone?.let { it is Phrase.Own },
-        settingText = setup.setting?.text,
-        settingOwn = setup.setting?.let { it is Phrase.Own },
+        instructions = setup.instructions,
+        essentials = setup.essentials,
         limitDesire = setup.limits.desire.storageName,
         limitViolence = setup.limits.violence.storageName,
         limitNote = setup.limits.note,
@@ -140,7 +124,6 @@ internal fun Story.toProgress(updatedAt: Long): StoryProgress {
 internal fun StoryListing.toSummary() = StorySummary(
     id = StoryId(id),
     title = title?.takeIf(String::isNotBlank),
-    genres = genres.map { it.toPhrase() },
     playedAt = Instant.fromEpochMilliseconds(updatedAt),
 )
 
@@ -200,17 +183,14 @@ internal fun StoredStory.toDomain(): Story? {
         id = StoryId(story.id),
         title = story.title?.takeIf(String::isNotBlank),
         setup = StorySetup(
-            genres = story.genres.map { it.toPhrase() },
-            twist = story.twist?.toPhrase(),
+            instructions = StorySetup.instructions(story.instructions),
+            essentials = StorySetup.essentials(story.essentials),
             protagonist = bySlot[StorySlot.PROTAGONIST]?.firstOrNull()?.toCharacter(),
-            tone = story.tone?.toPhrase(),
-            setting = story.setting?.toPhrase(),
             limits = ContentLimits(
                 desire = desireOf(story.limitDesire),
                 violence = violenceOf(story.limitViolence),
                 note = story.limitNote,
             ),
-            premise = story.premise?.toPhrase(),
             cast = bySlot[StorySlot.CAST].orEmpty().map { it.toCharacter() },
             lore = lore.sortedBy(StoryLoreEntity::position).mapNotNull { it.toCard() },
         ),
