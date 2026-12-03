@@ -26,10 +26,10 @@ public interface CastSeed {
      * own words about each, or `null` to leave them to the model; [counterpart] is how the sentence names
      * the other person, such as "your grandmother".
      *
-     * The player's character has no secret; the other person has a [Secret.Sealed] one. Neither keeps a
-     * worn name the player did not write themselves: see [ReplaceWornNames]. Fails with
-     * [DraftingError.Unusable] when the model left either without a name, or with a worn one it could not
-     * replace.
+     * The player's character has no secret; the other person has a [Secret.Sealed] one. Both are named
+     * from the story's naming tradition, unless the player wrote the name themselves: see [PrepareNaming]
+     * and [FitNames]. Fails with [DraftingError.Unusable] when the model left either without a name, or
+     * with one that could not be made to fit.
      */
     public suspend operator fun invoke(
         draft: StoryDraft,
@@ -48,12 +48,13 @@ public data class SeedCast(val you: Character, val them: Character)
 public class DefaultCastSeed(
     private val generator: StructuredGenerator,
     private val ids: IdGenerator,
-    private val replaceWornNames: ReplaceWornNames,
+    private val prepareNaming: PrepareNaming,
+    private val fitNames: FitNames,
     guide: NamingGuide,
     sentences: SentenceBuilder,
 ) : CastSeed {
 
-    private val prompt = SeedCastPrompt(StoryBrief(sentences), guide)
+    private val prompt = SeedCastPrompt(StoryBrief(sentences), NamingNotes(guide))
 
     override suspend fun invoke(
         draft: StoryDraft,
@@ -64,9 +65,13 @@ public class DefaultCastSeed(
     ): Outcome<SeedCast, DraftingError> {
         val aboutYou = you?.takeIf(String::isNotBlank)
         val aboutThem = them?.takeIf(String::isNotBlank)
+        val naming = when (val prepared = prepareNaming(draft, model)) {
+            is Outcome.Failure -> return prepared
+            is Outcome.Success -> prepared.value
+        }
         val request = StructuredRequest(
             model = model.model,
-            messages = prompt.messages(draft, counterpart, aboutYou, aboutThem),
+            messages = prompt.messages(draft, naming, counterpart, aboutYou, aboutThem),
             serializer = SeedCastPayload.serializer(),
             descriptions = SeedCastPayload.DESCRIPTIONS,
             examples = listOf(SeedCastPayload.EXAMPLE),
@@ -80,7 +85,7 @@ public class DefaultCastSeed(
         val player = payload.you.toCharacter(secret = false) ?: return Outcome.Failure(DraftingError.Unusable)
         val other = payload.them.toCharacter(secret = true) ?: return Outcome.Failure(DraftingError.Unusable)
         val playerWords = listOfNotNull(aboutYou, aboutThem)
-        return when (val named = replaceWornNames(listOf(player, other), draft, model, playerWords)) {
+        return when (val named = fitNames(listOf(player, other), draft, naming, model, playerWords)) {
             is Outcome.Failure -> named
             is Outcome.Success -> Outcome.Success(SeedCast(you = named.value.first(), them = named.value.last()))
         }
@@ -95,15 +100,21 @@ public class DefaultCastSeed(
 }
 
 /** The instructions and the ask for a seeded story's two people. */
-internal class SeedCastPrompt(private val brief: StoryBrief, private val guide: NamingGuide) {
+internal class SeedCastPrompt(private val brief: StoryBrief, private val notes: NamingNotes) {
 
-    fun messages(draft: StoryDraft, counterpart: String, you: String?, them: String?): List<ChatMessage> = listOf(
+    fun messages(
+        draft: StoryDraft,
+        naming: Naming,
+        counterpart: String,
+        you: String?,
+        them: String?,
+    ): List<ChatMessage> = listOf(
         ChatMessage.System(SYSTEM),
         ChatMessage.User(
             buildString {
                 append(brief.of(draft, withPremise = true))
                 append("\n\n")
-                append(guide.notes(draft))
+                append(notes.of(draft, naming))
                 append("\n\nYou, the player's character: ")
                 append(you?.let { "the player says \"$it\"" } ?: INVENT)
                 append("\nThem, $counterpart: ")

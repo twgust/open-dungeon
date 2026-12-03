@@ -57,9 +57,32 @@ internal class QueuedStructuredGenerator(vararg answers: Outcome<Any, Generation
     }
 }
 
-/** The real slop guard over [generator], with the bundled lists. */
-internal fun replaceWornNames(generator: StructuredGenerator): ReplaceWornNames =
-    DefaultReplaceWornNames(generator, BundledWornNames(), BundledNamingGuide(), DefaultSentenceBuilder())
+internal val nameTraditions: NameTraditions = BundledNameTraditions()
+
+internal val nameRules: NameRules = DefaultNameRules(nameTraditions, BundledWornNames())
+
+/** The tradition called [id], which the bundled list must have. */
+internal fun tradition(id: String): NameTradition = checkNotNull(nameTraditions.byId(id)) { "No tradition $id" }
+
+/** Present-day English names, with a few names on offer in a fixed order, so prompts and stand-ins are stable. */
+internal val englishNaming = Naming(
+    tradition("english"),
+    NameSample(
+        feminine = listOf("Karen", "Lisa", "Debbie"),
+        masculine = listOf("Gary", "James", "Tom"),
+        family = listOf("Johnson", "Webb", "Doyle"),
+    ),
+)
+
+/** Settles every story on [naming] without a request. */
+internal class FixedPrepareNaming(private val naming: Naming = englishNaming) : PrepareNaming {
+    override suspend fun invoke(draft: StoryDraft, model: DraftingModel): Outcome<Naming, DraftingError> =
+        Outcome.Success(naming)
+}
+
+/** The real name guard over [generator], with the bundled lists. */
+internal fun fitNames(generator: StructuredGenerator): FitNames =
+    DefaultFitNames(generator, nameRules, BundledNamingGuide(), DefaultSentenceBuilder())
 
 internal class CountingIds(private val prefix: String) : IdGenerator {
     private var next = 0

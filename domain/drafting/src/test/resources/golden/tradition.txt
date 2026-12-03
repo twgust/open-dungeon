@@ -1,0 +1,46 @@
+## system
+You choose how the people of an interactive story are named, from a fixed list of naming traditions.
+Choose the tradition their families would have named them in: the place and era the setting implies, not the mood of the genre.
+A story set in the present day or the near future that implies no other place is named in the present-day English tradition.
+A story set in the past of a real place is named in that place's tradition of the time.
+An invented world of swords and old magic is named in whichever medieval tradition sounds most like it.
+Choose the open tradition only when none of the others fits.
+
+## user
+Story: A slice of life story, twisted by a heist, starring a disgraced smuggler, told tenderly, set in a call centre in Leeds.
+
+The player's character, addressed as "you":
+- Role: a disgraced smuggler
+- Wants: To be forgiven
+- Flaw: Lies easily
+- Good at: Picking locks
+
+Limits:
+- Desire can be written all the way, explicitly, when the story leads there.
+- Violence happens offstage. Show only what it leaves behind.
+- Everyone involved in desire is an adult.
+- The player also asks: no harm to animals
+
+Naming traditions:
+- english: present-day United States, Britain, Ireland, Canada or Australia
+- english-period: the English-speaking world before 1950: Regency, Victorian, the frontier West, the 1920s to 1940s
+- nordic: Sweden, Norway, Denmark, Finland or Iceland
+- german: Germany, Austria or Switzerland
+- french: France, Belgium or Quebec
+- spanish: Spain or Latin America
+- italian: Italy
+- slavic: Poland, Czechia, Russia, Ukraine or the Balkans
+- japanese: Japan
+- chinese: China, Taiwan or Singapore, present-day or historical, wuxia and xianxia included
+- korean: Korea
+- arabic: the Arabic-speaking world
+- south-asian: India, Pakistan, Bangladesh or Sri Lanka
+- west-african: Nigeria, Ghana, Senegal or the rest of West Africa
+- mixed: a present-day or future world mixed by migration: a big city of many peoples, cyberpunk, space opera, science fiction
+- old-english: an invented world of swords and old magic that sounds Anglo-Saxon or medieval English
+- old-norse: an invented world of swords and old magic that sounds Norse
+- celtic: an invented world of swords and old magic that sounds Welsh, Irish or Scots Gaelic
+- frankish: an invented world of swords and old magic that sounds medieval French, Occitan or German
+- open: anything the others do not fit, such as Greek or Egyptian myth, or a world with no humans in it
+
+Which tradition are this story's people named in?

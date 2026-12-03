@@ -25,8 +25,13 @@ Limits:
 - The player also asks: no harm to animals
 
 Names:
-- Name people the way their families in this world would have: from the language, class and era the setting implies. Use names real people carry or have carried; a name never announces who someone is. Each genre's examples show the kind of name, so choose others like them.
-- Gothic: Period names of the setting's place and century, spelled as a parish register spells them: Agnes, Edmund Pole, Harriet, Josiah Crane.
+- Name people the way their families in this world would have: from the language, class and era the setting implies. Use names real people carry or have carried; a name never announces who someone is.
+- This story's people are named as in present-day United States, Britain, Ireland, Canada or Australia.
+- Choose every name from these lists: a first name, and a family name where they would carry one. Never invent a name or take one from anywhere else.
+- Only someone who is not human may carry a name of their own.
+- Women: Karen, Lisa, Debbie
+- Men: Gary, James, Tom
+- Family names: Johnson, Webb, Doyle
 
 Already in the story, so cast someone else:
 - Maren Kask, reliquary keeper

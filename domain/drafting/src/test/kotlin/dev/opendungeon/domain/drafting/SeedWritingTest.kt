@@ -186,7 +186,8 @@ class SeedWritingTest {
             DefaultCastSeed(
                 it,
                 CountingIds("person"),
-                replaceWornNames(it),
+                FixedPrepareNaming(),
+                fitNames(it),
                 BundledNamingGuide(),
                 DefaultSentenceBuilder(),
             )
@@ -219,7 +220,8 @@ class SeedWritingTest {
         val cast = DefaultCastSeed(
             generator,
             CountingIds("person"),
-            replaceWornNames(generator),
+            FixedPrepareNaming(),
+            fitNames(generator),
             BundledNamingGuide(),
             DefaultSentenceBuilder(),
         )
@@ -233,7 +235,7 @@ class SeedWritingTest {
     }
 
     @Test
-    fun `a worn name that cannot be replaced makes the cast unusable`() = runTest {
+    fun `a worn name the model cannot replace is replaced with a name on offer`() = runTest {
         val them = SeedCastPayload.EXAMPLE.them.copy(name = "Kael")
         val generator = QueuedStructuredGenerator(
             Outcome.Success(SeedCastPayload.EXAMPLE.copy(them = them)),
@@ -243,15 +245,17 @@ class SeedWritingTest {
         val cast = DefaultCastSeed(
             generator,
             CountingIds("person"),
-            replaceWornNames(generator),
+            FixedPrepareNaming(),
+            fitNames(generator),
             BundledNamingGuide(),
             DefaultSentenceBuilder(),
         )
 
-        assertEquals(
-            Outcome.Failure(DraftingError.Unusable),
+        val people = assertIs<Outcome.Success<SeedCast>>(
             cast(seededDraft, "your grandmother", you = null, them = null, model = drafter),
-        )
+        ).value
+
+        assertEquals("Karen", people.them.name)
     }
 
     @Test
@@ -324,12 +328,17 @@ class SeedWritingTest {
 
     @Test
     fun `the prompt for a seeded cast, with the player's words and without`() {
-        val prompt = SeedCastPrompt(StoryBrief(DefaultSentenceBuilder()), BundledNamingGuide())
+        val prompt = SeedCastPrompt(StoryBrief(DefaultSentenceBuilder()), NamingNotes(BundledNamingGuide()))
 
         assertGolden(
             "seed-cast",
-            prompt.messages(seededDraft, "your grandmother", you = "a nurse on her third night shift", them = null)
-                .transcript(),
+            prompt.messages(
+                seededDraft,
+                englishNaming,
+                "your grandmother",
+                you = "a nurse on her third night shift",
+                them = null,
+            ).transcript(),
         )
     }
 }
