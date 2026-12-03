@@ -60,7 +60,13 @@ class JsonArchiveCodecTest {
         features = listOf(Feature("a scar over one eye", pinned = true)),
         secret = Secret.Sealed("She sank the Gull herself"),
     )
-    private val ilse = Character(CharacterId("ilse"), name = "Ilse", secret = Secret.Known("She can't swim"))
+    private val ilse =
+        Character(
+            CharacterId("ilse"),
+            name = "Ilse",
+            secret = Secret.Known("She can't swim"),
+            triggers = "Ilse,the girl",
+        )
 
     private val opening = BeatId("b1")
     private val turn = BeatId("b2")
@@ -77,7 +83,7 @@ class JsonArchiveCodecTest {
             limits = ContentLimits(ContentLimits.Desire.AllTheWay, ContentLimits.Violence.Shown, "no harm to cats"),
             cast = listOf(ilse),
             lore = listOf(
-                LoreCard(LoreId("gull"), LoreKind.Thing, "The Gull", "Maren's ship, sunk"),
+                LoreCard(LoreId("gull"), LoreKind.Thing, "The Gull", "Maren's ship, sunk", triggers = "gull, ship"),
                 LoreCard(LoreId("guild"), LoreKind.Group, "The Salt Guild"),
             ),
         ),
@@ -107,13 +113,7 @@ class JsonArchiveCodecTest {
         ),
         guide = "Ilse lies.",
         unsent = Unsent("I think she lies", TurnMode.Think, Composer.Edit(answer, "Ilse shrugs, slowly.")),
-        style = StoryStyle(
-            StoryStyle.Length.Long,
-            StoryStyle.Dialogue.Rich,
-            StoryStyle.Pace.Brisk,
-            "Keep it terse",
-            40,
-        ),
+        style = StoryStyle(StoryStyle.Length.Long, "Keep it terse", context = 32_000),
         spent = BigDecimal("0.0030"),
         revisedAfter = answer,
     )
@@ -177,11 +177,7 @@ class JsonArchiveCodecTest {
                             limits = ContentLimits(d, v),
                             lore = LoreKind.entries.map { LoreCard(LoreId(it.name), it, it.name) },
                         ),
-                        style = StoryStyle(
-                            length,
-                            StoryStyle.Dialogue.entries[i],
-                            StoryStyle.Pace.entries[i],
-                        ),
+                        style = StoryStyle(length),
                         unsent = Unsent(composer = Composer.Guide("go").takeIf { i == 0 } ?: Composer.Reason("no")),
                     ),
                     Instant.fromEpochMilliseconds(0),

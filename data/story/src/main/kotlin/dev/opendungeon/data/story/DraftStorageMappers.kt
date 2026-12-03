@@ -105,6 +105,8 @@ private fun LoreCard.toEntity(draft: DraftId, position: Int) = DraftLoreEntity(
     kind = kind.storageName,
     name = name,
     description = description,
+    triggers = triggers,
 )
 
-private fun DraftLoreEntity.toCard(): LoreCard? = LoreCard.of(LoreId(id), loreKindOf(kind), name, description.orEmpty())
+private fun DraftLoreEntity.toCard(): LoreCard? =
+    LoreCard.of(LoreId(id), loreKindOf(kind), name, description.orEmpty(), triggers.orEmpty())

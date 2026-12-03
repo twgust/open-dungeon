@@ -6,65 +6,45 @@ package dev.opendungeon.domain.story
  */
 public data class StoryStyle(
     val length: Length = Length.Medium,
-    val dialogue: Dialogue = Dialogue.Balanced,
-    val pace: Pace = Pace.Steady,
     /**
      * The author's note: the player's guidance for every next beat, such as "Dialogue-driven slice of life", sent
      * last, closest to what is written; `null` when there is none.
      */
     val note: String? = null,
-    /** How many of the latest beats the narrator reads word for word when it writes the next: the story's memory. */
-    val recall: Int = DEFAULT_RECALL,
+    /**
+     * The most tokens the narrator is sent for a beat, everything together, its answer apart: how much of the story it
+     * can read. A model with a smaller context gets what fits it.
+     */
+    val context: Int = DEFAULT_CONTEXT,
 ) {
     init {
-        require(recall in 1..MAX_RECALL) { "A narrator reads at least the latest beat, and not without end" }
+        require(context in MIN_CONTEXT..MAX_CONTEXT) { "A narrator reads at least a little, and not without end" }
     }
 
-    /** How long a beat runs: everything the player reads of it, the narration and everyone's words together. */
+    /** How long a beat runs, at most: everything the player reads of it. */
     public enum class Length {
-        /** One short paragraph, about a hundred tokens. */
+        /** About a paragraph. */
         Short,
 
-        /** One or two short paragraphs, about two hundred tokens: the default. */
+        /** A paragraph or two: the default. */
         Medium,
 
-        /** Up to three short paragraphs, about three hundred tokens. */
+        /** Up to a few paragraphs. */
         Long,
     }
 
-    /** How much of a beat is people talking, against what is told around them. */
-    public enum class Dialogue {
-        /** Mostly told; people speak when it matters. */
-        Sparse,
-
-        /** As the scene asks: the default. */
-        Balanced,
-
-        /** People talk a lot, in their own voices. */
-        Rich,
-    }
-
-    /** How fast things happen from one beat to the next. */
-    public enum class Pace {
-        /** Each moment lingers, with room for detail and feeling. */
-        Slow,
-
-        /** The default. */
-        Steady,
-
-        /** Things happen; quiet moments pass quickly. */
-        Brisk,
-    }
-
     public companion object {
-        /** What a story recalls until the player chooses otherwise: a scene or two, word for word. */
-        public const val DEFAULT_RECALL: Int = 20
+        /** What a story is sent until the player chooses otherwise. */
+        public const val DEFAULT_CONTEXT: Int = 8_000
 
-        /** The most beats a narrator may read: long past what most models hold well. */
-        public const val MAX_RECALL: Int = 200
+        /** The least a narrator is sent: the setup and the latest turn, with little story. */
+        public const val MIN_CONTEXT: Int = 1_000
 
-        /** The memories the player chooses between, shortest first. */
-        public val RECALLS: List<Int> = listOf(5, 10, DEFAULT_RECALL, 40, 80)
+        /** The most: past what any model holds today. */
+        public const val MAX_CONTEXT: Int = 2_000_000
+
+        /** The contexts the player chooses between, smallest first: AI Dungeon's tiers among them. */
+        public val CONTEXTS: List<Int> = listOf(2_000, 4_000, DEFAULT_CONTEXT, 16_000, 32_000, 64_000, 128_000)
 
         /** Longest author's note: a few standing pointers, not a script. */
         public const val MAX_NOTE_LENGTH: Int = 1_000

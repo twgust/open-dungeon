@@ -20,7 +20,7 @@
     <string name="cast_lore_name">NAME</string>
     <string name="cast_lore_name_hint">What it is called</string>
     <string name="cast_lore_about">ABOUT IT</string>
-    <string name="cast_lore_about_hint">What it is and what matters about it. The narrator reads this every beat.</string>
+    <string name="cast_lore_about_hint">What it is and what matters about it</string>
     <string name="cast_lore_save">Save</string>
     <string name="cast_lore_remove">Take the card off</string>
     <string name="cast_missing_person">This person is no longer in the story.</string>

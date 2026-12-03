@@ -1,6 +1,8 @@
 package dev.opendungeon.feature.cast.domain
 
 import dev.opendungeon.core.model.Outcome
+import dev.opendungeon.domain.story.Beat
+import dev.opendungeon.domain.story.BeatId
 import dev.opendungeon.domain.story.IdGenerator
 import dev.opendungeon.domain.story.LoreCard
 import dev.opendungeon.domain.story.LoreId
@@ -17,7 +19,12 @@ import kotlin.test.assertEquals
 class LoreBookTest {
 
     private val mill = LoreCard(LoreId("mill"), LoreKind.Place, "The Old Mill", "Where the river bends")
-    private val story = Story(id = StoryId("linden"), setup = StorySetup(lore = listOf(mill)), beats = emptyList())
+    private val story =
+        Story(
+            id = StoryId("linden"),
+            setup = StorySetup(lore = listOf(mill)),
+            beats = listOf(Beat(BeatId("dawn"), Beat.Kind.Opening, "Dawn.")),
+        )
 
     private val stories = InMemoryStories(story)
     private val cards = DefaultLoreBook(stories, Counting())

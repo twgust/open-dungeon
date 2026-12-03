@@ -29,4 +29,6 @@ public data class StoryLoreEntity(
     val kind: String,
     val name: String,
     val description: String?,
+    /** The words that bring the card into a beat; `null` leaves it to its name. */
+    @ColumnInfo(defaultValue = "NULL") val triggers: String? = null,
 )

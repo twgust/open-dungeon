@@ -35,22 +35,51 @@ public data class CardTemplate(val kind: Kind, val text: String) {
                     CardText.WANTS,
                     CardText.FLAW,
                     CardText.SECRET,
+                    CardText.TRIGGERS,
                 ),
             ),
             CardTemplate(
                 Kind.Place,
-                labels(CardText.NAME, "What it is", "Looks and sounds", "Who is found there", "What happens there"),
+                labels(
+                    CardText.NAME,
+                    "What it is",
+                    "Looks and sounds",
+                    "Who is found there",
+                    "What happens there",
+                    CardText.TRIGGERS,
+                ),
             ),
             CardTemplate(
                 Kind.Faction,
-                labels(CardText.NAME, "What they are", CardText.WANTS, "Led by", "How they work", "Allies and rivals"),
+                labels(
+                    CardText.NAME,
+                    "What they are",
+                    CardText.WANTS,
+                    "Led by",
+                    "How they work",
+                    "Allies and rivals",
+                    CardText.TRIGGERS,
+                ),
             ),
-            CardTemplate(Kind.Thing, labels(CardText.NAME, "What it is", CardText.LOOKS, "What it does", "Who has it")),
+            CardTemplate(
+                Kind.Thing,
+                labels(CardText.NAME, "What it is", CardText.LOOKS, "What it does", "Who has it", CardText.TRIGGERS),
+            ),
             CardTemplate(
                 Kind.Species,
-                labels(CardText.NAME, "What they are", "Body and size", "How they behave", "Where they live"),
+                labels(
+                    CardText.NAME,
+                    "What they are",
+                    "Body and size",
+                    "How they behave",
+                    "Where they live",
+                    CardText.TRIGGERS,
+                ),
             ),
-            CardTemplate(Kind.WorldRule, labels(CardText.NAME, "How it works", "Who knows", "Limits and costs")),
+            CardTemplate(
+                Kind.WorldRule,
+                labels(CardText.NAME, "How it works", "Who knows", "Limits and costs", CardText.TRIGGERS),
+            ),
         )
 
         public fun of(kind: Kind): CardTemplate = ALL.first { it.kind == kind }

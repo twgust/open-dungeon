@@ -3,8 +3,8 @@ package dev.opendungeon.feature.cast.domain
 import dev.opendungeon.core.model.Outcome
 import dev.opendungeon.core.model.StorageError
 import dev.opendungeon.core.model.map
+import dev.opendungeon.domain.story.CardText
 import dev.opendungeon.domain.story.IdGenerator
-import dev.opendungeon.domain.story.LoreCard
 import dev.opendungeon.domain.story.LoreId
 import dev.opendungeon.domain.story.LoreKind
 import dev.opendungeon.domain.story.StoryId
@@ -21,15 +21,16 @@ import kotlinx.coroutines.flow.first
  */
 public interface LoreBook {
     /**
-     * Writes a card of [kind] called [name], described as [description]: in place of the card [lore], or as a new
-     * card when [lore] is `null`. Gives the card's id; `null` when the name is blank or the story or card is gone.
+     * Writes a card of [kind] called [name], with [about] as the card's own words have it, its description and a line
+     * of triggers: in place of the card [lore], or as a new card when [lore] is `null`. See [CardText.about]. Gives the
+     * card's id; `null` when the name is blank or the story or card is gone.
      */
     public suspend fun putLore(
         story: StoryId,
         lore: LoreId?,
         kind: LoreKind,
         name: String,
-        description: String,
+        about: String,
     ): Outcome<LoreId?, StorageError>
 }
 
@@ -42,11 +43,11 @@ public class DefaultLoreBook(private val stories: StoryRepository, private val i
         lore: LoreId?,
         kind: LoreKind,
         name: String,
-        description: String,
+        about: String,
     ): Outcome<LoreId?, StorageError> {
         val read = stories.observe(story).first() ?: return Outcome.Success(null)
         if (lore != null && read.setup.lore.none { it.id == lore }) return Outcome.Success(null)
-        val card = LoreCard.of(lore ?: LoreId(ids.next()), kind, name, description) ?: return Outcome.Success(null)
+        val card = CardText.lore(lore ?: LoreId(ids.next()), kind, name, about) ?: return Outcome.Success(null)
         return stories.putLore(story, card).map { card.id }
     }
 }

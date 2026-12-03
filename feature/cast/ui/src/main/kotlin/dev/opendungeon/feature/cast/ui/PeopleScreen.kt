@@ -284,9 +284,9 @@ private fun OpenCard(open: String, lore: List<LoreCard>?, onIntent: (PeopleInten
     val id = card?.id
     LoreSheet(
         card = card,
-        onPut = { kind, name, description ->
+        onPut = { kind, name, about ->
             onClose()
-            onIntent(PeopleIntent.PutLore(id, kind, name, description))
+            onIntent(PeopleIntent.PutLore(id, kind, name, about))
         },
         onTakeOff = {
             onClose()

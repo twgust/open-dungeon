@@ -1,0 +1,31 @@
+## system
+You narrate a gothic heist.
+
+## user
+A salt-war border town. You owe the wardens a cargo you sank.
+
+The player's character, "you":
+Name: Alex
+Age: sixteen
+
+Limits:
+- Desire can go as far as a kiss and a closing door. Anything further happens off the page.
+- Violence can happen on the page, felt through its weight and cost, without lingering on wounds.
+- Everyone involved in desire is an adult.
+
+World Lore:
+Name: Maren Kask
+Role: reliquary keeper
+Wants: To buy back the relic her brother sold
+Secret: She forged the relic herself
+
+Recent Story:
+Rain falls on the salt flats and does not wash them.
+
+> You knock on the reliquary door.
+
+Maren opens it a crack. "We're closed."
+
+[Author's note: Tense, terse, wet.]
+
+> You say, "I need passage across before dawn."

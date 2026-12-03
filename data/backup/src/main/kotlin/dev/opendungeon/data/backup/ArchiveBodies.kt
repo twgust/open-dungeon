@@ -91,6 +91,7 @@ internal data class PersonBody(
     val habits: List<HabitBody> = emptyList(),
     val features: List<FeatureBody> = emptyList(),
     val secret: SecretBody? = null,
+    val triggers: String? = null,
 )
 
 @Serializable
@@ -115,7 +116,13 @@ internal data class FeatureBody(val text: String, val pinned: Boolean = false)
 internal data class SecretBody(val text: String, val sealed: Boolean)
 
 @Serializable
-internal data class LoreBody(val id: String, val kind: String, val name: String, val description: String? = null)
+internal data class LoreBody(
+    val id: String,
+    val kind: String,
+    val name: String,
+    val description: String? = null,
+    val triggers: String? = null,
+)
 
 @Serializable
 internal data class BeatBody(
@@ -154,9 +161,7 @@ internal data class ComposerBody(val kind: String, val text: String, val beat: S
 @Serializable
 internal data class StyleBody(
     val length: String? = null,
-    val dialogue: String? = null,
-    val pace: String? = null,
     val note: String? = null,
-    /** `null` in a story from before stories chose how much they recall: it recalls the default. */
-    val recall: Int? = null,
+    /** `null` in a story from before stories chose how much their narrator is sent: it is sent the default. */
+    val context: Int? = null,
 )

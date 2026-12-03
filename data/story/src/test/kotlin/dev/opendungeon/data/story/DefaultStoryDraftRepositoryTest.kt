@@ -128,6 +128,7 @@ class DefaultStoryDraftRepositoryTest {
                     habits = listOf(Habit("counts the coins twice", "when she is lying")),
                     features = listOf(Feature("webbed fingers", pinned = true)),
                     secret = Secret.Sealed("She is the one who sold them."),
+                    triggers = "Maren,selkie",
                 ),
                 Character(
                     id = CharacterId("c2"),
@@ -137,7 +138,13 @@ class DefaultStoryDraftRepositoryTest {
             ),
             lore = listOf(
                 LoreCard(LoreId("nave"), LoreKind.Place, "The flooded nave", "Water to the knee, candles still lit."),
-                LoreCard(LoreId("tide"), LoreKind.Lore, "The tide", "It comes in at the third bell."),
+                LoreCard(
+                    LoreId("tide"),
+                    LoreKind.Lore,
+                    "The tide",
+                    "It comes in at the third bell.",
+                    triggers = "tide,bell",
+                ),
             ),
         )
     }

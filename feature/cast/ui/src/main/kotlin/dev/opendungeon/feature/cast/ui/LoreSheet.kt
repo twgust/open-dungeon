@@ -40,6 +40,7 @@ import dev.opendungeon.core.designsystem.component.PaperField
 import dev.opendungeon.core.designsystem.component.PaperSheet
 import dev.opendungeon.core.designsystem.component.SheetButton
 import dev.opendungeon.core.designsystem.component.UndoNotice
+import dev.opendungeon.domain.story.CardText
 import dev.opendungeon.domain.story.LoreCard
 import dev.opendungeon.domain.story.LoreKind
 import dev.opendungeon.feature.cast.domain.Removed
@@ -73,21 +74,22 @@ private fun LoreSummary(card: LoreCard, modifier: Modifier = Modifier) {
     }
 }
 
-/** Writing a lore card, or a new one when [card] is `null`: what it is, its name and description. */
+/** Writing a lore card, or a new one when [card] is `null`: what it is, its name, and the rest in its own words. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun LoreSheet(
     card: LoreCard?,
-    onPut: (kind: LoreKind, name: String, description: String) -> Unit,
+    onPut: (kind: LoreKind, name: String, about: String) -> Unit,
     onTakeOff: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     val colors = Paper.colors
     var kind by rememberSaveable { mutableStateOf(card?.kind ?: LoreKind.Place) }
     val name = rememberTextFieldState(card?.name.orEmpty())
-    val description = rememberTextFieldState(card?.description.orEmpty())
+    val written = card?.let(CardText::about).orEmpty()
+    val about = rememberTextFieldState(written)
     val changed = card == null || kind != card.kind || name.text.toString().trim() != card.name ||
-        description.text.toString().trim() != card.description.orEmpty()
+        about.text.toString().trim() != written
     PaperSheet(onDismiss = onDismiss) {
         Column(
             Modifier
@@ -124,8 +126,8 @@ internal fun LoreSheet(
             CardField(
                 R.string.cast_lore_about,
                 R.string.cast_lore_about_hint,
-                description,
-                LoreCard.MAX_DESCRIPTION_LENGTH,
+                about,
+                LoreCard.MAX_DESCRIPTION_LENGTH + LoreCard.MAX_TRIGGERS_LENGTH,
                 single = false,
             )
             Row(
@@ -136,7 +138,7 @@ internal fun LoreSheet(
                 Spacer(Modifier.weight(1f))
                 SheetButton(
                     stringResource(if (card == null) R.string.cast_add else R.string.cast_lore_save),
-                    onClick = { onPut(kind, name.text.toString(), description.text.toString()) },
+                    onClick = { onPut(kind, name.text.toString(), about.text.toString()) },
                     ink = true,
                     enabled = name.text.isNotBlank() && changed,
                 )

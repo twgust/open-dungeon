@@ -24,8 +24,14 @@ public data class Character(
     /** How they look that does not change, one item each, so a prompt can pick one rather than all. */
     val features: List<Feature> = emptyList(),
     val secret: Secret = Secret.None,
+    /**
+     * The words that bring this card into a beat when the latest beats mention one, comma-separated as the player
+     * wrote them; `null` until they wrote any, which leaves it to the card's name.
+     */
+    val triggers: String? = null,
 ) {
     init {
+        require(triggers == null || triggers.isNotBlank()) { "Blank triggers are none" }
         val labels = properties.map { it.key }
         require(labels.size == labels.toSet().size) { "Each property has its own label" }
     }

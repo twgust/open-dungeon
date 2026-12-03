@@ -82,8 +82,8 @@ import dev.opendungeon.core.database.sync.SyncMarkEntity
         AutoMigration(from = 10, to = 11, spec = PartsMigration::class),
         // 12 drops the creation wizard's choices: see [WizardMigration].
         AutoMigration(from = 11, to = 12, spec = WizardMigration::class),
-        // 13 drops the ledger and the reader's model, and adds how many beats each story recalls: see
-        // [BaselineMigration].
+        // 13 drops the ledger, the reader's model, dialogue and pace, and adds each story's context and each lore card's
+        // triggers: see [BaselineMigration].
         AutoMigration(from = 12, to = 13, spec = BaselineMigration::class),
     ],
 )

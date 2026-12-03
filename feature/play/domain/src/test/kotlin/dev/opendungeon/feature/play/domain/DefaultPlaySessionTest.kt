@@ -181,7 +181,7 @@ class DefaultPlaySessionTest {
     @Test
     fun `the style holds for every beat until changed, and a blank note is none`() = test { session, repository ->
         val style =
-            StoryStyle(StoryStyle.Length.Short, StoryStyle.Dialogue.Rich, StoryStyle.Pace.Brisk, "  Keep it wet. ")
+            StoryStyle(StoryStyle.Length.Short, "  Keep it wet. ", context = 16_000)
         session.setStyle(style)
         assertEquals(style.copy(note = "Keep it wet."), session.playing.style)
         assertEquals(style.copy(note = "Keep it wet."), repository.stored().style)

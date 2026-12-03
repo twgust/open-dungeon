@@ -72,9 +72,9 @@ class CastViewModelsTest {
             lore: LoreId?,
             kind: LoreKind,
             name: String,
-            description: String,
+            about: String,
         ): Outcome<LoreId?, StorageError> {
-            changes += "putLore(${lore?.value}, $kind, $name, $description)"
+            changes += "putLore(${lore?.value}, $kind, $name, $about)"
             return when (val result = outcome) {
                 is Outcome.Success -> Outcome.Success(lore ?: LoreId("new"))
                 is Outcome.Failure -> result

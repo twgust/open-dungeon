@@ -2,6 +2,8 @@ package dev.opendungeon.feature.cast.domain
 
 import app.cash.turbine.test
 import dev.opendungeon.core.model.StorageError
+import dev.opendungeon.domain.story.Beat
+import dev.opendungeon.domain.story.BeatId
 import dev.opendungeon.domain.story.LoreCard
 import dev.opendungeon.domain.story.LoreId
 import dev.opendungeon.domain.story.LoreKind
@@ -28,7 +30,11 @@ class RemovalsTest {
     private val crow = LoreCard(LoreId("crow"), LoreKind.Group, "The Crow Court")
 
     private val story =
-        Story(id = StoryId("linden"), setup = StorySetup(lore = listOf(mill, key, crow)), beats = emptyList())
+        Story(
+            id = StoryId("linden"),
+            setup = StorySetup(lore = listOf(mill, key, crow)),
+            beats = listOf(Beat(BeatId("dawn"), Beat.Kind.Opening, "Dawn.")),
+        )
 
     private val stories = InMemoryStories(story)
 

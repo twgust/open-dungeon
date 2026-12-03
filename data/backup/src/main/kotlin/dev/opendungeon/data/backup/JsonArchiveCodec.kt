@@ -117,10 +117,8 @@ public class JsonArchiveCodec : ArchiveCodec {
         unsent = story.unsent.toBody(),
         style = StyleBody(
             length = ArchiveNames.lengths.of(story.style.length),
-            dialogue = ArchiveNames.dialogues.of(story.style.dialogue),
-            pace = ArchiveNames.paces.of(story.style.pace),
             note = story.style.note,
-            recall = story.style.recall,
+            context = story.style.context,
         ),
         spent = story.spent.toPlainString(),
         revisedAfter = story.revisedAfter?.value,
@@ -137,10 +135,9 @@ public class JsonArchiveCodec : ArchiveCodec {
             title = title?.takeIf(String::isNotBlank),
             style = StoryStyle(
                 length = ArchiveNames.lengths.read(style.length),
-                dialogue = ArchiveNames.dialogues.read(style.dialogue),
-                pace = ArchiveNames.paces.read(style.pace),
                 note = style.note?.takeIf(String::isNotBlank),
-                recall = style.recall?.coerceIn(1, StoryStyle.MAX_RECALL) ?: StoryStyle.DEFAULT_RECALL,
+                context = style.context?.coerceIn(StoryStyle.MIN_CONTEXT, StoryStyle.MAX_CONTEXT)
+                    ?: StoryStyle.DEFAULT_CONTEXT,
             ),
             model = model?.let(::ModelId),
             spent = BigDecimal(spent),
@@ -159,7 +156,7 @@ public class JsonArchiveCodec : ArchiveCodec {
             note = limits.note,
         ),
         cast = cast.map { it.toBody() },
-        lore = lore.map { LoreBody(it.id.value, ArchiveNames.lore.of(it.kind), it.name, it.description) },
+        lore = lore.map { LoreBody(it.id.value, ArchiveNames.lore.of(it.kind), it.name, it.description, it.triggers) },
     )
 
     private fun SetupBody.toSetup() = StorySetup(
@@ -180,7 +177,15 @@ public class JsonArchiveCodec : ArchiveCodec {
             note = limits.note?.takeIf(String::isNotBlank),
         ),
         cast = cast.map { it.toCharacter() },
-        lore = lore.map { LoreCard(LoreId(it.id), ArchiveNames.lore.read(it.kind), it.name, it.description) },
+        lore = lore.map {
+            LoreCard(
+                LoreId(it.id),
+                ArchiveNames.lore.read(it.kind),
+                it.name,
+                it.description,
+                it.triggers?.let(LoreCard::triggers),
+            )
+        },
     )
 
     private fun Character.toBody() = PersonBody(
@@ -200,6 +205,7 @@ public class JsonArchiveCodec : ArchiveCodec {
             is Secret.Known -> SecretBody(kept.text, sealed = false)
             is Secret.Sealed -> SecretBody(kept.text, sealed = true)
         },
+        triggers = triggers,
     )
 
     private fun PersonBody.toCharacter() = Character(
@@ -219,6 +225,7 @@ public class JsonArchiveCodec : ArchiveCodec {
             secret.sealed -> Secret.Sealed(secret.text)
             else -> Secret.Known(secret.text)
         },
+        triggers = triggers?.let(LoreCard::triggers),
     )
 
     private fun Beat.toBody() = BeatBody(

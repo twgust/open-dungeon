@@ -1,6 +1,8 @@
 package dev.opendungeon.feature.cast.domain
 
 import dev.opendungeon.core.model.Outcome
+import dev.opendungeon.domain.story.Beat
+import dev.opendungeon.domain.story.BeatId
 import dev.opendungeon.domain.story.Character
 import dev.opendungeon.domain.story.CharacterId
 import dev.opendungeon.domain.story.IdGenerator
@@ -33,7 +35,7 @@ class CastBookTest {
     private val story = Story(
         id = StoryId("linden"),
         setup = StorySetup(protagonist = alex, cast = listOf(saga), lore = listOf(mill)),
-        beats = emptyList(),
+        beats = listOf(Beat(BeatId("dawn"), Beat.Kind.Opening, "Dawn.")),
         title = "Linden Street",
     )
 

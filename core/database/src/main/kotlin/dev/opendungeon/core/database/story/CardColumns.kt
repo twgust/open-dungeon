@@ -3,7 +3,8 @@ package dev.opendungeon.core.database.story
 import kotlinx.serialization.Serializable
 
 /**
- * The parts of a character card that are lists of small records: properties, voice, habits and looks. Stored
+ * The parts of a character card that are lists of small records, properties, voice, habits and looks, and its
+ * triggers. Stored
  * as one JSON column beside the card's plain columns, since they are always read and written whole.
  *
  * Rows written before version 7 have none; their age, gender, look, voice line and habit columns are read in
@@ -17,6 +18,8 @@ public data class CardColumns(
     val voiceNeverSays: List<String> = emptyList(),
     val habits: List<HabitColumns> = emptyList(),
     val features: List<FeatureColumns> = emptyList(),
+    /** The words that bring the card into a beat; `null` leaves it to the name. */
+    val triggers: String? = null,
 )
 
 @Serializable

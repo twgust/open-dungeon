@@ -1,9 +1,11 @@
 package dev.opendungeon.domain.drafting
 
+import dev.opendungeon.core.model.Tuning
 import dev.opendungeon.domain.generation.TextGenerator
 import dev.opendungeon.domain.generation.TextRequest
 import dev.opendungeon.domain.story.Beat
 import dev.opendungeon.domain.story.Story
+import dev.opendungeon.domain.story.StoryStyle
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.Inject
@@ -48,12 +50,13 @@ public interface WriteBeat {
     public operator fun invoke(story: Story, ask: BeatAsk, model: DraftingModel): Flow<WritingProgress>
 }
 
-/** One narrator writes the whole beat in one call, from [BeatPrompt]'s request alone. */
+/**
+ * One narrator writes the whole beat in one call, from what [AssembleContext] sends alone, asked for no more than the
+ * story's length. The story's context is what it is sent, cut to what the model holds beside its answer.
+ */
 @Inject
 @ContributesBinding(AppScope::class)
-public class DefaultWriteBeat(private val generator: TextGenerator, guide: NamingGuide) : WriteBeat {
-
-    private val prompt = BeatPrompt(guide)
+public class DefaultWriteBeat(private val generator: TextGenerator, private val assemble: AssembleContext) : WriteBeat {
 
     override fun invoke(story: Story, ask: BeatAsk, model: DraftingModel): Flow<WritingProgress> = flow {
         val upTo = when (ask) {
@@ -63,12 +66,36 @@ public class DefaultWriteBeat(private val generator: TextGenerator, guide: Namin
                 story.beats.size - 1
             }
         }
+        val tuning = model.tuning.forReply(
+            ReplyLength.tokens(story.style.length),
+            mayReason =
+                model.model.reasoning != null,
+        )
+        val answer = tuning.maxTokens ?: ReplyLength.tokens(story.style.length)
+        val held = model.model.contextLength?.let { it - answer }
+        val budget = (held?.let { minOf(story.style.context, it) } ?: story.style.context).coerceAtLeast(0)
         val request = TextRequest(
             model = model.model,
-            messages = prompt.messages(story, upTo, ask),
-            tuning = model.tuning,
+            messages = assemble(story, upTo, ask, budget),
+            tuning = tuning,
             sessionId = story.id.value,
         )
         emitAll(generator.writing(request))
     }
 }
+
+/** How many tokens a beat of each length asks a model for, at most. */
+internal object ReplyLength {
+    fun tokens(length: StoryStyle.Length): Int = when (length) {
+        StoryStyle.Length.Short -> ContextRules.SHORT_REPLY
+        StoryStyle.Length.Medium -> ContextRules.MEDIUM_REPLY
+        StoryStyle.Length.Long -> ContextRules.LONG_REPLY
+    }
+}
+
+/**
+ * This tuning with its answer capped at [tokens], or at the player's own lower cap. A model that may reason keeps the
+ * player's tuning as it is: its reasoning shares the cap, and could leave nothing for the beat.
+ */
+private fun Tuning.forReply(tokens: Int, mayReason: Boolean): Tuning =
+    if (mayReason) this else copy(maxTokens = minOf(maxTokens ?: tokens, tokens))

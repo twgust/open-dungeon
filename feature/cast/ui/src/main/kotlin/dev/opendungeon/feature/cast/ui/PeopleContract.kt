@@ -24,7 +24,7 @@ sealed interface PeopleIntent {
     data class AddPerson(val name: String, val role: String) : PeopleIntent
 
     /** Write a lore card: over the card [lore], or as a new one when [lore] is `null`. */
-    data class PutLore(val lore: LoreId?, val kind: LoreKind, val name: String, val description: String) :
+    data class PutLore(val lore: LoreId?, val kind: LoreKind, val name: String, val about: String) :
         PeopleIntent
 
     /** Take the card [lore] off the story. */
