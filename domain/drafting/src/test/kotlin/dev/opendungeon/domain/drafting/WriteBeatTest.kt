@@ -164,4 +164,14 @@ class WriteBeatTest {
             val onTurn = story.copy(beats = story.beats.dropLast(1))
             assertFailsWith<IllegalArgumentException> { write(onTurn, BeatAsk.Again(), drafter).toList() }
         }
+
+    @Test
+    fun `what is sent can be read as the narrator reads it, with its tokens against its budget`() {
+        val (_, write) = writer(done)
+
+        assertEquals(
+            SentContext(null, "beat 4", tokens = 2, budget = 8_000),
+            write.context(story, BeatAsk.Next(), drafter),
+        )
+    }
 }

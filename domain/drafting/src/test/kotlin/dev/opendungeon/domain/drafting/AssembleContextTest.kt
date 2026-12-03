@@ -180,5 +180,5 @@ class AssembleContextTest {
         assertTrue(ContextRules.tokens(text) <= 1_000)
     }
 
-    private fun actions(story: Story): List<String> = story.beats.map { ActionText.of(it, story.setup) }
+    private fun actions(story: Story): List<String> = story.beats.map(ActionText::of)
 }

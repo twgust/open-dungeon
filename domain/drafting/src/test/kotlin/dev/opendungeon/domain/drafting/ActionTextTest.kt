@@ -2,23 +2,14 @@ package dev.opendungeon.domain.drafting
 
 import dev.opendungeon.domain.story.Beat
 import dev.opendungeon.domain.story.BeatId
-import dev.opendungeon.domain.story.Character
-import dev.opendungeon.domain.story.CharacterId
-import dev.opendungeon.domain.story.Hearers
-import dev.opendungeon.domain.story.StorySetup
-import dev.opendungeon.domain.story.Telling
-import dev.opendungeon.domain.story.Told
 import dev.opendungeon.domain.story.TurnMode
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class ActionTextTest {
 
-    private val ilse = Character(CharacterId("ilse"), name = "Ilse")
-    private val setup = StorySetup(cast = listOf(ilse))
-
     private fun turn(text: String, mode: TurnMode = TurnMode.Do) =
-        ActionText.of(Beat(BeatId("t"), Beat.Kind.Turn, text, mode), setup)
+        ActionText.of(Beat(BeatId("t"), Beat.Kind.Turn, text, mode))
 
     @Test
     fun `a Do is the player's attempt, in the second person`() {
@@ -38,23 +29,15 @@ class ActionTextTest {
     }
 
     @Test
-    fun `a Say is said aloud, or whispered to those it was said to alone`() {
+    fun `a Say is said aloud`() {
         assertEquals("> You say, \"Not here.\"", turn("Not here.", TurnMode.Say))
         assertEquals("> You say, \"Not here,\" she says.", turn("\"Not here,\" she says.", TurnMode.Say))
-        val whispered = Beat(
-            BeatId("w"),
-            Beat.Kind.Turn,
-            "Not here.",
-            TurnMode.Say,
-            tellings = listOf(Telling(listOf(Told("Not here.", Hearers.Only(setOf(ilse.id)))))),
-        )
-        assertEquals("> You whisper to Ilse, \"Not here.\"", ActionText.of(whispered, setup))
     }
 
     @Test
     fun `a thought is marked as one, and story text and what a model wrote go as they are`() {
         assertEquals("> You think, \"She lies.\"", turn("She lies.", TurnMode.Think))
         assertEquals("The door gives way.", turn("The door gives way.", TurnMode.Story))
-        assertEquals("Rain.", ActionText.of(Beat(BeatId("n"), Beat.Kind.Narration, "Rain."), setup))
+        assertEquals("Rain.", ActionText.of(Beat(BeatId("n"), Beat.Kind.Narration, "Rain.")))
     }
 }

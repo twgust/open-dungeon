@@ -228,19 +228,10 @@ private val BeatStyle: TextStyle
 internal fun styleOf(kind: Beat.Kind, mode: TurnMode): TextStyle =
     if (kind == Beat.Kind.Turn && mode != TurnMode.Story) BeatStyle.copy(fontStyle = FontStyle.Italic) else BeatStyle
 
-/**
- * What a turn says on the page: a line said stands in quotes, unless the player quoted it already, and one said to
- * some alone says to whom.
- */
-@Composable
+/** What a turn says on the page: a line said stands in quotes, unless the player quoted it already. */
 private fun shownText(beat: PlayBeat): String {
     val said = beat.kind == Beat.Kind.Turn && beat.mode == TurnMode.Say
-    val line = if (said && beat.text.firstOrNull() !in QUOTES.toSet()) "\u201C${beat.text}\u201D" else beat.text
-    return if (said && beat.to.isNotEmpty()) {
-        stringResource(R.string.play_said_to, beat.to.joinToString(), line)
-    } else {
-        line
-    }
+    return if (said && beat.text.firstOrNull() !in QUOTES.toSet()) "\u201C${beat.text}\u201D" else beat.text
 }
 
 /**

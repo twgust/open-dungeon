@@ -36,7 +36,7 @@ public interface AssembleContext {
 public class DefaultAssembleContext : AssembleContext {
 
     override fun invoke(story: Story, upTo: Int, ask: BeatAsk, budget: Int): List<ChatMessage> {
-        val actions = story.beats.subList(0, upTo).map { ActionText.of(it, story.setup) }
+        val actions = story.beats.subList(0, upTo).map(ActionText::of)
         val last = actions.last()
         val required = Required.fit(
             room = ContextRules.share(budget, ContextRules.REQUIRED_PERCENT) - ContextRules.tokens(last),

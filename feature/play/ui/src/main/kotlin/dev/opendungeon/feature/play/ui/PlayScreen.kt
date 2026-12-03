@@ -178,14 +178,18 @@ private enum class Menu(
     Story(R.string.play_story),
     Assistant(R.string.play_assistant),
     Settings(R.string.play_settings_title),
+    Context(R.string.play_context),
 }
 
-/** What the menu offers now: the assistant once the story is open, the story and settings while nothing is written. */
+/**
+ * What the menu offers now: the assistant once the story is open, the story and settings while nothing is written,
+ * and what the narrator was sent once a beat was asked for.
+ */
 private fun menuOf(playing: PlayState?): List<Menu> = when {
     playing == null -> emptyList()
     playing.writing != null -> listOf(Menu.Assistant)
-    else -> Menu.entries
-}
+    else -> Menu.entries.filter { it != Menu.Context }
+} + listOfNotNull(Menu.Context.takeIf { playing?.sent != null })
 
 /** The sheet for what was picked from the menu, if any. */
 @Composable
@@ -212,6 +216,7 @@ private fun MenuSheet(
             onDismiss = onClose,
         )
         Menu.Assistant -> AssistantSheet(assistant, failures, onIntent, onDismiss = onClose)
+        Menu.Context -> playing.sent?.let { ContextSheet(it, onDismiss = onClose) }
         Menu.Settings -> SettingsSheet(
             style = playing.style,
             limits = playing.setup.limits,
