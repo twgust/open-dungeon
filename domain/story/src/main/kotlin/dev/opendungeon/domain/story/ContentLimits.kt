@@ -10,4 +10,9 @@ public data class ContentLimits(
     public enum class Desire { Unspoken, Close, AllTheWay }
 
     public enum class Violence { Offstage, Felt, Shown }
+
+    public companion object {
+        /** Longest own limits: a sentence or two. */
+        public const val MAX_NOTE_LENGTH: Int = 1_000
+    }
 }

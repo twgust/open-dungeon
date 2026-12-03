@@ -4,7 +4,6 @@ import dev.opendungeon.core.model.Outcome
 import dev.opendungeon.domain.generation.ChatMessage
 import dev.opendungeon.domain.generation.StructuredGenerator
 import dev.opendungeon.domain.generation.StructuredRequest
-import dev.opendungeon.domain.story.SentenceBuilder
 import dev.opendungeon.domain.story.StoryDraft
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
@@ -33,10 +32,8 @@ public interface ResolveNameTradition {
 public class DefaultResolveNameTradition(
     private val generator: StructuredGenerator,
     private val traditions: NameTraditions,
-    sentences: SentenceBuilder,
 ) : ResolveNameTradition {
 
-    private val brief = StoryBrief(sentences)
     private val prompt by lazy { TraditionPrompt(traditions.all) }
 
     /** The tradition each story was last given, by its brief, so casting and renaming agree on one. */
@@ -46,7 +43,7 @@ public class DefaultResolveNameTradition(
     }
 
     override suspend fun invoke(draft: StoryDraft, model: DraftingModel): Outcome<NameTradition, DraftingError> {
-        val story = brief.of(draft, withPremise = true)
+        val story = StoryBrief.of(draft)
         synchronized(resolved) { resolved[story] }?.let { return Outcome.Success(it) }
         val request = StructuredRequest(
             model = model.model,

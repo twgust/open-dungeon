@@ -17,7 +17,6 @@ import dev.opendungeon.domain.story.BeatId
 import dev.opendungeon.domain.story.Character
 import dev.opendungeon.domain.story.CharacterId
 import dev.opendungeon.domain.story.Hearers
-import dev.opendungeon.domain.story.Phrase
 import dev.opendungeon.domain.story.Story
 import dev.opendungeon.domain.story.StoryId
 import dev.opendungeon.domain.story.StorySetup
@@ -77,7 +76,7 @@ internal class ScenarioStory(private val scenario: Scenario) {
 
     private fun setup() = StorySetup(
         protagonist = scenario.protagonist.character(),
-        premise = Phrase.Own(scenario.premise),
+        essentials = StorySetup.essentials(scenario.premise),
         cast = scenario.cast.map { it.character() },
     )
 

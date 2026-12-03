@@ -27,7 +27,6 @@ import dev.opendungeon.domain.story.Hearers
 import dev.opendungeon.domain.story.LoreCard
 import dev.opendungeon.domain.story.LoreId
 import dev.opendungeon.domain.story.LoreKind
-import dev.opendungeon.domain.story.Phrase
 import dev.opendungeon.domain.story.Property
 import dev.opendungeon.domain.story.Secret
 import dev.opendungeon.domain.story.Speaker
@@ -43,12 +42,14 @@ import dev.opendungeon.domain.story.Voice
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import java.math.BigDecimal
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.time.Instant
 
@@ -81,13 +82,10 @@ class JsonArchiveCodecTest {
         title = "The Salt Key",
         model = ModelId("acme/poet"),
         setup = StorySetup(
-            genres = listOf(Phrase.Offered("mystery"), Phrase.Own("salt-punk")),
-            twist = Phrase.Offered("the key opens nothing"),
+            instructions = "Tell it in a hush.",
+            essentials = "A salt-punk mystery in a harbour town.\nMaren wants the Gull back.",
             protagonist = maren,
-            tone = Phrase.Own("told in a hush"),
-            setting = Phrase.Offered("a harbour town"),
             limits = ContentLimits(ContentLimits.Desire.AllTheWay, ContentLimits.Violence.Shown, "no harm to cats"),
-            premise = Phrase.Own("Maren wants the Gull back."),
             cast = listOf(ilse),
             lore = listOf(
                 LoreCard(LoreId("gull"), LoreKind.Thing, "The Gull", "Maren's ship, sunk"),
@@ -163,8 +161,30 @@ class JsonArchiveCodecTest {
 
         assertEquals(one, codec.decodeStory(text))
         assertEquals(text, codec.encodeStory(codec.decodeStory(text)!!))
-        assertNull(codec.decodeStory(text.replaceFirst("\"version\":1", "\"version\":2")))
+        assertNull(codec.decodeStory(text.replaceFirst("\"version\":2", "\"version\":3")))
         assertNull(codec.decodeStory("not json"))
+    }
+
+    @Test
+    fun `a version 1 story's wizard choices are read as its plot essentials`() {
+        val text = codec.encodeStory(archive.stories.single())
+        val root = Json.parseToJsonElement(text).jsonObject
+        val story = root.getValue("story").jsonObject
+        val setup = story.getValue("setup").jsonObject
+        val legacy = JsonObject(
+            setup - "instructions" - "essentials" + mapOf(
+                "genres" to Json.parseToJsonElement("""[{"text":"Mystery"},{"text":"salt-punk","own":true}]"""),
+                "tone" to Json.parseToJsonElement("""{"text":"told in a hush","own":true}"""),
+                "premise" to Json.parseToJsonElement("""{"text":"Maren wants the Gull back.","own":true}"""),
+            ),
+        )
+        val old =
+            JsonObject(root + ("version" to JsonPrimitive(1)) + ("story" to JsonObject(story + ("setup" to legacy))))
+
+        val read = assertNotNull(codec.decodeStory(old.toString())).story.setup
+
+        assertEquals("Genre: Mystery, salt-punk\nTone: told in a hush\n\nMaren wants the Gull back.", read.essentials)
+        assertEquals("", read.instructions)
     }
 
     @Test

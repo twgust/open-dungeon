@@ -12,7 +12,6 @@ import dev.opendungeon.domain.story.Beat
 import dev.opendungeon.domain.story.Character
 import dev.opendungeon.domain.story.CharacterId
 import dev.opendungeon.domain.story.Hearers
-import dev.opendungeon.domain.story.SentenceBuilder
 import dev.opendungeon.domain.story.Speaker
 import dev.opendungeon.domain.story.Story
 import dev.opendungeon.domain.story.Telling
@@ -100,11 +99,10 @@ public class DefaultWriteBeat(
     private val speak: SpeakInCharacter,
     private val choose: ChooseResponders,
     guide: NamingGuide,
-    sentences: SentenceBuilder,
     private val voicing: Voicing,
 ) : WriteBeat {
 
-    private val prompt = BeatPrompt(StoryBrief(sentences), guide)
+    private val prompt = BeatPrompt(guide)
 
     override fun invoke(story: Story, ask: BeatAsk, model: DraftingModel): Flow<WritingProgress> = flow {
         val upTo = when (ask) {

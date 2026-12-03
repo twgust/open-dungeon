@@ -74,28 +74,29 @@ class BeginStoryTest {
 
     private val draft = StoryDraft(
         id = DraftId("d"),
-        genres = listOf(Phrase.Offered("Gothic")),
-        premise = Phrase.Own("You owe the salt."),
-        cast = listOf(
-            CastMember(maren, CastMember.Origin.Offered, inStory = true),
-            CastMember(ilse, CastMember.Origin.Offered, inStory = false),
-        ),
-        opening = "  Rain falls.\n",
+        instructions = "Write in a hush.",
+        authorsNote = "Gothic.",
+        essentials = "You owe the salt.",
+        protagonist = ilse,
+        cast = listOf(maren),
+        lore = listOf(LoreCard(LoreId("l"), LoreKind.Place, "The salt town")),
     )
 
     @Test
-    fun `a story begins from the draft's choices with its opening as the first beat`() = runTest {
+    fun `a story begins from the draft's parts with its opening as the first beat`() = runTest {
         val stories = RecordingStories()
 
-        val begun = DefaultBeginStory(stories, CountingIds())(draft)
+        val begun = DefaultBeginStory(stories, CountingIds())(draft, "  Rain falls.\n")
 
         val (story, from) = stories.begun.single()
         assertEquals(Outcome.Success(story.id), begun)
         assertEquals(DraftId("d"), from)
         assertEquals(listOf(Beat(BeatId("id-2"), Beat.Kind.Opening, "Rain falls.")), story.beats)
-        assertEquals(draft.genres, story.setup.genres)
-        assertEquals(draft.premise, story.setup.premise)
-        assertEquals(listOf(maren), story.setup.cast)
+        assertEquals(
+            StorySetup("Write in a hush.", "You owe the salt.", ilse, cast = listOf(maren), lore = draft.lore),
+            story.setup,
+        )
+        assertEquals(StoryStyle(note = "Gothic."), story.style, "the author's note is the story's standing note")
         assertEquals(Unsent(), story.unsent)
     }
 
@@ -103,15 +104,13 @@ class BeginStoryTest {
     fun `a story that cannot be stored did not begin`() = runTest {
         val stories = RecordingStories(fails = true)
 
-        assertEquals(Outcome.Failure(StorageError.Full), DefaultBeginStory(stories, CountingIds())(draft))
+        assertEquals(Outcome.Failure(StorageError.Full), DefaultBeginStory(stories, CountingIds())(draft, "Rain."))
         assertTrue(stories.begun.isEmpty())
     }
 
     @Test
-    fun `a draft with no opening cannot begin`() = runTest {
-        assertFailsWith<IllegalArgumentException> {
-            DefaultBeginStory(RecordingStories(), CountingIds())(draft.copy(opening = "   "))
-        }
+    fun `a blank opening cannot begin a story`() = runTest {
+        assertFailsWith<IllegalArgumentException> { DefaultBeginStory(RecordingStories(), CountingIds())(draft, "   ") }
     }
 
     @Test

@@ -3,12 +3,9 @@ package dev.opendungeon.domain.drafting
 import dev.opendungeon.core.model.Outcome
 import dev.opendungeon.domain.generation.ChatMessage
 import dev.opendungeon.domain.generation.GenerationError
-import dev.opendungeon.domain.story.CastMember
 import dev.opendungeon.domain.story.Character
 import dev.opendungeon.domain.story.CharacterId
-import dev.opendungeon.domain.story.DefaultSentenceBuilder
 import dev.opendungeon.domain.story.Habit
-import dev.opendungeon.domain.story.Phrase
 import dev.opendungeon.domain.story.Property
 import dev.opendungeon.domain.story.Secret
 import dev.opendungeon.domain.story.Voice
@@ -20,10 +17,7 @@ import kotlin.test.assertTrue
 
 class FitNamesTest {
 
-    private val draft = fullDraft.copy(
-        genres = listOf(Phrase.Offered("Slice of life")),
-        premise = Phrase.Offered("You inherit your aunt's failing café."),
-    )
+    private val draft = fullDraft.copy(essentials = "A slice of life. You inherit your aunt's failing café.")
 
     private val kael = Character(
         id = CharacterId("p-1"),
@@ -55,7 +49,7 @@ class FitNamesTest {
         name = "Marlow Finch",
         properties = listOf(Property("Gender", "man")),
     )
-    private val karen = CastMember(Character(CharacterId("m"), name = "Karen"), CastMember.Origin.Own, inStory = true)
+    private val karen = Character(CharacterId("m"), name = "Karen")
 
     private fun renames(vararg names: Pair<Int, String>): Outcome<Any, GenerationError> =
         Outcome.Success(RenamesPayload(names.map { (person, name) -> RenamePayload(person, name) }))
@@ -110,7 +104,7 @@ class FitNamesTest {
 
     @Test
     fun `a worn or taken answer is turned down and asked for again`() = runTest {
-        val taken = CastMember(Character(CharacterId("m"), name = "Lisa"), CastMember.Origin.Own, inStory = true)
+        val taken = Character(CharacterId("m"), name = "Lisa")
         val generator = QueuedStructuredGenerator(
             renames(1 to "Lyra", 2 to "lisa"),
             renames(1 to "Sanna", 2 to "Petra"),
@@ -252,7 +246,7 @@ class FitNamesTest {
 
     @Test
     fun `the prompt for new names`() {
-        val prompt = RenamePrompt(StoryBrief(DefaultSentenceBuilder()), NamingNotes(BundledNamingGuide()))
+        val prompt = RenamePrompt(NamingNotes(BundledNamingGuide()))
 
         assertGolden(
             "rename",
@@ -269,7 +263,7 @@ class FitNamesTest {
 
     @Test
     fun `no secret reaches the prompt for new names`() {
-        val prompt = RenamePrompt(StoryBrief(DefaultSentenceBuilder()), NamingNotes(BundledNamingGuide()))
+        val prompt = RenamePrompt(NamingNotes(BundledNamingGuide()))
 
         val text = prompt.messages(draft, englishNaming, listOf(kael), listOf("Kael Voss"), emptyList()).transcript()
 

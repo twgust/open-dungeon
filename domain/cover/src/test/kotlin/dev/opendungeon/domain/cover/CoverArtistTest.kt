@@ -3,7 +3,6 @@ package dev.opendungeon.domain.cover
 import dev.opendungeon.core.model.DataError
 import dev.opendungeon.core.model.ModelId
 import dev.opendungeon.domain.cover.testing.InMemoryCovers
-import dev.opendungeon.domain.story.DefaultSentenceBuilder
 import dev.opendungeon.domain.story.StoryId
 import dev.opendungeon.domain.story.testing.InMemoryStories
 import kotlinx.coroutines.CompletableDeferred
@@ -27,11 +26,10 @@ class CoverArtistTest {
 
     private fun TestScope.artist(covers: InMemoryCovers = InMemoryCovers()) = DefaultCoverArtist(
         scope = backgroundScope,
-        stories = InMemoryStories(story("salt", premise = "A night shift that never ends.")),
+        stories = InMemoryStories(story("salt", essentials = "A night shift that never ends.")),
         covers = covers,
         models = FakeModels("a/painter"),
         painter = painter,
-        sentences = DefaultSentenceBuilder(),
         clock = object : Clock {
             override fun now() = now
         },

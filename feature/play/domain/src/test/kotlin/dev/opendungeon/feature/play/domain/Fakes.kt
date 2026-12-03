@@ -79,7 +79,7 @@ internal class InMemoryStories(vararg stories: Story) : StoryRepository {
     }
 
     override val stories: Flow<List<StorySummary>> = byId.map { stories ->
-        stories.values.map { StorySummary(it.id, it.title, it.setup.genres, Instant.DISTANT_PAST) }
+        stories.values.map { StorySummary(it.id, it.title, Instant.DISTANT_PAST) }
     }
 
     override fun observe(id: StoryId): Flow<Story?> = byId.map { it[id] }

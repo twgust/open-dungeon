@@ -5,15 +5,14 @@ Keep the shape of the old name: a family name only if it had one, and any title 
 Never use a name that was turned down, one already in the story, or one you give someone else.
 
 ## user
-Story: A slice of life story, twisted by a heist, starring a disgraced smuggler, told tenderly, set in a salt-war border town.
+Plot essentials:
+A slice of life. You inherit your aunt's failing café.
 
 The player's character, addressed as "you":
 - Role: a disgraced smuggler
 - Wants: To be forgiven
 - Flaw: Lies easily
 - Good at: Picking locks
-
-Premise: You inherit your aunt's failing café.
 
 Limits:
 - Desire can be written all the way, explicitly, when the story leads there.

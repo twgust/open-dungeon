@@ -6,15 +6,16 @@ import androidx.test.core.app.ApplicationProvider
 import dev.opendungeon.core.database.OpenDungeonDatabase
 import dev.opendungeon.core.model.Outcome
 import dev.opendungeon.core.model.StorageError
-import dev.opendungeon.domain.story.CastMember
 import dev.opendungeon.domain.story.Character
 import dev.opendungeon.domain.story.CharacterId
 import dev.opendungeon.domain.story.ContentLimits
-import dev.opendungeon.domain.story.CreationStep
 import dev.opendungeon.domain.story.DraftId
 import dev.opendungeon.domain.story.Feature
 import dev.opendungeon.domain.story.Habit
-import dev.opendungeon.domain.story.Phrase
+import dev.opendungeon.domain.story.LoreCard
+import dev.opendungeon.domain.story.LoreId
+import dev.opendungeon.domain.story.LoreKind
+import dev.opendungeon.domain.story.PresetId
 import dev.opendungeon.domain.story.Property
 import dev.opendungeon.domain.story.Secret
 import dev.opendungeon.domain.story.StoryDraft
@@ -49,9 +50,9 @@ class DefaultStoryDraftRepositoryTest {
     }
 
     @Test
-    fun `saving again replaces the cast rather than adding to it`() = runTest {
+    fun `saving again replaces the cast and lore rather than adding to them`() = runTest {
         repository.save(fullDraft)
-        val trimmed = fullDraft.copy(step = CreationStep.Cast, cast = fullDraft.cast.take(1), opening = "")
+        val trimmed = fullDraft.copy(cast = fullDraft.cast.take(1), lore = fullDraft.lore.drop(1), essentials = "")
 
         repository.save(trimmed)
 
@@ -77,6 +78,7 @@ class DefaultStoryDraftRepositoryTest {
 
         assertNull(repository.openDraft().value())
         assertEquals(0, database.query("SELECT * FROM draft_character", null).use { it.count })
+        assertEquals(0, database.query("SELECT * FROM draft_lore", null).use { it.count })
     }
 
     @Test
@@ -90,9 +92,9 @@ class DefaultStoryDraftRepositoryTest {
     @Test
     fun `a write the database refuses is a storage failure, and the stored draft is untouched`() = runTest {
         repository.save(fullDraft)
-        val member = fullDraft.cast.first()
-        // Two people with one id break the primary key, so SQLite fails the transaction part-way.
-        val broken = fullDraft.copy(opening = "Never stored.", cast = listOf(member, member))
+        val card = fullDraft.lore.first()
+        // Two cards with one id break the primary key, so SQLite fails the transaction part-way, after the people.
+        val broken = fullDraft.copy(essentials = "Never stored.", cast = emptyList(), lore = listOf(card, card))
 
         val result = repository.save(broken)
 
@@ -103,9 +105,12 @@ class DefaultStoryDraftRepositoryTest {
     private companion object {
         val fullDraft = StoryDraft(
             id = DraftId("draft-1"),
-            step = CreationStep.Opening,
-            genres = listOf(Phrase.Offered("Gothic"), Phrase.Own("salt-punk")),
-            twist = Phrase.Offered("a heist"),
+            instructions = "Write it hushed and cruel.",
+            instructionsPreset = PresetId("own-1"),
+            authorsNote = "Short sentences.",
+            authorsNotePreset = null,
+            essentials = "Gothic salt-punk: a heist in a drowned cathedral city.\n" +
+                "Steal the saint's bones back before the tide.",
             protagonist = Character(
                 id = CharacterId("me"),
                 role = "a reliquary thief",
@@ -113,35 +118,27 @@ class DefaultStoryDraftRepositoryTest {
                 personality = listOf("patient", "wry"),
                 secret = Secret.Known("She sold her brother's name."),
             ),
-            tone = Phrase.Own("hushed and cruel"),
-            setting = Phrase.Offered("a drowned cathedral city"),
             limits = ContentLimits(ContentLimits.Desire.AllTheWay, ContentLimits.Violence.Shown, "no harm to animals"),
-            premise = Phrase.Own("Steal the saint's bones back before the tide."),
             cast = listOf(
-                CastMember(
-                    character = Character(
-                        id = CharacterId("c1"),
-                        name = "Maren Kask",
-                        wants = "Her mother's bones back.",
-                        properties = listOf(Property("Species", "selkie"), Property("Age", "older than the city")),
-                        habits = listOf(Habit("counts the coins twice", "when she is lying")),
-                        features = listOf(Feature("webbed fingers", pinned = true)),
-                        secret = Secret.Sealed("She is the one who sold them."),
-                    ),
-                    origin = CastMember.Origin.Offered,
-                    inStory = true,
+                Character(
+                    id = CharacterId("c1"),
+                    name = "Maren Kask",
+                    wants = "Her mother's bones back.",
+                    properties = listOf(Property("Species", "selkie"), Property("Age", "older than the city")),
+                    habits = listOf(Habit("counts the coins twice", "when she is lying")),
+                    features = listOf(Feature("webbed fingers", pinned = true)),
+                    secret = Secret.Sealed("She is the one who sold them."),
                 ),
-                CastMember(
-                    character = Character(
-                        id = CharacterId("c2"),
-                        name = "Father Oszkar",
-                        voice = Voice(style = "booming", examples = listOf("Kneel, or swim."), tics = listOf("child")),
-                    ),
-                    origin = CastMember.Origin.Own,
-                    inStory = false,
+                Character(
+                    id = CharacterId("c2"),
+                    name = "Father Oszkar",
+                    voice = Voice(style = "booming", examples = listOf("Kneel, or swim."), tics = listOf("child")),
                 ),
             ),
-            opening = "I come in through the flooded nave.\n\nWater to the knee, and the candles still lit.",
+            lore = listOf(
+                LoreCard(LoreId("nave"), LoreKind.Place, "The flooded nave", "Water to the knee, candles still lit."),
+                LoreCard(LoreId("tide"), LoreKind.Lore, "The tide", "It comes in at the third bell."),
+            ),
         )
     }
 

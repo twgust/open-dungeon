@@ -7,7 +7,6 @@ import dev.opendungeon.domain.generation.StructuredRequest
 import dev.opendungeon.domain.story.Character
 import dev.opendungeon.domain.story.Habit
 import dev.opendungeon.domain.story.Secret
-import dev.opendungeon.domain.story.SentenceBuilder
 import dev.opendungeon.domain.story.StoryDraft
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
@@ -55,10 +54,9 @@ public class DefaultFitNames(
     private val generator: StructuredGenerator,
     private val rules: NameRules,
     guide: NamingGuide,
-    sentences: SentenceBuilder,
 ) : FitNames {
 
-    private val prompt = RenamePrompt(StoryBrief(sentences), NamingNotes(guide))
+    private val prompt = RenamePrompt(NamingNotes(guide))
 
     override suspend fun invoke(
         people: List<Character>,
@@ -182,7 +180,7 @@ private val WHITESPACE = Regex("""\s+""")
 private const val MIN_SWAP = 3
 
 /** The instructions and the ask for new names. */
-internal class RenamePrompt(private val brief: StoryBrief, private val notes: NamingNotes) {
+internal class RenamePrompt(private val notes: NamingNotes) {
 
     fun messages(
         draft: StoryDraft,
@@ -194,7 +192,7 @@ internal class RenamePrompt(private val brief: StoryBrief, private val notes: Na
         ChatMessage.System(SYSTEM),
         ChatMessage.User(
             buildString {
-                append(brief.of(draft, withPremise = true))
+                append(StoryBrief.of(draft))
                 append("\n\n")
                 append(notes.of(draft, naming))
                 append("\n\nRename these people:")

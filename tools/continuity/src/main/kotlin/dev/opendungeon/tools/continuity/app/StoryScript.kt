@@ -4,7 +4,6 @@ import dev.opendungeon.domain.story.Beat
 import dev.opendungeon.domain.story.BeatId
 import dev.opendungeon.domain.story.Character
 import dev.opendungeon.domain.story.CharacterId
-import dev.opendungeon.domain.story.Phrase
 import dev.opendungeon.domain.story.Story
 import dev.opendungeon.domain.story.StoryId
 import dev.opendungeon.domain.story.StorySetup
@@ -22,7 +21,7 @@ internal class StoryScript(val scenario: Scenario) {
     private val setup = StorySetup(
         protagonist = scenario.protagonist.character(),
         cast = scenario.cast.map { it.character() },
-        premise = scenario.premise.takeIf(String::isNotBlank)?.let(Phrase::Own),
+        essentials = StorySetup.essentials(scenario.premise),
     )
 
     private val turnOf: Map<BeatId, TurnId> = scenario.turns.flatMap { turn ->

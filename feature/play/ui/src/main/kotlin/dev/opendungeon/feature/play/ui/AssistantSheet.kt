@@ -306,9 +306,8 @@ private fun DiffField.label(): String = stringResource(
         DiffField.Habit -> R.string.play_assistant_field_habit
         DiffField.Kind -> R.string.play_assistant_field_kind
         DiffField.Description -> R.string.play_assistant_field_description
-        DiffField.Premise -> R.string.play_setup_premise
-        DiffField.Tone -> R.string.play_setup_tone
-        DiffField.Setting -> R.string.play_setup_setting
+        DiffField.Instructions -> R.string.play_setup_instructions
+        DiffField.Essentials -> R.string.play_setup_essentials
         DiffField.OwnLimits -> R.string.play_setup_limit_note
         DiffField.Text -> R.string.play_assistant_field_text
     },

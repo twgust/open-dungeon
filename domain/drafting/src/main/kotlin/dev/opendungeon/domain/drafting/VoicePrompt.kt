@@ -23,7 +23,7 @@ internal object VoicePrompt {
         val view = cue.perspective
         val name = view.self.name ?: view.self.role ?: SOMEONE
         return listOf(
-            ChatMessage.System(system(name)),
+            ChatMessage.System(Instructions.after(system(name), view.world.instructions)),
             ChatMessage.User(
                 buildString {
                     world(view.world)
@@ -87,12 +87,11 @@ internal object VoicePrompt {
     ).replace(TAG, "").replace(PARAGRAPHS, " ").trim().take(SpeakInCharacter.MAX_LINE).trimEnd()
 
     private fun StringBuilder.world(world: Perspective.World) {
-        append("The world:")
-        if (world.genres.isNotEmpty()) append("\n- Kind of story: ").append(world.genres.joinToString { it.text })
-        world.setting?.let { append("\n- Setting: ").append(it.text) }
-        world.tone?.let { append("\n- Tone: ").append(it.text) }
-        append("\n\nLimits:")
+        append("Limits:")
         LimitsInstructions.of(world.limits).forEach { append("\n- ").append(it) }
+        world.note?.let {
+            append("\n\nThe author's note, for how every part is written, not part of the story: ").append(it)
+        }
     }
 
     private fun StringBuilder.around(name: String, around: List<Perspective.Seen>) {

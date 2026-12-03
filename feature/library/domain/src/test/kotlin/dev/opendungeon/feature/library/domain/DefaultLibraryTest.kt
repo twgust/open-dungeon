@@ -7,7 +7,6 @@ import dev.opendungeon.domain.drafting.NameUntitledStories
 import dev.opendungeon.domain.story.Beat
 import dev.opendungeon.domain.story.BeatId
 import dev.opendungeon.domain.story.DraftId
-import dev.opendungeon.domain.story.Phrase
 import dev.opendungeon.domain.story.Story
 import dev.opendungeon.domain.story.StoryId
 import dev.opendungeon.domain.story.StorySetup
@@ -31,7 +30,7 @@ import kotlin.time.Duration.Companion.seconds
 @OptIn(ExperimentalCoroutinesApi::class)
 class DefaultLibraryTest {
 
-    private val salt = story("salt", title = "The Salt Key", genre = "Gothic")
+    private val salt = story("salt", title = "The Salt Key")
     private val snow = story("snow", title = "Snowbound")
 
     /** Counts how often naming is started; naming itself is tested where it lives. */
@@ -254,9 +253,9 @@ class DefaultLibraryTest {
     private companion object {
         val WINDOW = 5.seconds
 
-        fun story(id: String, title: String? = null, genre: String? = null) = Story(
+        fun story(id: String, title: String? = null) = Story(
             id = StoryId(id),
-            setup = StorySetup(genres = listOfNotNull(genre?.let(Phrase::Offered))),
+            setup = StorySetup(),
             beats = listOf(Beat(BeatId("$id-1"), Beat.Kind.Opening, "Rain falls.")),
             title = title,
         )

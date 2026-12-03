@@ -9,23 +9,31 @@ import dev.zacsweers.metro.Inject
 /** Turns a finished draft into a story that play starts from, and closes the draft. */
 public interface BeginStory {
     /**
-     * Makes a story of [draft]'s choices, its opening as the first beat, and stores it in place of the
-     * draft. [draft] must have an opening; story creation only begins once it does.
+     * Makes a story of [draft]'s parts with [opening] as its first beat, and stores it in place of the draft. The
+     * opening must say something: a story begins from it.
      */
-    public suspend operator fun invoke(draft: StoryDraft): Outcome<StoryId, StorageError>
+    public suspend operator fun invoke(draft: StoryDraft, opening: String): Outcome<StoryId, StorageError>
 }
 
 @Inject
 @ContributesBinding(AppScope::class)
 public class DefaultBeginStory(private val repository: StoryRepository, private val ids: IdGenerator) : BeginStory {
 
-    override suspend fun invoke(draft: StoryDraft): Outcome<StoryId, StorageError> {
-        val opening = draft.opening.trim()
-        require(opening.isNotEmpty()) { "A story begins from its opening, and this draft has none" }
+    override suspend fun invoke(draft: StoryDraft, opening: String): Outcome<StoryId, StorageError> {
+        val first = opening.trim().take(Story.MAX_BEAT_LENGTH).trimEnd()
+        require(first.isNotEmpty()) { "A story begins from its opening, and this one is blank" }
         val story = Story(
             id = StoryId(ids.next()),
-            setup = StorySetup.of(draft),
-            beats = listOf(Beat(BeatId(ids.next()), Beat.Kind.Opening, opening)),
+            setup = StorySetup(
+                instructions = draft.instructions,
+                essentials = draft.essentials,
+                protagonist = draft.protagonist,
+                limits = draft.limits,
+                cast = draft.cast,
+                lore = draft.lore,
+            ),
+            beats = listOf(Beat(BeatId(ids.next()), Beat.Kind.Opening, first)),
+            style = StoryStyle(note = draft.authorsNote.ifEmpty { null }),
         )
         return when (val begun = repository.begin(story, from = draft.id)) {
             is Outcome.Failure -> begun

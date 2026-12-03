@@ -52,8 +52,7 @@ import dev.zacsweers.metrox.viewmodel.metroViewModel
 
 @Composable
 fun NewStoryChoiceRoute(
-    onSeedPath: () -> Unit,
-    onCustomPath: () -> Unit,
+    onStart: () -> Unit,
     onLeave: () -> Unit,
     viewModel: NewStoryChoiceViewModel = metroViewModel(),
 ) {
@@ -61,8 +60,7 @@ fun NewStoryChoiceRoute(
     LaunchedEffect(viewModel) { viewModel.onIntent(ChoiceIntent.Open) }
     CollectEffects(viewModel.effects) { effect ->
         when (effect) {
-            ChoiceEffect.OpenSeeded -> onSeedPath()
-            ChoiceEffect.OpenCustom -> onCustomPath()
+            ChoiceEffect.OpenStart -> onStart()
             ChoiceEffect.Leave -> onLeave()
         }
     }
@@ -70,8 +68,7 @@ fun NewStoryChoiceRoute(
 }
 
 /**
- * Stateless: the way into a story as two cards that share the screen. A story left half made is offered back first,
- * as resume or start anew; then the two paths, the fast one first.
+ * Stateless: a story left half set up, offered back as two cards that share the screen: resume it, or start anew.
  */
 @Composable
 fun NewStoryChoiceScreen(state: ChoiceUiState, onIntent: (ChoiceIntent) -> Unit, modifier: Modifier = Modifier) {
@@ -81,7 +78,7 @@ fun NewStoryChoiceScreen(state: ChoiceUiState, onIntent: (ChoiceIntent) -> Unit,
             Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            GhostIconButton(PaperIcons.Back, stringResource(R.string.wizard_back), onClick = {
+            GhostIconButton(PaperIcons.Back, stringResource(R.string.start_back), onClick = {
                 onIntent(ChoiceIntent.Back)
             })
         }
@@ -107,7 +104,6 @@ fun NewStoryChoiceScreen(state: ChoiceUiState, onIntent: (ChoiceIntent) -> Unit,
                 when (stage) {
                     ChoiceStage.Reading -> Unit
                     is ChoiceStage.Resume -> ResumeCards(stage, onIntent)
-                    ChoiceStage.Paths -> PathCards(onIntent)
                 }
             }
         }
@@ -134,32 +130,14 @@ private fun ColumnScope.ResumeCards(stage: ChoiceStage.Resume, onIntent: (Choice
     }
 }
 
-@Composable
-private fun ColumnScope.PathCards(onIntent: (ChoiceIntent) -> Unit) {
-    PathCard(
-        name = stringResource(R.string.choice_seeded),
-        icon = PaperIcons.Die,
-        onClick = { onIntent(ChoiceIntent.Seeded) },
-    ) {
-        Text(stringResource(R.string.choice_seeded_note), style = Paper.type.body, color = Paper.colors.muted)
-    }
-    PathCard(
-        name = stringResource(R.string.choice_custom),
-        icon = PaperIcons.Pen,
-        onClick = { onIntent(ChoiceIntent.Custom) },
-    ) {
-        Text(stringResource(R.string.choice_custom_note), style = Paper.type.body, color = Paper.colors.muted)
-    }
-}
-
-/** The draft as far as it got: its genres in small capitals, and its premise as the story would tell it. */
+/** The draft as far as it got: its people in small capitals, and the start of its plot essentials. */
 @Composable
 private fun ColumnScope.DraftLines(draft: DraftSketch) {
     val colors = Paper.colors
-    if (draft.genres.isNotEmpty()) {
-        Text(draft.genres.joinToString("  ·  ").uppercase(), style = Paper.type.label, color = colors.muted)
+    if (draft.people.isNotEmpty()) {
+        Text(draft.people.joinToString("  ·  ").uppercase(), style = Paper.type.label, color = colors.muted)
     }
-    draft.premise?.let {
+    draft.essentials?.let {
         Text(
             it,
             style = Paper.type.story.copy(fontStyle = FontStyle.Italic, fontSize = 17.sp),

@@ -3,15 +3,16 @@ You name interactive stories. Write a title for the story you are given: two to 
 Answer with the title alone, on one line: no quotation marks, no subtitle, no preamble.
 
 ## user
-Story: A gothic salt-punk story, twisted by a heist, starring a disgraced smuggler, told tenderly, set in a salt-war border town.
+Plot essentials:
+Gothic, salt-punk: a heist in a salt-war border town.
+You were thrown out of the smugglers' guild.
+You owe the salt-wardens a cargo you sank.
 
 The player's character, addressed as "you":
 - Role: a disgraced smuggler
 - Wants: To be forgiven
 - Flaw: Lies easily
 - Good at: Picking locks
-
-Premise: You owe the salt-wardens a cargo you sank.
 
 Limits:
 - Desire can be written all the way, explicitly, when the story leads there.

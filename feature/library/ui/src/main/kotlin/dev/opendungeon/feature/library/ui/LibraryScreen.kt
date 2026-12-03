@@ -318,17 +318,12 @@ private fun StoryRow(story: StorySummary, cover: String?, now: Instant, onIntent
     }
 }
 
-/** "Gothic, salt-punk · 2 hours ago", or the time alone for a story with no genre. */
-@Composable
-private fun StorySummary.meta(now: Instant): String {
-    val played = DateUtils.getRelativeTimeSpanString(
-        playedAt.toEpochMilliseconds(),
-        now.toEpochMilliseconds(),
-        DateUtils.MINUTE_IN_MILLIS,
-    ).toString()
-    val genres = genres.joinToString(", ") { it.text }
-    return if (genres.isEmpty()) played else "$genres · $played"
-}
+/** When the story was last played: "2 hours ago". */
+private fun StorySummary.meta(now: Instant): String = DateUtils.getRelativeTimeSpanString(
+    playedAt.toEpochMilliseconds(),
+    now.toEpochMilliseconds(),
+    DateUtils.MINUTE_IN_MILLIS,
+).toString()
 
 @Composable
 private fun BottomBar(undoOffered: Boolean, onIntent: (LibraryIntent) -> Unit, modifier: Modifier = Modifier) {

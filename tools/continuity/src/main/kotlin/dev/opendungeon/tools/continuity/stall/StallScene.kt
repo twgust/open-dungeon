@@ -1,11 +1,11 @@
 package dev.opendungeon.tools.continuity.stall
 
+import dev.opendungeon.core.model.LegacySetup
 import dev.opendungeon.domain.story.Beat
 import dev.opendungeon.domain.story.BeatId
 import dev.opendungeon.domain.story.Character
 import dev.opendungeon.domain.story.CharacterId
 import dev.opendungeon.domain.story.ContentLimits
-import dev.opendungeon.domain.story.Phrase
 import dev.opendungeon.domain.story.Story
 import dev.opendungeon.domain.story.StoryId
 import dev.opendungeon.domain.story.StorySetup
@@ -53,12 +53,10 @@ internal data class StallScene(
     fun story(): Story = Story(
         id = StoryId(id),
         setup = StorySetup(
-            genres = genres.map(Phrase::Own),
+            // Scenes keep the wizard's fields, so a scene file reads as the app reads a story made before the parts.
+            essentials = StorySetup.essentials(LegacySetup.essentials(genres, twist = null, tone, setting, premise)),
             protagonist = protagonist.character(),
-            tone = tone?.let(Phrase::Own),
-            setting = setting?.let(Phrase::Own),
             limits = ContentLimits(violence = violence.limit),
-            premise = Phrase.Own(premise),
             cast = cast.map { it.character() },
         ),
         beats = seed.mapIndexed { index, beat -> beat.beat(BeatId("seed-$index")) },

@@ -20,8 +20,12 @@ internal data class ArchiveBody(
     companion object {
         const val FORMAT = "open-dungeon-backup"
 
-        /** The version this app writes. A backup with a higher one is from a newer app, and is not read. */
-        const val VERSION = 1
+        /**
+         * The version this app writes. A backup with a higher one is from a newer app, and is not read. Version 2
+         * sets a story up from AI instructions and plot essentials; a version 1 story's wizard choices are read into
+         * its essentials.
+         */
+        const val VERSION = 2
     }
 }
 
@@ -48,17 +52,22 @@ internal data class StoryBody(
 
 @Serializable
 internal data class SetupBody(
-    val genres: List<PhraseBody> = emptyList(),
-    val twist: PhraseBody? = null,
+    val instructions: String = "",
+    /** `null` in a version 1 story, whose wizard choices below are its essentials. */
+    val essentials: String? = null,
     val protagonist: PersonBody? = null,
-    val tone: PhraseBody? = null,
-    val setting: PhraseBody? = null,
-    val premise: PhraseBody? = null,
     val limits: LimitsBody = LimitsBody(),
     val cast: List<PersonBody> = emptyList(),
     val lore: List<LoreBody> = emptyList(),
+    // A version 1 story's wizard choices: read, never written.
+    val genres: List<PhraseBody> = emptyList(),
+    val twist: PhraseBody? = null,
+    val tone: PhraseBody? = null,
+    val setting: PhraseBody? = null,
+    val premise: PhraseBody? = null,
 )
 
+/** A version 1 wizard choice. */
 @Serializable
 internal data class PhraseBody(val text: String, val own: Boolean = false)
 

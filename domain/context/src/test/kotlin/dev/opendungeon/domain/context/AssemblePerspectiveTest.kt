@@ -20,7 +20,6 @@ import dev.opendungeon.domain.story.Hearers
 import dev.opendungeon.domain.story.LoreCard
 import dev.opendungeon.domain.story.LoreId
 import dev.opendungeon.domain.story.LoreKind
-import dev.opendungeon.domain.story.Phrase
 import dev.opendungeon.domain.story.Property
 import dev.opendungeon.domain.story.Secret
 import dev.opendungeon.domain.story.Speaker
@@ -60,8 +59,8 @@ class AssemblePerspectiveTest {
         setup = StorySetup(
             protagonist = you,
             cast = listOf(helga, pip),
-            tone = Phrase.Own("warm"),
-            premise = Phrase.Own("Alex woke up a girl after stealing from a fortune-teller"),
+            instructions = "Keep it warm.",
+            essentials = "Alex woke up a girl after stealing from a fortune-teller.",
             lore = listOf(LoreCard(LoreId("fair"), LoreKind.Place, "The summer fair", "On the green")),
         ),
         beats = beats.toList(),
@@ -274,25 +273,26 @@ class AssemblePerspectiveTest {
     }
 
     @Test
-    fun `the world they live in comes without the player's premise, and lore only once they met it`() = runTest {
-        val story = story(opening, Beat(beat(2), Beat.Kind.Narration, "The summer fair is loud."))
-        scene(1, setOf(helga.id))
-        scene(2)
+    fun `the world they live in comes without the player's plot essentials, and lore only once they met it`() =
+        runTest {
+            val story = story(opening, Beat(beat(2), Beat.Kind.Narration, "The summer fair is loud."))
+            scene(1, setOf(helga.id))
+            scene(2)
 
-        val helgas = assemble(story, Speaker.Person(helga.id), setOf(helga.id))
+            val helgas = assemble(story, Speaker.Person(helga.id), setOf(helga.id))
 
-        assertEquals(Phrase.Own("warm"), helgas.world.tone)
-        assertTrue(helgas.lore.isEmpty())
-        ledgers.reread(
-            id,
-            beat(2),
-            listOf(LedgerOp.Scene(OpId("again"), Source.Scraper(beat(2)), beat(2), null, setOf(helga.id))),
-        )
-        assertEquals(
-            listOf(LoreId("fair")),
-            assemble(story, Speaker.Person(helga.id), setOf(helga.id)).lore.map {
-                it.id
-            },
-        )
-    }
+            assertEquals("Keep it warm.", helgas.world.instructions)
+            assertTrue(helgas.lore.isEmpty())
+            ledgers.reread(
+                id,
+                beat(2),
+                listOf(LedgerOp.Scene(OpId("again"), Source.Scraper(beat(2)), beat(2), null, setOf(helga.id))),
+            )
+            assertEquals(
+                listOf(LoreId("fair")),
+                assemble(story, Speaker.Person(helga.id), setOf(helga.id)).lore.map {
+                    it.id
+                },
+            )
+        }
 }

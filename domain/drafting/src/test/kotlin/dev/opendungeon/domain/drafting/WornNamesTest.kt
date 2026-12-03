@@ -43,9 +43,7 @@ class WornNamesTest {
 
     @Test
     fun `no example in a schema is worn`() {
-        val examples = CastPayload.EXAMPLE.people.map { it.name } +
-            SeedCastPayload.EXAMPLE.you.name +
-            RenamesPayload.EXAMPLE.names.map { it.name }
+        val examples = RenamesPayload.EXAMPLE.names.map { it.name }
 
         assertTrue(examples.all { worn.foundIn(it).isEmpty() }, "$examples")
     }

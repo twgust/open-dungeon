@@ -20,7 +20,6 @@ import dev.opendungeon.domain.story.BeatId
 import dev.opendungeon.domain.story.Character
 import dev.opendungeon.domain.story.CharacterId
 import dev.opendungeon.domain.story.IdGenerator
-import dev.opendungeon.domain.story.Phrase
 import dev.opendungeon.domain.story.Property
 import dev.opendungeon.domain.story.Secret
 import dev.opendungeon.domain.story.Story
@@ -53,8 +52,7 @@ internal val linden = Story(
     id = StoryId("linden"),
     setup = StorySetup(
         protagonist = alex,
-        premise = Phrase.Own("You wake up on Sunday in a body that is not the one you went to sleep in."),
-        setting = Phrase.Offered("a linden-lined suburb"),
+        essentials = "You wake up on Sunday in a body that is not the one you went to sleep in. A linden-lined suburb.",
         cast = listOf(mom, helga, saga),
     ),
     beats = listOf(

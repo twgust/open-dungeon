@@ -3,7 +3,6 @@ package dev.opendungeon.domain.cover
 import dev.opendungeon.core.model.DataError
 import dev.opendungeon.core.model.Outcome
 import dev.opendungeon.core.model.StorageError
-import dev.opendungeon.domain.story.SentenceBuilder
 import dev.opendungeon.domain.story.StoryId
 import dev.opendungeon.domain.story.StoryRepository
 import dev.zacsweers.metro.AppScope
@@ -63,7 +62,6 @@ public class DefaultCoverArtist internal constructor(
     private val covers: CoverRepository,
     private val models: CoverModels,
     private val painter: CoverPainter,
-    private val sentences: SentenceBuilder,
     private val clock: Clock,
 ) : CoverArtist {
 
@@ -73,9 +71,8 @@ public class DefaultCoverArtist internal constructor(
         covers: CoverRepository,
         models: CoverModels,
         painter: CoverPainter,
-        sentences: SentenceBuilder,
         clock: Clock,
-    ) : this(CoroutineScope(SupervisorJob() + Dispatchers.Default), stories, covers, models, painter, sentences, clock)
+    ) : this(CoroutineScope(SupervisorJob() + Dispatchers.Default), stories, covers, models, painter, clock)
 
     private val mutableWork = MutableStateFlow(emptyMap<StoryId, CoverWork>())
     override val work: StateFlow<Map<StoryId, CoverWork>> = mutableWork.asStateFlow()
@@ -109,7 +106,7 @@ public class DefaultCoverArtist internal constructor(
             is Outcome.Failure -> return CoverFailure.Storage(id, read.error)
             is Outcome.Success -> read.value ?: return null
         }
-        val image = when (val painted = painter.paint(models.chosen.first(), CoverPrompt.of(story, sentences))) {
+        val image = when (val painted = painter.paint(models.chosen.first(), CoverPrompt.of(story))) {
             is Outcome.Failure -> return CoverFailure.Paint(id, painted.error)
             is Outcome.Success -> painted.value
         }

@@ -19,7 +19,7 @@ public interface StoryDraftDao {
 
     /**
      * Writes [stored] whole and removes every other draft, in one transaction, so readers never see a
-     * draft with half its characters or two open drafts.
+     * draft with half its cards or two open drafts.
      */
     @Transaction
     public suspend fun replaceAll(stored: StoredDraft) {
@@ -28,6 +28,8 @@ public interface StoryDraftDao {
         upsert(stored.draft)
         deleteCharacters(id)
         insertCharacters(stored.characters)
+        deleteLore(id)
+        insertLore(stored.lore)
     }
 
     @Query("DELETE FROM story_draft WHERE id = :id")
@@ -45,4 +47,10 @@ public interface StoryDraftDao {
 
     @Insert
     public suspend fun insertCharacters(characters: List<DraftCharacterEntity>)
+
+    @Query("DELETE FROM draft_lore WHERE draft_id = :draftId")
+    public suspend fun deleteLore(draftId: String)
+
+    @Insert
+    public suspend fun insertLore(lore: List<DraftLoreEntity>)
 }

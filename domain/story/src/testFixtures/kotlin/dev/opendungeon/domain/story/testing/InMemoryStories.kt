@@ -47,7 +47,7 @@ public class InMemoryStories(vararg stories: Story) : StoryRepository {
             .filterNot(Entry::trashed)
             .sortedWith(compareByDescending<Entry> { it.playedAt }.thenBy { it.story.id.value })
             .map { (story, playedAt, _) ->
-                StorySummary(story.id, story.title, story.setup.genres, Instant.fromEpochMilliseconds(playedAt))
+                StorySummary(story.id, story.title, Instant.fromEpochMilliseconds(playedAt))
             }
     }
 

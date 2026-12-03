@@ -8,6 +8,7 @@ import dev.opendungeon.core.database.model.CatalogDao
 import dev.opendungeon.core.database.model.RankingDao
 import dev.opendungeon.core.database.model.SetupDao
 import dev.opendungeon.core.database.play.StoryDao
+import dev.opendungeon.core.database.preset.PresetDao
 import dev.opendungeon.core.database.story.StoryDraftDao
 import dev.opendungeon.core.database.sync.SyncMarkDao
 import dev.zacsweers.metro.AppScope
@@ -48,4 +49,7 @@ public object DatabaseBindings {
 
     @Provides
     public fun provideSyncMarkDao(database: OpenDungeonDatabase): SyncMarkDao = database.syncMarkDao()
+
+    @Provides
+    public fun providePresetDao(database: OpenDungeonDatabase): PresetDao = database.presetDao()
 }

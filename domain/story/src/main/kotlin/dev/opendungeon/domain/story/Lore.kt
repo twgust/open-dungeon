@@ -22,7 +22,7 @@ public data class LoreCard(
         public const val MAX_NAME_LENGTH: Int = 80
 
         /** Longest description: a paragraph the narrator reads every beat, not an encyclopedia entry. */
-        public const val MAX_DESCRIPTION_LENGTH: Int = 600
+        public const val MAX_DESCRIPTION_LENGTH: Int = 1_000
 
         /** A card from what the player typed, trimmed and cut to length; `null` when the name is blank. */
         public fun of(id: LoreId, kind: LoreKind, name: String, description: String): LoreCard? {

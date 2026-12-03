@@ -5,8 +5,6 @@ import dev.opendungeon.domain.generation.ChatMessage
 import dev.opendungeon.domain.story.Beat
 import dev.opendungeon.domain.story.BeatId
 import dev.opendungeon.domain.story.Hearers
-import dev.opendungeon.domain.story.LoreCard
-import dev.opendungeon.domain.story.LoreKind
 import dev.opendungeon.domain.story.Story
 import dev.opendungeon.domain.story.StoryStyle
 import dev.opendungeon.domain.story.TurnMode
@@ -21,7 +19,7 @@ import dev.opendungeon.domain.story.TurnMode
  * people speak and act for themselves, from what they perceived. A cue holds a name and nothing else, so nothing the
  * narrator knows rides along with it into anyone's prompt.
  */
-internal class BeatPrompt(private val brief: StoryBrief, private val guide: NamingGuide) {
+internal class BeatPrompt(private val guide: NamingGuide) {
 
     /**
      * The request for a beat opened by [lead]: [inScene] names who is in the scene besides the player's character when
@@ -34,16 +32,16 @@ internal class BeatPrompt(private val brief: StoryBrief, private val guide: Nami
         lead: BeatLead = ask.lead,
         inScene: List<String>? = null,
     ): List<ChatMessage> = listOf(
-        ChatMessage.System(if (inScene == null) SYSTEM else VOICED),
+        ChatMessage.System(Instructions.after(if (inScene == null) SYSTEM else VOICED, context.setup.instructions)),
         ChatMessage.User(
             buildString {
-                append(brief.of(context.setup, withPremise = true))
+                append(StoryBrief.of(context.setup))
                 val people = context.setup.cast
                 if (people.isNotEmpty()) {
                     append("\n\nPeople in the story:")
                     people.forEach { append("\n- ${it.sheet()}") }
                 }
-                lore(context.setup.lore)
+                LoreLines.of(context.setup.lore)?.let { append("\n\n").append(it) }
                 append("\n\n")
                 append(guide.notes(context.setup, heading = NEWCOMERS))
                 memory(context)
@@ -78,24 +76,6 @@ internal class BeatPrompt(private val brief: StoryBrief, private val guide: Nami
         BeatLead.YourAct -> YOUR_ACT
         BeatLead.AsDirected -> AS_DIRECTED
     }
-
-    /** The places, things, groups and lore the player keeps cards for, as they wrote them. Left out while none. */
-    private fun StringBuilder.lore(cards: List<LoreCard>) {
-        if (cards.isEmpty()) return
-        append("\n\nPlaces, things and lore in the story:")
-        cards.forEach { card ->
-            append("\n- ").append(card.name).append(" (").append(card.kind.word).append(')')
-            card.description?.let { append(": ").append(it) }
-        }
-    }
-
-    private val LoreKind.word: String
-        get() = when (this) {
-            LoreKind.Place -> "a place"
-            LoreKind.Thing -> "a thing"
-            LoreKind.Group -> "a group"
-            LoreKind.Lore -> "lore"
-        }
 
     /**
      * What the story established, each fact dated: since when it holds, or from when until when it held. Left out
@@ -177,7 +157,7 @@ internal class BeatPrompt(private val brief: StoryBrief, private val guide: Nami
     }
 
     private fun StringBuilder.note(style: StoryStyle) {
-        style.note?.let { append("\n\nThe player's standing note, for every beat, not part of the story: ").append(it) }
+        style.note?.let { append("\n\nThe author's note, for every beat, not part of the story: ").append(it) }
     }
 
     /** What a turn is, by how the player meant it, and to whom alone when it was said so. */
@@ -212,8 +192,8 @@ internal class BeatPrompt(private val brief: StoryBrief, private val guide: Nami
             The player decides what you do, say, think and feel; the story decides what happens to you. Never decide what the player does, says, thinks or feels beyond what their turns state, but let the world answer in full: blows land, threats are carried out, and standing still, refusing or waiting has consequences, for you as for anyone.
             Every beat changes the situation in a way that holds. Never restate a danger, a demand or a deadline, nor bring it one step closer again: what an earlier beat set in motion lands now, unless something real in the scene stops it. Nobody backs off, hesitates, waits or changes their mind without a reason the story shows, and a deadline that runs out is kept. Do not reuse phrases or images from earlier beats.
             End the beat once what happened has landed, at the next moment the player must choose.
-            The player may give a standing note and a direction for the next beat. Follow both, but never mention them or quote them.
-            The player may revise the premise, tone, setting or limits as the story goes. Beats before a revision were written under the old ones: carry on under the setup as it now stands, without retelling what came before.
+            The player may give an author's note and a direction for the next beat. Follow both, but never mention them or quote them.
+            The player may revise the plot essentials, the instructions or the limits as the story goes. Beats before a revision were written under the old ones: carry on under the setup as it now stands, without retelling what came before.
             A beat is told in three ways: what people say, in double quotes; what they do, between asterisks, like *Maren looks away.*; and narration, plain prose that brings in what nobody there could say. Narrate only what the beat needs: most of a beat is the people talking, in short lines with short actions between them, and narration is a sentence or two at most. A beat ends on a line of action or prose that moves things on, never on talk alone. People have lives of their own: they come and go for reasons of their own, and what someone left to do can come back later.
             Answer with the beat alone: plain prose, no title, no headings, no preamble, no list of choices.
             """.trimIndent()
@@ -234,8 +214,8 @@ internal class BeatPrompt(private val brief: StoryBrief, private val guide: Nami
             The people there do not read the player's turns: they perceive what you do only as you tell it. When a turn says what you do, tell briefly, in the open, what they see and hear of it, and put between <you> and </you> what they cannot, such as something done behind their back.
             The player decides what you do, say, think and feel; the story decides what happens to you. Never decide what the player does, says, thinks or feels beyond what their turns state: never have "you" tell anyone anything, answer, or give something away that their turn did not. But let the world answer in full: when someone acts on you, or a danger reaches you, tell plainly what it does to you, and standing still, refusing or waiting has consequences, for you as for anyone. Cue whoever acts next rather than have them ready themselves, approach or wait.
             Every beat changes the situation in a way that holds. Never restate a danger, a demand or a deadline, nor bring it one step closer again: what an earlier beat set in motion lands now, unless something real in the scene stops it. Nobody backs off, hesitates, waits or changes their mind without a reason the story shows, and a deadline that runs out is kept. Do not reuse phrases or images from earlier beats.
-            The player may give a standing note and a direction for the next beat. Follow both, but never mention them or quote them.
-            The player may revise the premise, tone, setting or limits as the story goes. Beats before a revision were written under the old ones: carry on under the setup as it now stands, without retelling what came before.
+            The player may give an author's note and a direction for the next beat. Follow both, but never mention them or quote them.
+            The player may revise the plot essentials, the instructions or the limits as the story goes. Beats before a revision were written under the old ones: carry on under the setup as it now stands, without retelling what came before.
             Answer with the narration alone: plain prose with its marks and its cue, no title, no headings, no preamble, no list of choices.
             """.trimIndent()
 

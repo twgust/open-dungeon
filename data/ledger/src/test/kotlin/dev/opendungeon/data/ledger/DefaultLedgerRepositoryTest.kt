@@ -57,11 +57,8 @@ class DefaultLedgerRepositoryTest {
                 StoryEntity(
                     id = id,
                     title = null,
-                    genres = emptyList(),
-                    twist = null,
-                    tone = null,
-                    setting = null,
-                    premise = null,
+                    instructions = "",
+                    essentials = "",
                     limitDesire = "close",
                     limitViolence = "felt",
                     limitNote = null,

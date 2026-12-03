@@ -2,11 +2,8 @@ package dev.opendungeon.domain.drafting
 
 import dev.opendungeon.core.model.Outcome
 import dev.opendungeon.domain.generation.GenerationError
-import dev.opendungeon.domain.story.CastMember
 import dev.opendungeon.domain.story.Character
 import dev.opendungeon.domain.story.CharacterId
-import dev.opendungeon.domain.story.DefaultSentenceBuilder
-import dev.opendungeon.domain.story.Phrase
 import kotlinx.coroutines.test.runTest
 import kotlin.random.Random
 import kotlin.test.Test
@@ -17,13 +14,9 @@ import kotlin.test.assertTrue
 
 class NamingTest {
 
-    private val draft = fullDraft.copy(
-        genres = listOf(Phrase.Offered("Slice of life")),
-        setting = Phrase.Own("a call centre in Leeds"),
-    )
+    private val draft = fullDraft.copy(essentials = "A slice of life in a call centre in Leeds.")
 
-    private fun resolve(generator: QueuedStructuredGenerator) =
-        DefaultResolveNameTradition(generator, nameTraditions, DefaultSentenceBuilder())
+    private fun resolve(generator: QueuedStructuredGenerator) = DefaultResolveNameTradition(generator, nameTraditions)
 
     private fun answer(id: String): Outcome<Any, GenerationError> = Outcome.Success(TraditionPayload(id))
 
@@ -36,7 +29,10 @@ class NamingTest {
         assertEquals(Outcome.Success(tradition("english")), resolve(draft, drafter))
         assertEquals(1, generator.requests.size)
 
-        assertEquals(Outcome.Success(tradition("nordic")), resolve(draft.copy(setting = Phrase.Own("Malmö")), drafter))
+        assertEquals(
+            Outcome.Success(tradition("nordic")),
+            resolve(draft.copy(essentials = "A slice of life in Malmö."), drafter),
+        )
     }
 
     @Test
@@ -72,7 +68,7 @@ class NamingTest {
 
     @Test
     fun `the prompt for a story's tradition`() {
-        val story = StoryBrief(DefaultSentenceBuilder()).of(draft, withPremise = true)
+        val story = StoryBrief.of(draft)
 
         assertGolden("tradition", TraditionPrompt(nameTraditions.all).messages(story).transcript())
     }
@@ -100,7 +96,7 @@ class NamingTest {
 
     @Test
     fun `naming is prepared from the story's tradition, offering nobody's name twice`() = runTest {
-        val gary = CastMember(Character(CharacterId("g"), name = "Gary"), CastMember.Origin.Own, inStory = true)
+        val gary = Character(CharacterId("g"), name = "Gary")
         val prepare =
             DefaultPrepareNaming(resolve(QueuedStructuredGenerator(answer("english"))), DefaultSampleNames(Random(1)))
 

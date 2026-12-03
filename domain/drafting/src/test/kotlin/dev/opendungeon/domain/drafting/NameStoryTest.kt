@@ -9,9 +9,7 @@ import dev.opendungeon.domain.generation.TextGenerator
 import dev.opendungeon.domain.generation.TextRequest
 import dev.opendungeon.domain.story.Beat
 import dev.opendungeon.domain.story.BeatId
-import dev.opendungeon.domain.story.DefaultSentenceBuilder
 import dev.opendungeon.domain.story.DraftId
-import dev.opendungeon.domain.story.Phrase
 import dev.opendungeon.domain.story.Story
 import dev.opendungeon.domain.story.StoryId
 import dev.opendungeon.domain.story.StorySetup
@@ -29,7 +27,12 @@ class NameStoryTest {
 
     private val salt = Story(
         id = StoryId("salt"),
-        setup = StorySetup.of(fullDraft).copy(premise = Phrase.Own("You owe the salt-wardens a cargo you sank.")),
+        setup = StorySetup(
+            instructions = fullDraft.instructions,
+            essentials = "${fullDraft.essentials}\nYou owe the salt-wardens a cargo you sank.",
+            protagonist = fullDraft.protagonist,
+            limits = fullDraft.limits,
+        ),
         beats = listOf(
             Beat(BeatId("b1"), Beat.Kind.Opening, "Rain falls on the salt flats. Maren waits by the gate."),
             Beat(BeatId("b2"), Beat.Kind.Turn, "I wave."),
@@ -49,7 +52,7 @@ class NameStoryTest {
         stories.begin(story, from = DraftId("draft"))
         val generator = ScriptedTextGenerator(events.toList())
         return Triple(
-            DefaultNameStory(stories, Drafter(model), generator, DefaultSentenceBuilder()),
+            DefaultNameStory(stories, Drafter(model), generator),
             stories,
             generator,
         )
@@ -92,7 +95,7 @@ class NameStoryTest {
             }
         }
 
-        DefaultNameStory(stories, Drafter(drafter), generator, DefaultSentenceBuilder())(salt.id)
+        DefaultNameStory(stories, Drafter(drafter), generator)(salt.id)
 
         assertEquals("Mine", stories.stored(salt.id)?.title)
     }
@@ -134,8 +137,6 @@ class NameStoryTest {
 
     @Test
     fun `the prompt names the story from its choices and how it begins`() {
-        val prompt = TitlePrompt(StoryBrief(DefaultSentenceBuilder()))
-
-        assertGolden("title", prompt.messages(salt).transcript())
+        assertGolden("title", TitlePrompt.messages(salt).transcript())
     }
 }

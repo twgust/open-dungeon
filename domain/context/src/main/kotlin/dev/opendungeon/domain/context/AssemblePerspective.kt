@@ -99,7 +99,7 @@ public class DefaultAssemblePerspective(private val ledgers: LedgerRepository) :
             speaker = speaker,
             self = self.copy(secret = Secret.None),
             secret = setup.people.firstOrNull { it.id == self.id }?.secret.asSecret(),
-            world = Perspective.World(setup.genres, setup.tone, setup.setting, setup.limits),
+            world = Perspective.World(setup.instructions, story.style.note, setup.limits),
             around = around,
             knowledge = recall.kept,
             knowledgeLeftOut = recall.leftOut,

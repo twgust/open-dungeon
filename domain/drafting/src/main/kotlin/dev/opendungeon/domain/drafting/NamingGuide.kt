@@ -1,6 +1,5 @@
 package dev.opendungeon.domain.drafting
 
-import dev.opendungeon.domain.story.Phrase
 import dev.opendungeon.domain.story.StoryChoices
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
@@ -16,9 +15,9 @@ public interface NamingGuide {
     public val rule: String
 
     /**
-     * The naming notes for [story], one per line: the rule every story follows, then one for each of its
-     * genres the guide knows, in the order the player chose them, and a reminder that their examples are
-     * only examples. A genre the guide does not know adds nothing; the first rule still ties names to the
+     * The naming notes for [story], one per line: the rule every story follows, then one for each genre the guide
+     * knows that its plot essentials name, in the order they name them, and a reminder that their examples are only
+     * examples. Essentials that name no genre the guide knows add nothing; the first rule still ties names to the
      * setting.
      */
     public fun of(story: StoryChoices): List<String>
@@ -36,10 +35,10 @@ public class BundledNamingGuide : NamingGuide {
 
     override val rule: String get() = BundledNames.file.always
 
-    override fun of(story: StoryChoices): List<String> = guide.of(story.genres.map(Phrase::text))
+    override fun of(story: StoryChoices): List<String> = guide.of(story.essentials)
 }
 
-/** Matches genres, offered or in the player's own words, to the naming style that fits them. */
+/** Finds the genres the player's words name, and the naming style that fits each. */
 internal class GenreNaming(private val always: String, private val examplesNote: String, styles: List<NameStyle>) {
 
     /** Every genre phrase with its style and a pattern that finds it as whole words, longest first. */
@@ -54,12 +53,32 @@ internal class GenreNaming(private val always: String, private val examplesNote:
         require(all.size == all.toSet().size) { "A genre phrase belongs to one style" }
     }
 
-    fun of(genres: List<String>): List<String> {
-        val matched = LinkedHashMap<NameStyle, MutableList<String>>()
-        genres.forEach { genre -> styleOf(genre)?.let { matched.getOrPut(it, ::mutableListOf) += genre.trim() } }
-        val styled = matched.map { (style, named) -> "${named.joinToString(" and ")}: ${style.names}" }
+    fun of(words: String): List<String> {
+        val styled = named(words).map { (style, named) ->
+            "${named.joinToString(" and ").replaceFirstChar(Char::titlecase)}: ${style.names}"
+        }
         return listOf(always) + styled + listOfNotNull(examplesNote.takeIf { styled.isNotEmpty() })
     }
+
+    /**
+     * The styles whose phrases [words] name, in the order first named, each with the phrases named for it. A longer
+     * phrase claims its words before a shorter one inside it, so "cosmic horror" is not also read as plain horror.
+     */
+    private fun named(words: String): Map<NameStyle, List<String>> {
+        val text = words.lowercase()
+        val claimed = mutableListOf<IntRange>()
+        val found = phrases.flatMap { (pattern, style) ->
+            pattern.findAll(text).filter { hit -> claimed.none { it.overlaps(hit.range) } }
+                .onEach { claimed += it.range }
+                .map { Triple(it.range.first, style, it.value) }
+                .toList()
+        }
+        return found.sortedBy { it.first }
+            .groupBy({ it.second }, { it.third })
+            .mapValues { (_, named) -> named.distinct() }
+    }
+
+    private fun IntRange.overlaps(other: IntRange) = first <= other.last && other.first <= last
 
     /** The style whose longest phrase appears in [genre], so "cosmic horror" is not read as plain horror. */
     fun styleOf(genre: String): NameStyle? {

@@ -1,5 +1,6 @@
 package dev.opendungeon.data.backup
 
+import dev.opendungeon.core.model.LegacySetup
 import dev.opendungeon.core.model.ModelId
 import dev.opendungeon.data.ledger.LedgerOpJson
 import dev.opendungeon.domain.backup.Archive
@@ -17,7 +18,6 @@ import dev.opendungeon.domain.story.Habit
 import dev.opendungeon.domain.story.Hearers
 import dev.opendungeon.domain.story.LoreCard
 import dev.opendungeon.domain.story.LoreId
-import dev.opendungeon.domain.story.Phrase
 import dev.opendungeon.domain.story.Property
 import dev.opendungeon.domain.story.Secret
 import dev.opendungeon.domain.story.Speaker
@@ -150,12 +150,9 @@ public class JsonArchiveCodec : ArchiveCodec {
     }
 
     private fun StorySetup.toBody() = SetupBody(
-        genres = genres.map { it.toBody() },
-        twist = twist?.toBody(),
+        instructions = instructions,
+        essentials = essentials,
         protagonist = protagonist?.toBody(),
-        tone = tone?.toBody(),
-        setting = setting?.toBody(),
-        premise = premise?.toBody(),
         limits = LimitsBody(
             desire = ArchiveNames.desires.of(limits.desire),
             violence = ArchiveNames.violences.of(limits.violence),
@@ -166,25 +163,25 @@ public class JsonArchiveCodec : ArchiveCodec {
     )
 
     private fun SetupBody.toSetup() = StorySetup(
-        genres = genres.map { it.toPhrase() },
-        twist = twist?.toPhrase(),
+        instructions = StorySetup.instructions(instructions),
+        essentials = StorySetup.essentials(
+            essentials ?: LegacySetup.essentials(
+                genres = genres.map(PhraseBody::text),
+                twist = twist?.text,
+                tone = tone?.text,
+                setting = setting?.text,
+                premise = premise?.text,
+            ),
+        ),
         protagonist = protagonist?.toCharacter(),
-        tone = tone?.toPhrase(),
-        setting = setting?.toPhrase(),
         limits = ContentLimits(
             desire = ArchiveNames.desires.read(limits.desire),
             violence = ArchiveNames.violences.read(limits.violence),
             note = limits.note?.takeIf(String::isNotBlank),
         ),
-        premise = premise?.toPhrase(),
         cast = cast.map { it.toCharacter() },
         lore = lore.map { LoreCard(LoreId(it.id), ArchiveNames.lore.read(it.kind), it.name, it.description) },
     )
-
-    private fun Phrase.toBody() = PhraseBody(text, own = this is Phrase.Own)
-
-    /** Blank own words cannot be built, so they read back as offered, as the database's do. */
-    private fun PhraseBody.toPhrase(): Phrase = if (own && text.isNotBlank()) Phrase.Own(text) else Phrase.Offered(text)
 
     private fun Character.toBody() = PersonBody(
         id = id.value,

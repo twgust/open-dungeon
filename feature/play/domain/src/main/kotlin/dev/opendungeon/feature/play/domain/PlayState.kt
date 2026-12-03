@@ -58,7 +58,7 @@ public data class PlayState(
     /** What writing has cost, once anything did. */
     val cost: Cost? = null,
     /** The story's revisable choices as they stand, to revise from. */
-    val setup: SetupRevision = SetupRevision("", "", "", ContentLimits()),
+    val setup: SetupRevision = SetupRevision("", "", ContentLimits()),
     /** Where the story stood when the player left it, on return after a break, until put away or the story moves. */
     val recap: Recap? = null,
     /**

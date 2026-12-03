@@ -8,9 +8,13 @@ public data class StoryStyle(
     val length: Length = Length.Medium,
     val dialogue: Dialogue = Dialogue.Balanced,
     val pace: Pace = Pace.Steady,
-    /** The player's standing note to the narrator, such as "Keep Maren's lines short"; `null` when there is none. */
+    /**
+     * The author's note: the player's guidance for every next beat, such as "Dialogue-driven slice of life", sent
+     * last, closest to what is written; `null` when there is none.
+     */
     val note: String? = null,
 ) {
+
     /** How long a beat runs: everything the player reads of it, the narration and everyone's words together. */
     public enum class Length {
         /** One short paragraph, about a hundred tokens. */
@@ -50,5 +54,8 @@ public data class StoryStyle(
     public companion object {
         /** Longest author's note: a few standing pointers, not a script. */
         public const val MAX_NOTE_LENGTH: Int = 1_000
+
+        /** [text] as an author's note keeps it: trimmed and cut to length. */
+        public fun note(text: String): String = text.trim().take(MAX_NOTE_LENGTH).trimEnd()
     }
 }

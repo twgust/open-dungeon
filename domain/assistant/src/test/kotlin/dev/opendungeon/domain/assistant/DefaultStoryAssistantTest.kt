@@ -24,7 +24,6 @@ import dev.opendungeon.domain.story.IdGenerator
 import dev.opendungeon.domain.story.LoreCard
 import dev.opendungeon.domain.story.LoreId
 import dev.opendungeon.domain.story.LoreKind
-import dev.opendungeon.domain.story.Phrase
 import dev.opendungeon.domain.story.SetupRevision
 import dev.opendungeon.domain.story.Story
 import dev.opendungeon.domain.story.StoryId
@@ -51,8 +50,8 @@ class DefaultStoryAssistantTest {
     private val story = Story(
         id = StoryId("salt"),
         setup = StorySetup(
-            premise = Phrase.Own("A storm cuts the island off."),
-            tone = Phrase.Offered("Quiet dread"),
+            instructions = "Write with quiet dread.",
+            essentials = "A storm cuts the island off.",
             cast = listOf(keeper),
             lore = listOf(mill),
         ),
@@ -205,7 +204,11 @@ class DefaultStoryAssistantTest {
     @Test
     fun `the setup and beats are changed by play, and wait while play is busy`() = runTest {
         generator.replies += reply(
-            call(AssistantTools.REVISE_SETUP, """{"tone":"Bright","own_limits":"No gore"}""", id = "a"),
+            call(
+                AssistantTools.REVISE_SETUP,
+                """{"instructions":"Write it bright.","own_limits":"No gore"}""",
+                id = "a",
+            ),
             call(AssistantTools.REWRITE_BEAT, """{"beat":"b2","text":"I race up the stairs."}""", id = "b"),
         )
         generator.replies += reply(text = "Done.")
@@ -227,7 +230,7 @@ class DefaultStoryAssistantTest {
         val before = SetupRevision.of(story.setup)
         assertEquals(
             listOf<Any>(
-                before to before.copy(tone = "Bright", limits = before.limits.copy(note = "No gore")),
+                before to before.copy(instructions = "Write it bright.", limits = before.limits.copy(note = "No gore")),
                 Triple(BeatId("t1"), "I climb the stairs.", "I race up the stairs."),
             ),
             edits.made,

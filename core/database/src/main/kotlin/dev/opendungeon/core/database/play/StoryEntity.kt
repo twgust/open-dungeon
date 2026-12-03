@@ -1,11 +1,9 @@
 package dev.opendungeon.core.database.play
 
 import androidx.room.ColumnInfo
-import androidx.room.Embedded
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
-import dev.opendungeon.core.database.story.PhraseColumns
 
 /**
  * A begun story's choices and what the player is writing on it. Its people and its beats live in their own tables.
@@ -15,11 +13,10 @@ public data class StoryEntity(
     @PrimaryKey val id: String,
     /** `null` until the story is named. Written only by renaming or naming, never by a save. */
     val title: String?,
-    val genres: List<PhraseColumns>,
-    @Embedded(prefix = "twist_") val twist: PhraseColumns?,
-    @Embedded(prefix = "tone_") val tone: PhraseColumns?,
-    @Embedded(prefix = "setting_") val setting: PhraseColumns?,
-    @Embedded(prefix = "premise_") val premise: PhraseColumns?,
+    /** The AI instructions, as the player wrote or picked them; empty for none. */
+    @ColumnInfo(defaultValue = "") val instructions: String,
+    /** The plot essentials, as the player wrote them; empty for none. */
+    @ColumnInfo(defaultValue = "") val essentials: String,
     @ColumnInfo(name = "limit_desire") val limitDesire: String,
     @ColumnInfo(name = "limit_violence") val limitViolence: String,
     @ColumnInfo(name = "limit_note") val limitNote: String?,
@@ -37,7 +34,7 @@ public data class StoryEntity(
     @ColumnInfo(name = "author_note", defaultValue = "NULL") val authorNote: String? = null,
     /** What writing in play has cost in USD, as a plain decimal; `null` before anything did. */
     @ColumnInfo(defaultValue = "NULL") val spent: String? = null,
-    /** The beat after which the premise, tone, setting or limits were last revised; `null` while never. */
+    /** The beat after which the instructions, essentials or limits were last revised; `null` while never. */
     @ColumnInfo(name = "revised_after", defaultValue = "NULL") val revisedAfter: String? = null,
     /** The open composer's kind, or `null` when none is open; its text and beat go with it. */
     @ColumnInfo(name = "composer_kind") val composerKind: String?,
@@ -50,18 +47,13 @@ public data class StoryEntity(
 )
 
 /**
- * What a save writes of a story's row: everything that changes in play, and nothing else. Its genres and twist are
- * fixed once begun, and its title and model are written apart, so a save can never undo a rename made meanwhile.
- * The premise, tone and setting are written column by column, as their phrases are embedded in the row.
+ * What a save writes of a story's row: everything that changes in play, and nothing else. Its title and model are
+ * written apart, so a save can never undo a rename made meanwhile.
  */
 public data class StoryProgress(
     val id: String,
-    @ColumnInfo(name = "premise_text") val premiseText: String?,
-    @ColumnInfo(name = "premise_own") val premiseOwn: Boolean?,
-    @ColumnInfo(name = "tone_text") val toneText: String?,
-    @ColumnInfo(name = "tone_own") val toneOwn: Boolean?,
-    @ColumnInfo(name = "setting_text") val settingText: String?,
-    @ColumnInfo(name = "setting_own") val settingOwn: Boolean?,
+    val instructions: String,
+    val essentials: String,
     @ColumnInfo(name = "limit_desire") val limitDesire: String,
     @ColumnInfo(name = "limit_violence") val limitViolence: String,
     @ColumnInfo(name = "limit_note") val limitNote: String?,
@@ -84,6 +76,5 @@ public data class StoryProgress(
 public data class StoryListing(
     val id: String,
     val title: String?,
-    val genres: List<PhraseColumns>,
     @ColumnInfo(name = "updated_at") val updatedAt: Long,
 )

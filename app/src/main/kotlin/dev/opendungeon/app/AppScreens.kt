@@ -20,9 +20,8 @@ import dev.opendungeon.feature.models.ui.picker.CoverPickerRoute
 import dev.opendungeon.feature.models.ui.picker.ModelPickerRoute
 import dev.opendungeon.feature.models.ui.trial.TryRoute
 import dev.opendungeon.feature.models.ui.tuner.ModelTunerRoute
-import dev.opendungeon.feature.newstory.ui.NewStoryRoute
 import dev.opendungeon.feature.newstory.ui.choice.NewStoryChoiceRoute
-import dev.opendungeon.feature.newstory.ui.seeded.SeededRoute
+import dev.opendungeon.feature.newstory.ui.start.StartRoute
 import dev.opendungeon.feature.play.ui.PlayRoute
 import kotlinx.serialization.Serializable
 
@@ -47,17 +46,13 @@ private data object Tuning : NavKey
 @Serializable
 private data object Trial : NavKey
 
-/** The choice between the two ways into a story. */
+/** The way into a story: a draft left half set up is offered back first. */
 @Serializable
 private data object NewStory : NavKey
 
-/** Story creation step by step, resuming the open draft if there is one. */
+/** Setting a story up from its parts, resuming the open draft if there is one. */
 @Serializable
-private data object CustomStory : NavKey
-
-/** Story creation from a seed. */
-@Serializable
-private data object SeededStory : NavKey
+private data object StartStory : NavKey
 
 /** A story being played. Holds the id's text, since that is what survives the process. */
 @Serializable
@@ -133,22 +128,11 @@ internal fun AppScreens(accountPicker: AccountPicker) {
             entry<Tuning> { ModelTunerRoute(onBack = backStack::pop, onTry = { backStack.add(Trial) }) }
             entry<Trial> { TryRoute(onLeave = backStack::pop) }
             entry<NewStory> {
-                // The choice gives way to the path chosen, so back from either path goes home.
-                NewStoryChoiceRoute(
-                    onSeedPath = { backStack.replaceTop(SeededStory) },
-                    onCustomPath = { backStack.replaceTop(CustomStory) },
-                    onLeave = backStack::pop,
-                )
+                // The way in gives way to setting up, so back from it goes home.
+                NewStoryChoiceRoute(onStart = { backStack.replaceTop(StartStory) }, onLeave = backStack::pop)
             }
-            entry<SeededStory> {
-                SeededRoute(
-                    onLeave = backStack::pop,
-                    onModels = { backStack.add(Models) },
-                    onBegin = { story -> backStack.replaceTop(Play(story.value)) },
-                )
-            }
-            entry<CustomStory> {
-                NewStoryRoute(
+            entry<StartStory> {
+                StartRoute(
                     onLeave = backStack::pop,
                     onModels = { backStack.add(Models) },
                     // The draft is now a story, so back from play goes home, not to a draft that is gone.

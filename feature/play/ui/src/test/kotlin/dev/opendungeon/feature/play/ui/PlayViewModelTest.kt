@@ -88,7 +88,7 @@ class PlayViewModelTest {
 
         override fun setStyle(style: StoryStyle) = record("setStyle(${style.length})")
 
-        override fun reviseSetup(revision: SetupRevision) = record("reviseSetup(${revision.premise})")
+        override fun reviseSetup(revision: SetupRevision) = record("reviseSetup(${revision.essentials})")
 
         override fun repaintCover() = record("repaintCover")
 
@@ -277,7 +277,7 @@ class PlayViewModelTest {
     fun `revising the setup, putting the recap away and painting the cover anew reach their verbs`() {
         val viewModel = PlayViewModel(factory, assistants)
 
-        viewModel.onIntent(PlayIntent.ReviseSetup(SetupRevision("Salt.", "", "", ContentLimits())))
+        viewModel.onIntent(PlayIntent.ReviseSetup(SetupRevision("", "Salt.", ContentLimits())))
         viewModel.onIntent(PlayIntent.DismissRecap)
         viewModel.onIntent(PlayIntent.RepaintCover)
 

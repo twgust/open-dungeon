@@ -24,7 +24,7 @@ public interface StoryDao {
 
     /** Stories in the trash are left out. Ties on the time are broken by id, so the order never flickers. */
     @Query(
-        "SELECT id, title, genres, updated_at FROM story WHERE deleted_at IS NULL ORDER BY updated_at DESC, id",
+        "SELECT id, title, updated_at FROM story WHERE deleted_at IS NULL ORDER BY updated_at DESC, id",
     )
     public fun listings(): Flow<List<StoryListing>>
 

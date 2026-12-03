@@ -23,7 +23,6 @@ import dev.opendungeon.domain.story.Hearers
 import dev.opendungeon.domain.story.LoreCard
 import dev.opendungeon.domain.story.LoreId
 import dev.opendungeon.domain.story.LoreKind
-import dev.opendungeon.domain.story.Phrase
 import dev.opendungeon.domain.story.SetupRevision
 import dev.opendungeon.domain.story.Speaker
 import dev.opendungeon.domain.story.Story
@@ -154,14 +153,17 @@ class PlayAroundBeatsTest {
         repository,
         ->
         val revision =
-            SetupRevision("The key is a lie.", "told in a hush", "a salt town", ContentLimits(note = " no gore "))
+            SetupRevision("Write in a hush.", " The key is a lie. ", ContentLimits(note = " no gore "))
         session.reviseSetup(revision)
 
         val stored = repository.stored()
-        assertEquals(Phrase.Own("The key is a lie."), stored.setup.premise)
+        assertEquals("The key is a lie.", stored.setup.essentials)
         assertEquals("no gore", stored.setup.limits.note)
         assertEquals(salt.beats.last().id, stored.revisedAfter)
-        assertEquals(revision.copy(limits = ContentLimits(note = "no gore")), session.playing.setup)
+        assertEquals(
+            revision.copy(essentials = "The key is a lie.", limits = ContentLimits(note = "no gore")),
+            session.playing.setup,
+        )
 
         val saves = repository.saved.size
         session.reviseSetup(session.playing.setup)
@@ -171,8 +173,8 @@ class PlayAroundBeatsTest {
     @Test
     fun `the setup is not revised while a model writes`() = test { session, repository ->
         session.advance()
-        session.reviseSetup(SetupRevision("Another story.", "", "", ContentLimits()))
-        assertNull(repository.stored().setup.premise)
+        session.reviseSetup(SetupRevision("", "Another story.", ContentLimits()))
+        assertEquals("", repository.stored().setup.essentials)
     }
 
     @Test
@@ -256,14 +258,14 @@ class PlayAroundBeatsTest {
         repository,
         ->
         val before = SetupRevision.of(salt.setup)
-        val after = before.copy(tone = "Bright and quick")
+        val after = before.copy(instructions = "Bright and quick")
 
         assertEquals(EditResult.Made, session.reviseSetup(before, after))
-        assertEquals(Phrase.Own("Bright and quick"), repository.stored().setup.tone)
+        assertEquals("Bright and quick", repository.stored().setup.instructions)
         assertEquals(narration.id, repository.stored().revisedAfter)
 
-        assertEquals(EditResult.Outdated, session.reviseSetup(before, before.copy(tone = "Grim")))
-        assertEquals(Phrase.Own("Bright and quick"), repository.stored().setup.tone)
+        assertEquals(EditResult.Outdated, session.reviseSetup(before, before.copy(instructions = "Grim")))
+        assertEquals("Bright and quick", repository.stored().setup.instructions)
     }
 
     @Test

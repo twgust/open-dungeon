@@ -21,7 +21,6 @@ import dev.opendungeon.domain.story.Hearers
 import dev.opendungeon.domain.story.LoreCard
 import dev.opendungeon.domain.story.LoreId
 import dev.opendungeon.domain.story.LoreKind
-import dev.opendungeon.domain.story.Phrase
 import dev.opendungeon.domain.story.Property
 import dev.opendungeon.domain.story.Secret
 import dev.opendungeon.domain.story.SetupRevision
@@ -68,7 +67,7 @@ class DefaultStoryRepositoryTest {
     @Test
     fun `a begun story reads back exactly as written, and its draft is gone`() = runTest {
         val drafts = DefaultStoryDraftRepository(database.storyDraftDao())
-        drafts.save(StoryDraft(id = DraftId("draft-1"), opening = "Rain falls."))
+        drafts.save(StoryDraft(id = DraftId("draft-1"), essentials = "Rain falls."))
 
         repository.begin(salt, from = DraftId("draft-1"))
 
@@ -165,7 +164,7 @@ class DefaultStoryRepositoryTest {
 
         val listed = repository.stories.first()
         assertEquals(listOf(salt.id, other.id), listed.map(StorySummary::id))
-        assertEquals(StorySummary(salt.id, null, salt.setup.genres, clock.last), listed.first())
+        assertEquals(StorySummary(salt.id, null, clock.last), listed.first())
     }
 
     @Test
@@ -191,9 +190,8 @@ class DefaultStoryRepositoryTest {
     fun `a revised setup is saved with play, and its mark is dropped once its beat is gone`() = runTest {
         repository.begin(salt, from = DraftId("none"))
         val revision = SetupRevision(
-            premise = "The key was never Maren's.",
-            tone = "told in a hush",
-            setting = "",
+            instructions = "Tell it in a hush.",
+            essentials = "The key was never Maren's.",
             limits = ContentLimits(ContentLimits.Desire.Unspoken, ContentLimits.Violence.Offstage, "no gore"),
         )
         val revised = salt.revised(revision)
@@ -421,8 +419,9 @@ class DefaultStoryRepositoryTest {
         val salt = Story(
             id = StoryId("salt"),
             setup = StorySetup(
-                genres = listOf(Phrase.Offered("Gothic"), Phrase.Own("salt-punk")),
-                twist = Phrase.Offered("a heist"),
+                instructions = "Write it hushed and cruel.",
+                essentials = "Gothic salt-punk: a heist in a drowned cathedral city.\n" +
+                    "Steal the saint's bones back before the tide.",
                 protagonist = Character(
                     id = CharacterId("me"),
                     role = "a reliquary thief",
@@ -434,14 +433,11 @@ class DefaultStoryRepositoryTest {
                     features = listOf(Feature("a salt-white streak of hair", pinned = true), Feature("wet sleeves")),
                     secret = Secret.Known("She sold her brother's name."),
                 ),
-                tone = Phrase.Own("hushed and cruel"),
-                setting = Phrase.Offered("a drowned cathedral city"),
                 limits = ContentLimits(
                     ContentLimits.Desire.AllTheWay,
                     ContentLimits.Violence.Shown,
                     "no harm to animals",
                 ),
-                premise = Phrase.Own("Steal the saint's bones back before the tide."),
                 cast = listOf(
                     Character(
                         id = CharacterId("c1"),

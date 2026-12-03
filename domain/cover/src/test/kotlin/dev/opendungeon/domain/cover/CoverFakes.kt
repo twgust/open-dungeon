@@ -6,7 +6,6 @@ import dev.opendungeon.core.model.ModelId
 import dev.opendungeon.core.model.Outcome
 import dev.opendungeon.domain.story.Beat
 import dev.opendungeon.domain.story.BeatId
-import dev.opendungeon.domain.story.Phrase
 import dev.opendungeon.domain.story.Story
 import dev.opendungeon.domain.story.StoryId
 import dev.opendungeon.domain.story.StorySetup
@@ -18,9 +17,9 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 
-internal fun story(id: String, premise: String? = null, title: String? = null) = Story(
+internal fun story(id: String, essentials: String = "", title: String? = null) = Story(
     id = StoryId(id),
-    setup = StorySetup(genres = listOf(Phrase.Offered("Slice of life")), premise = premise?.let(Phrase::Offered)),
+    setup = StorySetup(essentials = essentials),
     beats = listOf(Beat(BeatId("o"), Beat.Kind.Opening, "Rain.")),
     title = title,
 )
