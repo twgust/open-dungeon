@@ -28,6 +28,8 @@ public data class StoryEntity(
     @ColumnInfo(name = "style_length", defaultValue = "NULL") val styleLength: String? = null,
     @ColumnInfo(name = "style_dialogue", defaultValue = "NULL") val styleDialogue: String? = null,
     @ColumnInfo(name = "style_pace", defaultValue = "NULL") val stylePace: String? = null,
+    /** How many of the latest beats the narrator reads; `null` for the default. */
+    @ColumnInfo(name = "style_recall", defaultValue = "NULL") val styleRecall: Int? = null,
     /** The model the story is written with; `null` for the model chosen for every story. Written only apart. */
     @ColumnInfo(name = "model_id", defaultValue = "NULL") val modelId: String? = null,
     /** The player's standing note to the narrator; `null` when there is none. */
@@ -64,6 +66,7 @@ public data class StoryProgress(
     @ColumnInfo(name = "style_length") val styleLength: String?,
     @ColumnInfo(name = "style_dialogue") val styleDialogue: String?,
     @ColumnInfo(name = "style_pace") val stylePace: String?,
+    @ColumnInfo(name = "style_recall") val styleRecall: Int?,
     @ColumnInfo(name = "author_note") val authorNote: String?,
     val spent: String?,
     @ColumnInfo(name = "composer_kind") val composerKind: String?,

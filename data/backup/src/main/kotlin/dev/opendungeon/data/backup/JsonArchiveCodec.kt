@@ -2,7 +2,6 @@ package dev.opendungeon.data.backup
 
 import dev.opendungeon.core.model.LegacySetup
 import dev.opendungeon.core.model.ModelId
-import dev.opendungeon.data.ledger.LedgerOpJson
 import dev.opendungeon.domain.backup.Archive
 import dev.opendungeon.domain.backup.ArchiveCodec
 import dev.opendungeon.domain.backup.ArchiveReading
@@ -40,7 +39,8 @@ import kotlin.time.Instant
 
 /**
  * A backup as one JSON document. Each story is read on its own, so one that no longer holds together is left out
- * and counted rather than lose the rest; each ledger op the same way, as the database reads its log.
+ * and counted rather than lose the rest. What an older backup holds that stories no longer keep, such as a ledger log,
+ * is passed over.
  */
 @Inject
 @ContributesBinding(AppScope::class)
@@ -120,10 +120,10 @@ public class JsonArchiveCodec : ArchiveCodec {
             dialogue = ArchiveNames.dialogues.of(story.style.dialogue),
             pace = ArchiveNames.paces.of(story.style.pace),
             note = story.style.note,
+            recall = story.style.recall,
         ),
         spent = story.spent.toPlainString(),
         revisedAfter = story.revisedAfter?.value,
-        log = log.map { OpRecord(it.id.value, json.parseToJsonElement(LedgerOpJson.encode(it))) },
     )
 
     private fun StoryBody.toArchived(): ArchivedStory {
@@ -140,13 +140,13 @@ public class JsonArchiveCodec : ArchiveCodec {
                 dialogue = ArchiveNames.dialogues.read(style.dialogue),
                 pace = ArchiveNames.paces.read(style.pace),
                 note = style.note?.takeIf(String::isNotBlank),
+                recall = style.recall?.coerceIn(1, StoryStyle.MAX_RECALL) ?: StoryStyle.DEFAULT_RECALL,
             ),
             model = model?.let(::ModelId),
             spent = BigDecimal(spent),
             revisedAfter = revisedAfter?.let(::BeatId)?.takeIf { id -> beats.any { it.id == id } },
         )
-        val ops = log.mapNotNull { LedgerOpJson.decode(it.id, it.op.toString()) }
-        return ArchivedStory(story, Instant.fromEpochMilliseconds(playedAt), ops)
+        return ArchivedStory(story, Instant.fromEpochMilliseconds(playedAt))
     }
 
     private fun StorySetup.toBody() = SetupBody(

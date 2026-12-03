@@ -9,7 +9,6 @@ import dev.opendungeon.domain.generation.ToolGenerator
 import dev.opendungeon.domain.generation.ToolMessage
 import dev.opendungeon.domain.generation.ToolReply
 import dev.opendungeon.domain.generation.ToolRequest
-import dev.opendungeon.domain.ledger.StoryLedgers
 import dev.opendungeon.domain.story.IdGenerator
 import dev.opendungeon.domain.story.StoryId
 import dev.opendungeon.domain.story.StoryRepository
@@ -21,8 +20,8 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -31,14 +30,13 @@ import kotlinx.coroutines.sync.withLock
 @Inject
 @ContributesBinding(AppScope::class)
 public class DefaultStoryAssistantFactory(
-    private val ledgers: StoryLedgers,
     private val stories: StoryRepository,
     private val models: ResolveStoryModels,
     private val generator: ToolGenerator,
     private val ids: IdGenerator,
 ) : StoryAssistant.Factory {
     override fun create(scope: CoroutineScope, edits: StoryEdits): StoryAssistant =
-        DefaultStoryAssistant(scope, edits, ledgers, ProposalWriter(ledgers, stories), models, generator, ids)
+        DefaultStoryAssistant(scope, edits, stories, ProposalWriter(stories), models, generator, ids)
 }
 
 /**
@@ -49,7 +47,7 @@ public class DefaultStoryAssistantFactory(
 internal class DefaultStoryAssistant(
     private val scope: CoroutineScope,
     private val edits: StoryEdits,
-    private val ledgers: StoryLedgers,
+    private val stories: StoryRepository,
     private val writer: ProposalWriter,
     private val models: ResolveStoryModels,
     private val generator: ToolGenerator,
@@ -78,9 +76,7 @@ internal class DefaultStoryAssistant(
         history.clear()
         mutableState.value = AssistantState()
         following = scope.launch {
-            combine(models.writer(story), models.reader(story)) { writer, reader ->
-                choose(writer?.drafting, reader)
-            }.collect { chosen ->
+            models.writer(story).map { choose(it?.drafting) }.collect { chosen ->
                 choice = chosen
                 mutableState.update { it.copy(model = (chosen as? Choice.Ready)?.model?.model?.name) }
             }
@@ -146,7 +142,7 @@ internal class DefaultStoryAssistant(
 
     /** Runs the loop for [words], adding what the model says to [said] as it says it. */
     private suspend fun converse(story: StoryId, model: DraftingModel, words: String, said: MutableList<String>) {
-        val read = ledgers(story).first() ?: return
+        val read = stories.observe(story).first() ?: return
         val frame = AssistantFrame(read)
         val conversation = mutableListOf<ToolMessage>(
             ToolMessage.Chat(ChatMessage.System(frame.prompt(mutableState.value.proposals))),
@@ -208,7 +204,7 @@ internal class DefaultStoryAssistant(
 
     private fun notify(notice: AssistantNotice) = mutableState.update { it.copy(notice = notice) }
 
-    /** Which model assists: one that can call tools, the story's writer first, else its reader. */
+    /** Which model assists: the story's writer, when it can call tools. */
     private sealed interface Choice {
         data object NoModel : Choice
 
@@ -217,9 +213,8 @@ internal class DefaultStoryAssistant(
         data class Ready(val model: DraftingModel) : Choice
     }
 
-    private fun choose(writer: DraftingModel?, reader: DraftingModel?): Choice = when {
+    private fun choose(writer: DraftingModel?): Choice = when {
         writer?.callsTools() == true -> Choice.Ready(writer)
-        reader?.callsTools() == true -> Choice.Ready(reader)
         writer != null -> Choice.NoTools(writer.model.name)
         else -> Choice.NoModel
     }

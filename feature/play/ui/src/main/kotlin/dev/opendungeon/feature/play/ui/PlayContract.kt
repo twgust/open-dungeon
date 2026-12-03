@@ -64,8 +64,6 @@ sealed interface PlayIntent {
 
     data object RepaintCover : PlayIntent
 
-    data object DismissRecap : PlayIntent
-
     /** By the Stop button or by tapping the text being written. */
     data object Stop : PlayIntent
 

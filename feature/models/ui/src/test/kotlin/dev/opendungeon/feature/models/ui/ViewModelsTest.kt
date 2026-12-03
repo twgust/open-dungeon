@@ -147,7 +147,7 @@ class ViewModelsTest {
         val viewModel = ModelPickerViewModel { picker }
 
         listOf(
-            PickerIntent.Open(ModelPurpose.Reading),
+            PickerIntent.Open(ModelPurpose.Writing),
             PickerIntent.Search("hermes"),
             PickerIntent.SortBy(ModelSort.Newest),
             PickerIntent.ToggleInput("image"),
@@ -162,7 +162,7 @@ class ViewModelsTest {
 
         assertEquals(
             listOf(
-                "pickFor(Reading)",
+                "pickFor(Writing)",
                 "search(hermes)",
                 "sortBy(Newest)",
                 "toggleInput(image)",
@@ -183,8 +183,6 @@ class ViewModelsTest {
             assertEquals(PickerEffect.Leave, awaitItem(), "only the writing choice is tuned")
             picker.eventChannel.send(PickerEvent.FellBack)
             assertEquals(PickerEffect.Leave, awaitItem())
-            viewModel.onIntent(PickerIntent.ChooseReader)
-            assertEquals(PickerEffect.OpenReader, awaitItem())
             picker.eventChannel.send(PickerEvent.Failed(DataError.Storage(StorageError.Full)))
             assertEquals(PickerEffect.ShowFailure(DataError.Storage(StorageError.Full)), awaitItem())
         }

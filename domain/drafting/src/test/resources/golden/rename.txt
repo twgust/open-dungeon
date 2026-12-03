@@ -35,6 +35,7 @@ Rename these people:
   - Has: Kael's old apron
   - Says: Kael Voss, at your service.
   - Habit: Kael hums when the milk burns
+  - Secret: Voss is not his real name; Kael Voss owes the landlord
 2. Elara, baker
   - Gender: woman
 

@@ -13,7 +13,12 @@ public data class StoryStyle(
      * last, closest to what is written; `null` when there is none.
      */
     val note: String? = null,
+    /** How many of the latest beats the narrator reads word for word when it writes the next: the story's memory. */
+    val recall: Int = DEFAULT_RECALL,
 ) {
+    init {
+        require(recall in 1..MAX_RECALL) { "A narrator reads at least the latest beat, and not without end" }
+    }
 
     /** How long a beat runs: everything the player reads of it, the narration and everyone's words together. */
     public enum class Length {
@@ -52,6 +57,15 @@ public data class StoryStyle(
     }
 
     public companion object {
+        /** What a story recalls until the player chooses otherwise: a scene or two, word for word. */
+        public const val DEFAULT_RECALL: Int = 20
+
+        /** The most beats a narrator may read: long past what most models hold well. */
+        public const val MAX_RECALL: Int = 200
+
+        /** The memories the player chooses between, shortest first. */
+        public val RECALLS: List<Int> = listOf(5, 10, DEFAULT_RECALL, 40, 80)
+
         /** Longest author's note: a few standing pointers, not a script. */
         public const val MAX_NOTE_LENGTH: Int = 1_000
 

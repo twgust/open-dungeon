@@ -92,8 +92,6 @@ class PlayViewModelTest {
 
         override fun repaintCover() = record("repaintCover")
 
-        override fun dismissRecap() = record("dismissRecap")
-
         override fun previousVersion() = record("previousVersion")
 
         override fun nextVersion() = record("nextVersion")
@@ -274,14 +272,13 @@ class PlayViewModelTest {
     }
 
     @Test
-    fun `revising the setup, putting the recap away and painting the cover anew reach their verbs`() {
+    fun `revising the setup and painting the cover anew reach their verbs`() {
         val viewModel = PlayViewModel(factory, assistants)
 
         viewModel.onIntent(PlayIntent.ReviseSetup(SetupRevision("", "Salt.", ContentLimits())))
-        viewModel.onIntent(PlayIntent.DismissRecap)
         viewModel.onIntent(PlayIntent.RepaintCover)
 
-        assertEquals(listOf("reviseSetup(Salt.)", "dismissRecap", "repaintCover"), session.calls)
+        assertEquals(listOf("reviseSetup(Salt.)", "repaintCover"), session.calls)
     }
 
     @Test

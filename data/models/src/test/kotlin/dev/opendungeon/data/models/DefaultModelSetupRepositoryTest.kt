@@ -50,19 +50,6 @@ class DefaultModelSetupRepositoryTest {
     }
 
     @Test
-    fun `the reader is kept apart from the writer, and taking it back leaves the writer`() = runTest {
-        repository.choose(hermes)
-        repository.readerModel.test {
-            assertNull(awaitItem())
-            assertEquals(Outcome.Success(Unit), repository.chooseReader(claude))
-            assertEquals(claude, awaitItem())
-            assertEquals(Outcome.Success(Unit), repository.chooseReader(null))
-            assertNull(awaitItem())
-        }
-        assertEquals(hermes, repository.chosenModel.first())
-    }
-
-    @Test
     fun `every tuning reads back exactly`() = runTest {
         val tunings = listOf(
             Tuning(

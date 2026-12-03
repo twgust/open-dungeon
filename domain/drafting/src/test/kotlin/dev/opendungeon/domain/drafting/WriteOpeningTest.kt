@@ -15,7 +15,7 @@ import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 class WriteOpeningTest {
 
@@ -94,12 +94,12 @@ class WriteOpeningTest {
     }
 
     @Test
-    fun `no secret reaches the prompt`() {
+    fun `the opening reads every card whole, its secret too`() {
         val prompt = OpeningPrompt(BundledNamingGuide())
             .messages(castDraft)
             .transcript()
 
-        assertFalse("forged" in prompt)
+        assertTrue("forged" in prompt)
     }
 
     @Test

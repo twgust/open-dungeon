@@ -35,7 +35,6 @@ dependencies {
     implementation(projects.data.models)
     implementation(projects.data.openrouter)
     implementation(projects.data.story)
-    implementation(projects.data.ledger)
     implementation(projects.data.backup)
     implementation(projects.data.sync)
     implementation(projects.data.cover)

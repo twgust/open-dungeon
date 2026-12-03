@@ -57,7 +57,7 @@ public interface StoryDao {
 
     /**
      * Writes [stored] whole in place of the story with its id, in the trash or not, in one transaction. Everything the
-     * story held goes with its row, its ledger included, so the caller writes the log that belongs with it next.
+     * story held goes with its row.
      */
     @Transaction
     public suspend fun overwrite(stored: StoredStory) {

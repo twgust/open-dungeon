@@ -2,11 +2,6 @@ package dev.opendungeon.domain.backup
 
 import dev.opendungeon.core.model.Outcome
 import dev.opendungeon.core.model.StorageError
-import dev.opendungeon.domain.ledger.LedgerOp
-import dev.opendungeon.domain.ledger.OpId
-import dev.opendungeon.domain.ledger.Source
-import dev.opendungeon.domain.ledger.StoryTime
-import dev.opendungeon.domain.ledger.testing.InMemoryLedgers
 import dev.opendungeon.domain.story.Beat
 import dev.opendungeon.domain.story.BeatId
 import dev.opendungeon.domain.story.Story
@@ -32,9 +27,6 @@ class BackUpStoriesTest {
 
     private val salt = story("salt")
     private val linden = story("linden")
-    private val dawn = BeatId("salt-1").let { beat ->
-        LedgerOp.Scene(OpId("s"), Source.Scraper(beat), beat, StoryTime("dawn"), emptySet())
-    }
 
     /** Keeps the archive itself, so a test sees what went in and what comes back without a format. */
     private class KeptArchives : ArchiveCodec {
@@ -75,20 +67,17 @@ class BackUpStoriesTest {
     private val codec = KeptArchives()
     private val files = Files()
 
-    private fun backups(stories: InMemoryStories, ledgers: InMemoryLedgers) =
-        DefaultBackUpStories(stories, ledgers, codec, files, clock)
+    private fun backups(stories: InMemoryStories) = DefaultBackUpStories(stories, codec, files, clock)
 
     @Test
-    fun `a backup holds every story whole, when it was played, and its log`() = runTest {
+    fun `a backup holds every story whole, and when it was played`() = runTest {
         val stories = InMemoryStories(salt, linden)
-        val ledgers = InMemoryLedgers(mapOf(salt.id to listOf(dawn)))
 
-        assertEquals(Outcome.Success(2), backups(stories, ledgers).backUp("doc://backup"))
+        assertEquals(Outcome.Success(2), backups(stories).backUp("doc://backup"))
 
         val archive = codec.kept.single()
         assertEquals(made, archive.madeAt)
         assertEquals(setOf(salt, linden), archive.stories.map { it.story }.toSet())
-        assertEquals(listOf(dawn), archive.stories.single { it.story == salt }.log)
         assertEquals(Instant.fromEpochMilliseconds(0), archive.stories.first().playedAt)
         assertEquals("archive 0", files.files["doc://backup"])
     }
@@ -97,7 +86,7 @@ class BackUpStoriesTest {
     fun `with no story there is nothing to back up, and the file is left as it was`() = runTest {
         files.files["doc://backup"] = "an older backup"
 
-        val outcome = backups(InMemoryStories(), InMemoryLedgers()).backUp("doc://backup")
+        val outcome = backups(InMemoryStories()).backUp("doc://backup")
 
         assertEquals(Outcome.Failure(BackupError.NothingToBackUp), outcome)
         assertEquals("an older backup", files.files["doc://backup"])
@@ -106,30 +95,27 @@ class BackUpStoriesTest {
     @Test
     fun `a file that cannot be written fails the backup`() = runTest {
         files.broken = true
-        val outcome = backups(InMemoryStories(salt), InMemoryLedgers()).backUp("doc://backup")
+        val outcome = backups(InMemoryStories(salt)).backUp("doc://backup")
         assertIs<BackupError.File>(assertIs<Outcome.Failure<BackupError>>(outcome).error)
     }
 
     @Test
-    fun `a restore brings back what the phone lacks, with its log, and leaves what it has`() = runTest {
-        backups(InMemoryStories(salt, linden), InMemoryLedgers(mapOf(salt.id to listOf(dawn)))).backUp("doc://b")
+    fun `a restore brings back what the phone lacks, and leaves what it has`() = runTest {
+        backups(InMemoryStories(salt, linden)).backUp("doc://b")
         val kept = linden.copy(guide = "played since")
         val stories = InMemoryStories(kept)
-        val ledgers = InMemoryLedgers()
 
-        val outcome = backups(stories, ledgers).restore("doc://b")
+        val outcome = backups(stories).restore("doc://b")
 
         assertEquals(Outcome.Success(Restored(brought = 1, alreadyHere = 1, unreadable = 0)), outcome)
         assertEquals(salt, stories.stored(salt.id))
         assertEquals(kept, stories.stored(linden.id), "a backup never overwrites play since")
-        assertEquals(listOf(dawn), ledgers.log(salt.id).first())
-        assertEquals(emptyList(), ledgers.log(linden.id).first())
     }
 
     @Test
     fun `what is not a backup, or is from a newer app, or cannot be read, restores nothing`() = runTest {
         val stories = InMemoryStories()
-        val restore = backups(stories, InMemoryLedgers())
+        val restore = backups(stories)
 
         assertIs<BackupError.File>(assertIs<Outcome.Failure<BackupError>>(restore.restore("doc://none")).error)
 
@@ -143,12 +129,12 @@ class BackUpStoriesTest {
 
     @Test
     fun `a story the phone cannot store fails the restore`() = runTest {
-        backups(InMemoryStories(salt), InMemoryLedgers()).backUp("doc://b")
+        backups(InMemoryStories(salt)).backUp("doc://b")
         val stories = InMemoryStories().apply { fail = 1 }
 
         assertEquals(
             Outcome.Failure(BackupError.Storage(StorageError.Full)),
-            backups(stories, InMemoryLedgers()).restore("doc://b"),
+            backups(stories).restore("doc://b"),
         )
     }
 }

@@ -28,19 +28,6 @@ public class DefaultModelSetupRepository(private val dao: SetupDao) : ModelSetup
     override suspend fun choose(id: ModelId): Outcome<Unit, DataError> =
         storage { dao.upsertChosen(ChosenModelEntity(modelId = id.value)) }
 
-    override val readerModel: Flow<ModelId?> =
-        dao.observeSlot(ChosenModelEntity.READER).map {
-            it?.let(::ModelId)
-        }.orWhenUnreadable(null).distinctUntilChanged()
-
-    override suspend fun chooseReader(id: ModelId?): Outcome<Unit, DataError> = storage {
-        if (id == null) {
-            dao.clearSlot(ChosenModelEntity.READER)
-        } else {
-            dao.upsertChosen(ChosenModelEntity(slot = ChosenModelEntity.READER, modelId = id.value))
-        }
-    }
-
     override fun tuning(id: ModelId): Flow<Tuning> = dao.observeTuning(id.value)
         .map { it?.tuning?.toDomain() ?: Tuning.Untouched }
         .orWhenUnreadable(Tuning.Untouched)

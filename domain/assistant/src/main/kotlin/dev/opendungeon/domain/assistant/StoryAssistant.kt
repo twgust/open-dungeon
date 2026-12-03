@@ -103,7 +103,7 @@ public sealed interface AssistantNotice {
     /** No model is chosen for the story. */
     public data object NoModel : AssistantNotice
 
-    /** Neither the story's model nor the reader can call tools; [model] is the story's, by name. */
+    /** The story's model cannot call tools; [model] is its name. */
     public data class NoTools(val model: String) : AssistantNotice
 
     public data class Failed(val error: GenerationError) : AssistantNotice

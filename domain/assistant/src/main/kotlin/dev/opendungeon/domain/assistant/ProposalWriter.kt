@@ -3,7 +3,6 @@ package dev.opendungeon.domain.assistant
 import dev.opendungeon.core.model.Outcome
 import dev.opendungeon.core.model.StorageError
 import dev.opendungeon.core.model.map
-import dev.opendungeon.domain.ledger.StoryLedgers
 import dev.opendungeon.domain.story.LoreId
 import dev.opendungeon.domain.story.StoryId
 import dev.opendungeon.domain.story.StoryRepository
@@ -13,7 +12,7 @@ import kotlinx.coroutines.flow.first
  * Writes an approved change, unless what it would change has changed since it was proposed. Cards are written to the
  * story's storage, which play follows; the setup and beats are play's own to change, and check, through [StoryEdits].
  */
-internal class ProposalWriter(private val ledgers: StoryLedgers, private val stories: StoryRepository) {
+internal class ProposalWriter(private val stories: StoryRepository) {
 
     suspend fun write(story: StoryId, change: Change, edits: StoryEdits): Outcome<EditResult, StorageError> =
         when (change) {
@@ -34,19 +33,15 @@ internal class ProposalWriter(private val ledgers: StoryLedgers, private val sto
             is Change.RewriteBeat -> Outcome.Success(edits.rewriteBeat(change.beat, change.before, change.after))
         }
 
-    /** Someone met in play has no card yet: writing one keeps them in the cast, as the cast sheet does. */
+    /** The assistant writes the lines of a card it sees; the person's properties and secret stay as they are. */
     private suspend fun editPerson(story: StoryId, change: Change.EditPerson): Outcome<EditResult, StorageError> {
-        val read = ledgers(story).first() ?: return OUTDATED
-        val now = read.story.setup.people.firstOrNull { it.id == change.before.id }?.card()
-        return when {
-            now != change.before -> OUTDATED
-            now.id in read.met -> stories.addPerson(story, change.after).made()
-            else -> stories.updateCard(story, change.after).made()
-        }
+        val held = stories.observe(story).first()?.setup?.people?.firstOrNull { it.id == change.before.id }
+        if (held?.card() != change.before) return OUTDATED
+        return stories.updateCard(story, change.after.copy(properties = held.properties, secret = held.secret)).made()
     }
 
     private suspend fun loreOf(story: StoryId, id: LoreId) =
-        ledgers(story).first()?.story?.setup?.lore?.firstOrNull { it.id == id }
+        stories.observe(story).first()?.setup?.lore?.firstOrNull { it.id == id }
 
     private fun Outcome<Unit, StorageError>.made(): Outcome<EditResult, StorageError> = map { EditResult.Made }
 

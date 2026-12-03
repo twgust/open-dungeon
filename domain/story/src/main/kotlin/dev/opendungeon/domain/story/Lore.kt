@@ -2,8 +2,7 @@ package dev.opendungeon.domain.story
 
 /**
  * A card for something in the story that is not a person: a place, a thing, a group or a piece of lore, as the
- * player writes it. The card is the author's, edited in place; what the story makes true of it since, such as who
- * holds the ring now or that the mill burned, is the ledger's, in facts that concern it.
+ * player writes it. The card is the author's, edited in place.
  */
 public data class LoreCard(
     val id: LoreId,

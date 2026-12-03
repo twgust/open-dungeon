@@ -29,9 +29,6 @@ sealed interface PickerIntent {
 
     /** Go back to what the purpose falls back on. */
     data object UseFallback : PickerIntent
-
-    /** Choose the model that reads beats, apart from the one that writes. */
-    data object ChooseReader : PickerIntent
 }
 
 sealed interface PickerEffect {
@@ -40,8 +37,6 @@ sealed interface PickerEffect {
 
     /** The choice is kept and there is nothing to tune here: back to where the player came from. */
     data object Leave : PickerEffect
-
-    data object OpenReader : PickerEffect
 
     /** Something the player did could not be kept; the screen already shows it taken back. */
     data class ShowFailure(val error: DataError) : PickerEffect

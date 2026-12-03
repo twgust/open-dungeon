@@ -19,19 +19,13 @@ import kotlinx.coroutines.flow.map
 /** The model that writes a story's beats, and whether it is the story's own choice or the one every story uses. */
 public data class StoryModel(val drafting: DraftingModel, val own: Boolean)
 
-/** Decides which models write and read a story that is played. */
+/** Decides which model writes a story that is played. */
 public interface ResolveStoryModels {
     /**
      * The model that writes [story]'s beats: the story's own, while it has one the catalog offers, else the model
      * chosen for every story. `null` while neither can write. Emits again when either choice or its tuning changes.
      */
     public fun writer(story: StoryId): Flow<StoryModel?>
-
-    /**
-     * The model that reads [story]'s beats into its ledger: the reader the player chose apart, while the catalog
-     * offers it, else the model that writes the story.
-     */
-    public fun reader(story: StoryId): Flow<DraftingModel?>
 }
 
 @Inject
@@ -59,13 +53,6 @@ public class DefaultResolveStoryModels(
             }
             .distinctUntilChanged()
     }
-
-    @OptIn(ExperimentalCoroutinesApi::class)
-    override fun reader(story: StoryId): Flow<DraftingModel?> =
-        combine(setup.readerModel, catalog.catalog) { id, catalog -> id?.let { catalog?.get(it) } }
-            .distinctUntilChanged()
-            .flatMapLatest { model -> if (model == null) writer(story).map { it?.drafting } else tuned(model) }
-            .distinctUntilChanged()
 
     private fun tuned(model: AiModel): Flow<DraftingModel> = setup.tuning(model.id).map { DraftingModel(model, it) }
 }

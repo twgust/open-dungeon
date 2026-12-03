@@ -40,44 +40,6 @@ internal fun RemoveButton(what: String?, onRemove: () -> Unit, modifier: Modifie
     )
 }
 
-/** One way to remove something, for a bin that offers more than one, with what it means. */
-internal data class RemoveWay(val title: String, val note: String, val onRemove: () -> Unit)
-
-/**
- * The bin for something that can go in more than one way, such as a thing someone knows: they can forget it alone,
- * or it can never have been so for anyone. A bin with one way takes it at once, as [RemoveButton] does.
- */
-@Composable
-internal fun RemoveChoice(what: String?, ways: List<RemoveWay>, modifier: Modifier = Modifier) {
-    val only = ways.singleOrNull()
-    if (only != null) return RemoveButton(what, only.onRemove, modifier)
-    var open by rememberSaveable { mutableStateOf(false) }
-    Box(modifier) {
-        RemoveButton(what, onRemove = { open = true })
-        DropdownMenu(
-            expanded = open,
-            onDismissRequest = { open = false },
-            shape = RoundedCornerShape(16.dp),
-            containerColor = Paper.colors.card,
-        ) {
-            ways.forEach { way ->
-                DropdownMenuItem(
-                    text = {
-                        Column(Modifier.padding(vertical = 6.dp)) {
-                            Text(way.title, style = Paper.type.button, color = Paper.colors.ink)
-                            Text(way.note, style = Paper.type.caption, color = Paper.colors.muted)
-                        }
-                    },
-                    onClick = {
-                        open = false
-                        way.onRemove()
-                    },
-                )
-            }
-        }
-    }
-}
-
 /** The foot of a cast screen while something just removed is offered back; nothing at all meanwhile. */
 @Composable
 internal fun UndoBar(removed: Removed?, onUndo: () -> Unit, modifier: Modifier = Modifier) {
@@ -92,11 +54,8 @@ internal fun UndoBar(removed: Removed?, onUndo: () -> Unit, modifier: Modifier =
     )
 }
 
-/** "Struck from the story.", "Saga never knew it.", "The Old Mill taken off." */
+/** "The Old Mill taken off." */
 @Composable
 internal fun removedLabel(removed: Removed): String = when (removed) {
-    Removed.Fact -> stringResource(R.string.cast_removed_fact)
-    is Removed.Knowing -> removed.who?.let { stringResource(R.string.cast_removed_knowing, it) }
-        ?: stringResource(R.string.cast_removed_knowing_someone)
     is Removed.Card -> stringResource(R.string.cast_removed_card, removed.name)
 }

@@ -4,8 +4,6 @@ import androidx.room.AutoMigration
 import androidx.room.Database
 import androidx.room.RoomDatabase
 import androidx.room.TypeConverters
-import dev.opendungeon.core.database.ledger.LedgerDao
-import dev.opendungeon.core.database.ledger.LedgerOpEntity
 import dev.opendungeon.core.database.model.CatalogDao
 import dev.opendungeon.core.database.model.CatalogFetchEntity
 import dev.opendungeon.core.database.model.CatalogModelEntity
@@ -48,12 +46,11 @@ import dev.opendungeon.core.database.sync.SyncMarkEntity
         StoryCharacterEntity::class,
         StoryLoreEntity::class,
         BeatEntity::class,
-        LedgerOpEntity::class,
         SyncMarkEntity::class,
         DraftLoreEntity::class,
         PresetEntity::class,
     ],
-    version = 12,
+    version = 13,
     exportSchema = true,
     autoMigrations = [
         // 2 adds the model catalog, the chosen model and tunings: new tables only.
@@ -85,6 +82,9 @@ import dev.opendungeon.core.database.sync.SyncMarkEntity
         AutoMigration(from = 10, to = 11, spec = PartsMigration::class),
         // 12 drops the creation wizard's choices: see [WizardMigration].
         AutoMigration(from = 11, to = 12, spec = WizardMigration::class),
+        // 13 drops the ledger and the reader's model, and adds how many beats each story recalls: see
+        // [BaselineMigration].
+        AutoMigration(from = 12, to = 13, spec = BaselineMigration::class),
     ],
 )
 @TypeConverters(StorageConverters::class)
@@ -98,8 +98,6 @@ public abstract class OpenDungeonDatabase : RoomDatabase() {
     public abstract fun setupDao(): SetupDao
 
     public abstract fun storyDao(): StoryDao
-
-    public abstract fun ledgerDao(): LedgerDao
 
     public abstract fun syncMarkDao(): SyncMarkDao
 

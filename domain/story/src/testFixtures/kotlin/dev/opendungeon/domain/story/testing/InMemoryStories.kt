@@ -7,7 +7,6 @@ import dev.opendungeon.domain.story.Character
 import dev.opendungeon.domain.story.DraftId
 import dev.opendungeon.domain.story.LoreCard
 import dev.opendungeon.domain.story.LoreId
-import dev.opendungeon.domain.story.Secret
 import dev.opendungeon.domain.story.Story
 import dev.opendungeon.domain.story.StoryId
 import dev.opendungeon.domain.story.StoryRepository
@@ -66,7 +65,7 @@ public class InMemoryStories(vararg stories: Story) : StoryRepository {
             stored.value[story]?.let { entry ->
                 val setup = entry.story.setup
                 if (setup.people.none { it.id == card.id }) {
-                    val person = card.copy(properties = emptyList(), secret = Secret.None)
+                    val person = card
                     stored.value +=
                         story to entry.copy(story = entry.story.copy(setup = setup.copy(cast = setup.cast + person)))
                 }

@@ -5,9 +5,7 @@ package dev.opendungeon.domain.story
  * cards, the composer form and the player's own character, so every field is optional and screens show what is
  * filled. Nothing here assumes a human: a galactic emperor and a talking cat fill the same card.
  *
- * Two parts say how they start rather than who they are: their [properties] and their [secret]. Once a story
- * begins, those become the first facts of its ledger, where the story can change them and every later edit goes;
- * the rest of the card stays the author's, edited in place.
+ * The whole card is the author's, edited in place, before and during play.
  */
 public data class Character(
     val id: CharacterId,
@@ -88,7 +86,7 @@ public data class Character(
         }
     }
 
-    /** The card alone: how they start is left to the ledger once a story begins. */
+    /** The card without its properties and secret: the lines the assistant writes. */
     public fun card(): Character = copy(properties = emptyList(), secret = Secret.None)
 
     private fun <T> List<T>.replaceFirst(item: T?): List<T> = listOfNotNull(item) + drop(1)

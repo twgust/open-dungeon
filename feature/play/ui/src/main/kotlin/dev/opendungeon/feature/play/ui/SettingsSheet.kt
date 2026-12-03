@@ -24,6 +24,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -31,6 +32,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -73,6 +75,7 @@ internal fun SettingsSheet(
     var length by rememberSaveable { mutableStateOf(style.length) }
     var dialogue by rememberSaveable { mutableStateOf(style.dialogue) }
     var pace by rememberSaveable { mutableStateOf(style.pace) }
+    var recall by rememberSaveable { mutableIntStateOf(style.recall) }
     val note = rememberTextFieldState(style.note.orEmpty())
     var desire by rememberSaveable { mutableStateOf(limits.desire) }
     var violence by rememberSaveable { mutableStateOf(limits.violence) }
@@ -92,13 +95,26 @@ internal fun SettingsSheet(
             )
             CoverChoice(cover, onRepaint, onPainter)
             ModelChoice(model, onModel)
-            Choices(R.string.play_style_length, StoryStyle.Length.entries, length, { it.label() }) { length = it }
-            Choices(R.string.play_style_dialogue, StoryStyle.Dialogue.entries, dialogue, { it.label() }) {
+            Choices(R.string.play_style_length, StoryStyle.Length.entries, length, { stringResource(it.label()) }) {
+                length =
+                    it
+            }
+            Choices(R.string.play_style_dialogue, StoryStyle.Dialogue.entries, dialogue, {
+                stringResource(it.label())
+            }) {
                 dialogue = it
             }
-            Choices(R.string.play_style_pace, StoryStyle.Pace.entries, pace, { it.label() }) { pace = it }
-            Choices(R.string.play_setup_desire, ContentLimits.Desire.entries, desire, { it.label() }) { desire = it }
-            Choices(R.string.play_setup_violence, ContentLimits.Violence.entries, violence, { it.label() }) {
+            Choices(R.string.play_style_pace, StoryStyle.Pace.entries, pace, {
+                stringResource(it.label())
+            }) { pace = it }
+            Choices(R.string.play_style_recall, recalls(style.recall), recall, { recallLabel(it) }) { recall = it }
+            Choices(R.string.play_setup_desire, ContentLimits.Desire.entries, desire, { stringResource(it.label()) }) {
+                desire =
+                    it
+            }
+            Choices(R.string.play_setup_violence, ContentLimits.Violence.entries, violence, {
+                stringResource(it.label())
+            }) {
                 violence = it
             }
             val noteLabel = stringResource(R.string.play_style_note)
@@ -120,7 +136,10 @@ internal fun SettingsSheet(
                 SheetButton(
                     stringResource(R.string.play_style_keep),
                     onClick = {
-                        onKeep(StoryStyle(length, dialogue, pace, note.text.toString()), limits.copy(desire, violence))
+                        onKeep(
+                            StoryStyle(length, dialogue, pace, note.text.toString(), recall),
+                            limits.copy(desire, violence),
+                        )
                     },
                     ink = true,
                 )
@@ -203,7 +222,7 @@ internal fun <T> Choices(
     @StringRes title: Int,
     options: List<T>,
     picked: T,
-    label: (T) -> Int,
+    label: @Composable (T) -> String,
     onPick: (T) -> Unit,
 ) {
     Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -211,7 +230,7 @@ internal fun <T> Choices(
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             options.forEach { option ->
                 ChoicePill(
-                    stringResource(label(option)),
+                    label(option),
                     picked = option == picked,
                     onClick = { onPick(option) },
                     style = Paper.type.button,
@@ -220,6 +239,13 @@ internal fun <T> Choices(
         }
     }
 }
+
+/** The memories to choose between, with the story's own among them when it is none of them. */
+private fun recalls(current: Int): List<Int> = (StoryStyle.RECALLS + current).distinct().sorted()
+
+/** "20 beats". */
+@Composable
+private fun recallLabel(beats: Int): String = pluralStringResource(R.plurals.play_style_recall_beats, beats, beats)
 
 private fun StoryStyle.Length.label(): Int = when (this) {
     StoryStyle.Length.Short -> R.string.play_style_short

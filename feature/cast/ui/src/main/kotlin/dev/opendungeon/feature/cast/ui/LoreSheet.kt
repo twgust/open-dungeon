@@ -40,74 +40,49 @@ import dev.opendungeon.core.designsystem.component.PaperField
 import dev.opendungeon.core.designsystem.component.PaperSheet
 import dev.opendungeon.core.designsystem.component.SheetButton
 import dev.opendungeon.core.designsystem.component.UndoNotice
-import dev.opendungeon.domain.ledger.FactId
 import dev.opendungeon.domain.story.LoreCard
 import dev.opendungeon.domain.story.LoreKind
-import dev.opendungeon.feature.cast.domain.Author
-import dev.opendungeon.feature.cast.domain.LoreFact
-import dev.opendungeon.feature.cast.domain.LoreRow
 import dev.opendungeon.feature.cast.domain.Removed
-import dev.opendungeon.feature.cast.domain.Verb
 
-/**
- * One card on the people list: its name, what it is, its description and how much the story has made true of it,
- * with the bin that takes it off.
- */
+/** One card on the people list: its name, what it is and its description, with the bin that takes it off. */
 @Composable
-internal fun LoreEntry(row: LoreRow, onClick: () -> Unit, onTakeOff: () -> Unit) {
+internal fun LoreEntry(card: LoreCard, onClick: () -> Unit, onTakeOff: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        LoreSummary(row, Modifier.weight(1f))
-        RemoveButton(row.card.name, onRemove = onTakeOff)
+        LoreSummary(card, Modifier.weight(1f))
+        RemoveButton(card.name, onRemove = onTakeOff)
     }
 }
 
 @Composable
-private fun LoreSummary(row: LoreRow, modifier: Modifier = Modifier) {
+private fun LoreSummary(card: LoreCard, modifier: Modifier = Modifier) {
     val colors = Paper.colors
     Column(modifier.padding(vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
         Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(
-                row.card.name,
+                card.name,
                 style = Paper.type.cardName,
                 color = colors.ink,
                 modifier = Modifier.weight(1f, fill = false),
             )
-            Text(stringResource(row.card.kind.label).uppercase(), style = Paper.type.label, color = colors.muted)
+            Text(stringResource(card.kind.label).uppercase(), style = Paper.type.label, color = colors.muted)
         }
-        row.card.description?.let { Text(it, style = Paper.type.cardText, color = colors.lead, maxLines = 2) }
-        val holding = row.facts.count { it.until == null }
-        if (holding > 0) {
-            Text(
-                pluralStringResource(R.plurals.cast_lore_known, holding, holding),
-                style = Paper.type.caption,
-                color = colors.muted,
-            )
-        }
+        card.description?.let { Text(it, style = Paper.type.cardText, color = colors.lead, maxLines = 2) }
     }
 }
 
-/**
- * Writing a lore card, or a new one when [row] is `null`: what it is, its name and description. An existing card
- * also lists what the story has made true of it, each to take out, and takes a note of the player's own. [removed]
- * is what was just taken out, offered back in the sheet, since the sheet covers the screen's own offer.
- */
+/** Writing a lore card, or a new one when [card] is `null`: what it is, its name and description. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun LoreSheet(
-    row: LoreRow?,
+    card: LoreCard?,
     onPut: (kind: LoreKind, name: String, description: String) -> Unit,
-    onNote: (text: String, verb: Verb) -> Unit,
-    onNeverSo: (FactId) -> Unit,
     onTakeOff: () -> Unit,
-    removed: Removed?,
-    onUndo: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     val colors = Paper.colors
-    val card = row?.card
     var kind by rememberSaveable { mutableStateOf(card?.kind ?: LoreKind.Place) }
     val name = rememberTextFieldState(card?.name.orEmpty())
     val description = rememberTextFieldState(card?.description.orEmpty())
@@ -166,80 +141,7 @@ internal fun LoreSheet(
                     enabled = name.text.isNotBlank() && changed,
                 )
             }
-            if (row != null) Facts(row.facts, onNote, onNeverSo, removed, onUndo)
         }
-    }
-}
-
-/** What the story has made true of a card, each to take out, and a note of the player's own to add. */
-@Composable
-private fun Facts(
-    facts: List<LoreFact>,
-    onNote: (text: String, verb: Verb) -> Unit,
-    onNeverSo: (FactId) -> Unit,
-    removed: Removed?,
-    onUndo: () -> Unit,
-) {
-    val colors = Paper.colors
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        HorizontalDivider(color = colors.divider, modifier = Modifier.padding(vertical = 8.dp))
-        Text(stringResource(R.string.cast_lore_facts), style = Paper.type.label, color = colors.muted)
-        if (facts.isEmpty()) {
-            Text(stringResource(R.string.cast_lore_no_facts), style = Paper.type.caption, color = colors.muted)
-        }
-        facts.forEach { fact -> FactLine(fact, onNeverSo = { onNeverSo(fact.fact) }) }
-        UndoNotice(removed?.let { removedLabel(it) }, stringResource(R.string.cast_undo), onUndo)
-        val note = rememberTextFieldState()
-        val ready = note.text.isNotBlank()
-        val write = { verb: Verb ->
-            onNote(note.text.toString(), verb)
-            note.clearText()
-        }
-        CardField(
-            R.string.cast_lore_note,
-            R.string.cast_lore_note_hint,
-            note,
-            LoreCard.MAX_DESCRIPTION_LENGTH,
-            single = false,
-        )
-        Way(R.string.cast_from_now_on, R.string.cast_lore_from_now_on_note, ink = true, enabled = ready) {
-            write(Verb.FromNowOn)
-        }
-        Way(R.string.cast_fix_record, R.string.cast_lore_always_note, ink = false, enabled = ready) {
-            write(Verb.FixTheRecord)
-        }
-    }
-}
-
-/** A fact of a card: its words, struck through once no longer true, and since when, by whom. */
-@Composable
-private fun FactLine(fact: LoreFact, onNeverSo: () -> Unit) {
-    val colors = Paper.colors
-    val details = listOfNotNull(
-        sinceLabel(fact.since),
-        fact.until?.let { stringResource(R.string.cast_lore_until, timeLabel(it)) },
-        when (fact.by) {
-            Author.Creation -> null
-            Author.Story -> stringResource(R.string.cast_by_story)
-            Author.Player -> stringResource(R.string.cast_by_you)
-        },
-    )
-    Row(
-        Modifier.fillMaxWidth().padding(vertical = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(
-                fact.text,
-                style = Paper.type.cardText.copy(
-                    textDecoration = if (fact.until != null) TextDecoration.LineThrough else null,
-                ),
-                color = if (fact.until != null) colors.muted else colors.ink,
-            )
-            Text(details.joinToString("  ·  "), style = Paper.type.caption, color = colors.muted)
-        }
-        RemoveButton(fact.text, onRemove = onNeverSo)
     }
 }
 

@@ -20,15 +20,6 @@ public interface ModelSetupRepository {
 
     public suspend fun choose(id: ModelId): Outcome<Unit, DataError>
 
-    /**
-     * The model that reads each beat into a story's ledger, or `null` when it is the model each story writes with.
-     * Reading is bookkeeping, so a cheaper model often does it as well.
-     */
-    public val readerModel: Flow<ModelId?>
-
-    /** Makes [id] the model that reads, or, for `null`, lets each story's writing model read it again. */
-    public suspend fun chooseReader(id: ModelId?): Outcome<Unit, DataError>
-
     /** [id]'s tuning, [Tuning.Untouched] when it was never tuned. Emits on every change. */
     public fun tuning(id: ModelId): Flow<Tuning>
 

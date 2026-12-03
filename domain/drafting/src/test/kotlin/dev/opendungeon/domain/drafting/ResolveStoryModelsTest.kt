@@ -23,8 +23,7 @@ class ResolveStoryModelsTest {
 
     private val storyteller = aiModel("acme/storyteller")
     private val poet = aiModel("acme/poet")
-    private val clerk = aiModel("acme/clerk")
-    private val catalog = FakeModelCatalog(Catalog(listOf(storyteller, poet, clerk), FETCHED_AT))
+    private val catalog = FakeModelCatalog(Catalog(listOf(storyteller, poet), FETCHED_AT))
     private val salt = Story(StoryId("salt"), StorySetup(), listOf(Beat(BeatId("b1"), Beat.Kind.Opening, "Rain.")))
 
     private fun models(setup: FakeModelSetup, stories: InMemoryStories = InMemoryStories(salt)) =
@@ -64,25 +63,5 @@ class ResolveStoryModelsTest {
     @Test
     fun `with neither choice nothing writes`() = runTest {
         models(FakeModelSetup()).writer(salt.id).test { assertNull(awaitItem()) }
-    }
-
-    @Test
-    fun `the writer reads, until a reader is chosen apart`() = runTest {
-        val stories = InMemoryStories(salt.copy(model = poet.id))
-        val setup = FakeModelSetup(chosen = storyteller.id)
-
-        models(setup, stories).reader(salt.id).test {
-            assertEquals(poet, awaitItem()?.model, "the story's own writer reads it")
-            setup.chooseReader(clerk.id)
-            assertEquals(clerk, awaitItem()?.model)
-            setup.chooseReader(null)
-            assertEquals(poet, awaitItem()?.model)
-        }
-    }
-
-    @Test
-    fun `a reader the catalog no longer offers gives way to the writer`() = runTest {
-        val setup = FakeModelSetup(chosen = storyteller.id, reader = ModelId("gone/model"))
-        models(setup).reader(salt.id).test { assertEquals(storyteller, awaitItem()?.model) }
     }
 }

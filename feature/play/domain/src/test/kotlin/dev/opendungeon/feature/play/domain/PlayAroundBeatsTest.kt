@@ -3,9 +3,6 @@ package dev.opendungeon.feature.play.domain
 import dev.opendungeon.core.model.DataError
 import dev.opendungeon.core.model.Outcome
 import dev.opendungeon.domain.assistant.EditResult
-import dev.opendungeon.domain.context.Recap
-import dev.opendungeon.domain.context.Scene
-import dev.opendungeon.domain.context.ScenePerson
 import dev.opendungeon.domain.cover.Cover
 import dev.opendungeon.domain.cover.CoverFailure
 import dev.opendungeon.domain.cover.CoverWork
@@ -44,16 +41,13 @@ import kotlin.time.Duration.Companion.days
 import kotlin.time.Instant
 
 /**
- * Play around the beats: the model that writes, what writing costs, how a beat was told, revising the setup, the recap
- * on return, and the scene the next turn is played in.
+ * Play around the beats: the model that writes, what writing costs, revising the setup, and whom a line was said to.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class PlayAroundBeatsTest {
 
     private val beats = ScriptedBeats()
     private val drafter = FakeDrafter()
-    private val recaps = FakeRecap()
-    private val scenes = FakeScenes()
     private val covers = InMemoryCovers()
     private val artist = FakeCoverArtist()
 
@@ -70,9 +64,6 @@ class PlayAroundBeatsTest {
                 beats,
                 CountingIds("new"),
                 drafter,
-                KeptLedgers(),
-                recaps,
-                scenes,
                 DefaultStoryCover(covers, artist),
             )
         if (open != null) session.start(open)
@@ -178,59 +169,6 @@ class PlayAroundBeatsTest {
     }
 
     @Test
-    fun `a recap shows on return until it is put away`() = runTest(UnconfinedTestDispatcher()) {
-        val recap =
-            Recap(
-                awayFor = 2.days,
-                time = "Sunday, dawn",
-                present = listOf("Maren"),
-                lately = listOf("The key is cold."),
-            )
-        recaps.recap = recap
-        val session = DefaultPlaySession(
-            backgroundScope,
-            InMemoryStories(salt),
-            beats,
-            CountingIds("new"),
-            drafter,
-            KeptLedgers(),
-            recaps,
-            scenes,
-            DefaultStoryCover(covers, artist),
-        )
-        session.start(salt.id)
-
-        assertEquals(listOf(salt.id), recaps.asked)
-        assertEquals(recap, session.playing.recap)
-        session.dismissRecap()
-        assertNull(session.playing.recap)
-    }
-
-    @Test
-    fun `a recap hides while a model writes and is gone once the story moves on`() =
-        runTest(UnconfinedTestDispatcher()) {
-            recaps.recap =
-                Recap(awayFor = 2.days, time = null, present = emptyList(), lately = listOf("The key is cold."))
-            val session = DefaultPlaySession(
-                backgroundScope,
-                InMemoryStories(salt),
-                beats,
-                CountingIds("new"),
-                drafter,
-                KeptLedgers(),
-                recaps,
-                scenes,
-                DefaultStoryCover(covers, artist),
-            )
-            session.start(salt.id)
-
-            session.advance()
-            assertNull(session.playing.recap)
-            beats.last.written("The tide turns.")
-            assertNull(session.playing.recap)
-        }
-
-    @Test
     fun `cards edited while playing reach the next beat, and play never writes them back`() = test {
         session,
         repository,
@@ -287,84 +225,22 @@ class PlayAroundBeatsTest {
     }
 
     @Test
-    fun `a beat keeps how it was told, part by part, written to the end or stopped partway`() = test {
-        session,
-        repository,
-        ->
-        val told = Telling(
-            listOf(
-                Told("Ilse looks up."),
-                Told("\"Late again,\" she says.", speaker = Speaker.Person(CharacterId("ilse"))),
-            ),
-        )
-        session.advance()
-        beats.last.written(told.text, telling = told)
-        assertEquals(told, repository.stored().beats.last().telling)
-
-        val partway = Telling(listOf(Told("Ilse sighs.")))
-        session.advance()
-        beats.last.writing(partway.text, partway)
-        session.stop()
-        assertEquals(partway, repository.stored().beats.last().telling)
-    }
-
-    // The scene
-
-    private val ilse = ScenePerson(CharacterId("ilse"), "Ilse")
-    private val kael = ScenePerson(CharacterId("kael"), "Kael")
-
-    /** Oren was never cast: the story met him in play. */
-    private val oren = ScenePerson(CharacterId("oren"), "Oren")
-
-    private val square = Scene(time = "Sunday noon", cast = listOf(ilse, kael, oren), present = listOf(ilse, oren))
-
-    @Test
-    fun `the scene says when it is and who is there, once the story told any of it`() = test { session, _ ->
-        assertEquals(listOf(salt.id), scenes.following)
-        assertNull(session.playing.scene)
-
-        scenes.scene.value = square
-        assertEquals(SceneLine("Sunday noon", listOf("Ilse", "Oren")), session.playing.scene)
-
-        scenes.scene.value = square.copy(present = emptyList())
-        assertEquals(SceneLine("Sunday noon", emptyList()), session.playing.scene)
-
-        scenes.scene.value = square.copy(time = null)
-        assertEquals(SceneLine(null, listOf("Ilse", "Oren")), session.playing.scene)
-    }
-
-    @Test
-    fun `a line said is the scene's to hear, so it is sent with no listeners of its own`() = test { session, _ ->
-        scenes.scene.value = square
-        session.chooseMode(TurnMode.Say)
-        session.typeTurn("Not here.")
-        session.advance()
-
-        val said = beats.last.story.beats.last()
-        assertEquals(TurnMode.Say, said.mode)
-        assertNull(said.telling)
-        assertEquals(emptyList(), session.playing.beats.last().to)
-    }
-
-    @Test
-    fun `a line whispered before scenes decided who hears still names whom, met in play or cast`() {
+    fun `a whispered line names whom it was said to, and someone for anyone not cast`() {
+        val ilse = CharacterId("ilse")
+        val toIlseAndOren = Hearers.Only(setOf(ilse, CharacterId("oren")))
         val whispered = Beat(
             BeatId("b-whisper"),
             Beat.Kind.Turn,
             "Not here.",
             TurnMode.Say,
-            tellings = listOf(Telling(listOf(Told("Not here.", Hearers.Only(setOf(ilse.id, oren.id)))))),
+            tellings = listOf(Telling(listOf(Told("Not here.", toIlseAndOren)))),
         )
         val story = salt.copy(
-            setup = salt.setup.copy(cast = listOf(Character(ilse.id, name = "Ilse"))),
+            setup = salt.setup.copy(cast = listOf(Character(ilse, name = "Ilse"))),
             beats = salt.beats + whispered,
         )
         test(story) { session, _ ->
-            // Until the scene is read, the setup names whom it can, and the rest are someone.
             assertEquals(listOf("Ilse", "someone"), session.playing.beats.last().to)
-
-            scenes.scene.value = square
-            assertEquals(listOf("Ilse", "Oren"), session.playing.beats.last().to)
         }
     }
 

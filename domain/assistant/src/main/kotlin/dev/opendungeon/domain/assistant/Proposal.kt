@@ -84,7 +84,7 @@ public sealed interface Change {
 
     public data class EditLore(val before: LoreCard, val after: LoreCard) : Change
 
-    /** The card taken off; what the ledger holds of it stays. */
+    /** The card taken off. */
     public data class RemoveLore(val card: LoreCard) : Change
 
     public data class ReviseSetup(val before: SetupRevision, val after: SetupRevision) : Change
@@ -93,7 +93,7 @@ public sealed interface Change {
     public data class RewriteBeat(val beat: BeatId, val before: String, val after: String) : Change
 }
 
-/** The lines of a card the assistant writes, each shown as its own field. How someone started is the ledger's. */
+/** The lines of a card the assistant writes, each shown as its own field. Properties and secret are the player's. */
 internal val CARD_LINES: Map<CharacterLine, DiffField> = linkedMapOf(
     CharacterLine.Name to DiffField.Name,
     CharacterLine.Role to DiffField.Role,

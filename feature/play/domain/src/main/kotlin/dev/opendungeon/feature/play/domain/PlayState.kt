@@ -1,7 +1,6 @@
 package dev.opendungeon.feature.play.domain
 
 import dev.opendungeon.core.model.StorageError
-import dev.opendungeon.domain.context.Recap
 import dev.opendungeon.domain.cover.Cover
 import dev.opendungeon.domain.drafting.DraftingError
 import dev.opendungeon.domain.story.Beat
@@ -59,13 +58,6 @@ public data class PlayState(
     val cost: Cost? = null,
     /** The story's revisable choices as they stand, to revise from. */
     val setup: SetupRevision = SetupRevision("", "", ContentLimits()),
-    /** Where the story stood when the player left it, on return after a break, until put away or the story moves. */
-    val recap: Recap? = null,
-    /**
-     * Where the next turn is played, once the story has told anything of it: everyone there perceives what the player
-     * does and says, and nobody else does.
-     */
-    val scene: SceneLine? = null,
     /** Back was pressed while a model writes: leaving stops it, so the player is asked first. */
     val confirmingLeave: Boolean = false,
     /** The story's cover, painted the first time the story is opened. */
@@ -80,8 +72,7 @@ public data class PlayBeat(
     val look: Look,
     val mode: TurnMode = TurnMode.Do,
     /**
-     * For a turn said to some alone, from before who heard a line was left to the scene, their names; empty for every
-     * other beat.
+     * For a turn said to some alone, their names; empty for every other beat.
      */
     val to: List<String> = emptyList(),
 ) {
@@ -98,14 +89,6 @@ public data class PlayBeat(
         Rewritten,
     }
 }
-
-/**
- * The scene the next turn is played in, as the player's character finds it.
- *
- * @property time when it is, in the story's own words; `null` while the story never said.
- * @property with who is there besides the player's character, by name; empty when they are alone.
- */
-public data class SceneLine(val time: String?, val with: List<String>)
 
 /** The model that writes the story by [name]; [own] when the player chose it for this story alone. */
 public data class ModelLine(val name: String, val own: Boolean)

@@ -13,8 +13,6 @@ import dev.opendungeon.domain.generation.ToolMessage
 import dev.opendungeon.domain.generation.ToolReply
 import dev.opendungeon.domain.generation.ToolRequest
 import dev.opendungeon.domain.generation.Usage
-import dev.opendungeon.domain.ledger.DefaultStoryLedgers
-import dev.opendungeon.domain.ledger.testing.InMemoryLedgers
 import dev.opendungeon.domain.openrouter.testing.aiModel
 import dev.opendungeon.domain.story.Beat
 import dev.opendungeon.domain.story.BeatId
@@ -68,13 +66,9 @@ class DefaultStoryAssistantTest {
     private val generator = ScriptedTools()
     private val edits = RecordingEdits()
 
-    private fun TestScope.assistant(
-        writer: DraftingModel? = DraftingModel(tooled, Tuning.Untouched),
-        reader: DraftingModel? = writer,
-    ): StoryAssistant {
-        val ledgers = DefaultStoryLedgers(stories, InMemoryLedgers())
-        val models = FixedModels(writer, reader)
-        val factory = DefaultStoryAssistantFactory(ledgers, stories, models, generator, Counting())
+    private fun TestScope.assistant(writer: DraftingModel? = DraftingModel(tooled, Tuning.Untouched)): StoryAssistant {
+        val models = FixedModels(writer)
+        val factory = DefaultStoryAssistantFactory(stories, models, generator, Counting())
         return factory.create(backgroundScope, edits).also {
             it.open(story.id)
             runCurrent()
@@ -244,14 +238,7 @@ class DefaultStoryAssistantTest {
     }
 
     @Test
-    fun `the reader assists when the story's model cannot call tools, and neither is said so`() = runTest {
-        generator.replies += reply(text = "Hello.")
-        val withReader =
-            assistant(writer = DraftingModel(plain, Tuning.Untouched), reader = DraftingModel(tooled, Tuning.Untouched))
-        withReader.ask("hi")
-        runCurrent()
-        assertEquals(tooled, generator.requests.single().model)
-
+    fun `a story's model that cannot call tools is said so`() = runTest {
         val neither = assistant(writer = DraftingModel(plain, Tuning.Untouched))
         neither.ask("hi")
         runCurrent()
@@ -338,11 +325,8 @@ class DefaultStoryAssistantTest {
             answer.also { if (it == EditResult.Made) made += Triple(beat, before, after) }
     }
 
-    private class FixedModels(private val writer: DraftingModel?, private val reader: DraftingModel?) :
-        ResolveStoryModels {
+    private class FixedModels(private val writer: DraftingModel?) : ResolveStoryModels {
         override fun writer(story: StoryId): Flow<StoryModel?> = flowOf(writer?.let { StoryModel(it, own = false) })
-
-        override fun reader(story: StoryId): Flow<DraftingModel?> = MutableStateFlow(reader)
     }
 
     private class Counting : IdGenerator {

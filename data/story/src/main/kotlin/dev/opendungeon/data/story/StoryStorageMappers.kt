@@ -65,6 +65,7 @@ internal fun Story.toEntity(updatedAt: Long): StoryEntity {
         styleLength = progress.styleLength,
         styleDialogue = progress.styleDialogue,
         stylePace = progress.stylePace,
+        styleRecall = progress.styleRecall,
         authorNote = progress.authorNote,
         spent = progress.spent,
         revisedAfter = progress.revisedAfter,
@@ -111,6 +112,7 @@ internal fun Story.toProgress(updatedAt: Long): StoryProgress {
         styleLength = LENGTHS.getValue(style.length),
         styleDialogue = DIALOGUES.getValue(style.dialogue),
         stylePace = PACES.getValue(style.pace),
+        styleRecall = style.recall.takeIf { it != StoryStyle.DEFAULT_RECALL },
         authorNote = style.note,
         spent = spent.takeIf { it.signum() > 0 }?.toPlainString(),
         composerKind = composer?.storageName,
@@ -206,6 +208,7 @@ internal fun StoredStory.toDomain(): Story? {
             dialogue = DIALOGUES.read(story.styleDialogue, StoryStyle.Dialogue.Balanced),
             pace = PACES.read(story.stylePace, StoryStyle.Pace.Steady),
             note = story.authorNote?.takeIf(String::isNotBlank),
+            recall = story.styleRecall?.coerceIn(1, StoryStyle.MAX_RECALL) ?: StoryStyle.DEFAULT_RECALL,
         ),
         model = story.modelId?.let(::ModelId),
         spent = amountOf(story.spent) ?: BigDecimal.ZERO,
@@ -300,15 +303,12 @@ private fun <T> Map<T, String>.read(name: String?, default: T): T =
 private fun modeOf(stored: String?): TurnMode = TurnMode.entries.firstOrNull { it.storageName == stored } ?: TurnMode.Do
 
 /** This row with [card] written over it, keeping how they started: their properties and secret. */
-internal fun StoryCharacterEntity.withCard(card: Character): StoryCharacterEntity {
-    val stored = toCharacter()
-    return card.copy(id = stored.id, properties = stored.properties, secret = stored.secret)
-        .toEntity(StoryId(storyId), slot, position)
-}
+internal fun StoryCharacterEntity.withCard(card: Character): StoryCharacterEntity =
+    card.copy(id = CharacterId(id)).toEntity(StoryId(storyId), slot, position)
 
-/** This person as the cast's newest member: how they started is left out, since they did not start with the story. */
+/** This person as the cast's newest member. */
 internal fun Character.newcomerEntity(storyId: StoryId, position: Int): StoryCharacterEntity =
-    copy(properties = emptyList(), secret = Secret.None).toEntity(storyId, StorySlot.CAST, position)
+    toEntity(storyId, StorySlot.CAST, position)
 
 private fun Character.toEntity(storyId: StoryId, slot: String, position: Int) = StoryCharacterEntity(
     id = id.value,

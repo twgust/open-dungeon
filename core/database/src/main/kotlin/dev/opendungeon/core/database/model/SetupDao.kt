@@ -15,13 +15,6 @@ public interface SetupDao {
     @Upsert
     public suspend fun upsertChosen(chosen: ChosenModelEntity)
 
-    /** The model chosen for [slot], see [ChosenModelEntity]. */
-    @Query("SELECT model_id FROM chosen_model WHERE slot = :slot")
-    public fun observeSlot(slot: Int): Flow<String?>
-
-    @Query("DELETE FROM chosen_model WHERE slot = :slot")
-    public suspend fun clearSlot(slot: Int)
-
     @Query("SELECT * FROM model_tuning WHERE model_id = :modelId")
     public fun observeTuning(modelId: String): Flow<ModelTuningEntity?>
 

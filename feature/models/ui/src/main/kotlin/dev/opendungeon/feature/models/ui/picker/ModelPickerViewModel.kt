@@ -47,6 +47,5 @@ class ModelPickerViewModel(pickerFactory: ModelPicker.Factory) :
         PickerIntent.Refresh -> picker.refresh()
         is PickerIntent.Choose -> picker.choose(intent.id)
         PickerIntent.UseFallback -> picker.useFallback()
-        PickerIntent.ChooseReader -> sendEffect(PickerEffect.OpenReader)
     }
 }

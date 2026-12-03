@@ -47,7 +47,6 @@ internal data class StoryBody(
     /** USD as a plain decimal. */
     val spent: String = "0",
     val revisedAfter: String? = null,
-    val log: List<OpRecord> = emptyList(),
 )
 
 @Serializable
@@ -158,8 +157,6 @@ internal data class StyleBody(
     val dialogue: String? = null,
     val pace: String? = null,
     val note: String? = null,
+    /** `null` in a story from before stories chose how much they recall: it recalls the default. */
+    val recall: Int? = null,
 )
-
-/** A ledger op: its id, and its body as the ledger's own JSON. */
-@Serializable
-internal data class OpRecord(val id: String, val op: JsonElement)

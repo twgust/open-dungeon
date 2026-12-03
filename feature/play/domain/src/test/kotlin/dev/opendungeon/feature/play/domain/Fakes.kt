@@ -4,11 +4,6 @@ import dev.opendungeon.core.model.ModelId
 import dev.opendungeon.core.model.Outcome
 import dev.opendungeon.core.model.StorageError
 import dev.opendungeon.core.model.Tuning
-import dev.opendungeon.domain.context.FollowScene
-import dev.opendungeon.domain.context.Recap
-import dev.opendungeon.domain.context.RecapStory
-import dev.opendungeon.domain.context.Scene
-import dev.opendungeon.domain.continuity.KeepLedger
 import dev.opendungeon.domain.drafting.BeatAsk
 import dev.opendungeon.domain.drafting.DraftingError
 import dev.opendungeon.domain.drafting.DraftingModel
@@ -29,7 +24,6 @@ import dev.opendungeon.domain.story.StoryId
 import dev.opendungeon.domain.story.StoryRepository
 import dev.opendungeon.domain.story.StorySetup
 import dev.opendungeon.domain.story.StorySummary
-import dev.opendungeon.domain.story.Telling
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
@@ -133,16 +127,6 @@ internal class InMemoryStories(vararg stories: Story) : StoryRepository {
     override suspend fun emptyTrash(): Outcome<Unit, StorageError> = error("Play never deletes")
 }
 
-/** Ledgers kept until cancelled, as the real keeper keeps them, recording which stories it follows. */
-internal class KeptLedgers : KeepLedger {
-    val following = mutableListOf<StoryId>()
-
-    override suspend fun invoke(story: StoryId) {
-        following += story
-        awaitCancellation()
-    }
-}
-
 /** The model that writes every story, as a test sets it; [own] when it is the story's own choice. */
 internal class FakeDrafter(model: DraftingModel? = storyteller, own: Boolean = false) : ResolveStoryModels {
     val model = MutableStateFlow(model?.let { StoryModel(it, own) })
@@ -153,29 +137,6 @@ internal class FakeDrafter(model: DraftingModel? = storyteller, own: Boolean = f
     override fun writer(story: StoryId): Flow<StoryModel?> {
         following += story
         return model
-    }
-
-    override fun reader(story: StoryId): Flow<DraftingModel?> = error("Play never reads")
-}
-
-/** The scene a test sets, for every story it is asked about, recording which. */
-internal class FakeScenes(scene: Scene = Scene.Untold) : FollowScene {
-    val scene = MutableStateFlow(scene)
-    val following = mutableListOf<StoryId>()
-
-    override fun invoke(story: StoryId): Flow<Scene> {
-        following += story
-        return scene
-    }
-}
-
-/** The recap a test sets, for every story it is asked about, recording which. */
-internal class FakeRecap(var recap: Recap? = null) : RecapStory {
-    val asked = mutableListOf<StoryId>()
-
-    override suspend fun invoke(story: Story): Recap? {
-        asked += story.id
-        return recap
     }
 }
 
@@ -189,10 +150,9 @@ internal class ScriptedBeats : WriteBeat {
         var cancelled = false
             internal set
 
-        fun writing(text: String, telling: Telling? = null) = progress.trySend(WritingProgress.Writing(text, telling))
+        fun writing(text: String) = progress.trySend(WritingProgress.Writing(text))
 
-        fun written(text: String, cost: BigDecimal? = null, telling: Telling? = null) =
-            finish(WritingProgress.Written(text, cost, telling))
+        fun written(text: String, cost: BigDecimal? = null) = finish(WritingProgress.Written(text, cost))
 
         fun failed(error: DraftingError) = finish(WritingProgress.Failed(error))
 

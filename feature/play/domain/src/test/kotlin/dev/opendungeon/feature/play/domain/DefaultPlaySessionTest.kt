@@ -42,7 +42,6 @@ class DefaultPlaySessionTest {
     private val covers = InMemoryCovers()
     private val artist = FakeCoverArtist()
     private val drafter = FakeDrafter()
-    private val kept = KeptLedgers()
 
     private fun test(
         story: Story = salt,
@@ -57,9 +56,6 @@ class DefaultPlaySessionTest {
                 beats,
                 CountingIds("new"),
                 drafter,
-                kept,
-                FakeRecap(),
-                FakeScenes(),
                 DefaultStoryCover(covers, artist),
             )
         if (open != null) session.start(open)
@@ -84,17 +80,9 @@ class DefaultPlaySessionTest {
     }
 
     @Test
-    fun `an opened story's ledger is kept while the session lives, and a missing one's is not`() = test { session, _ ->
-        assertEquals(listOf(salt.id), kept.following)
-        session.start(salt.id)
-        assertEquals(listOf(salt.id), kept.following, "opening twice keeps it once")
-    }
-
-    @Test
     fun `a story that is gone says so`() = test(open = null) { session, _ ->
         session.start(StoryId("gone"))
         assertEquals(Play.Missing, session.state.value)
-        assertEquals(emptyList(), kept.following)
     }
 
     @Test
@@ -586,9 +574,6 @@ class DefaultPlaySessionTest {
             beats,
             CountingIds(),
             drafter,
-            kept,
-            FakeRecap(),
-            FakeScenes(),
             DefaultStoryCover(covers, artist),
         )
         session.start(salt.id)
