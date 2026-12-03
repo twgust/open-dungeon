@@ -7,11 +7,6 @@ import dev.opendungeon.domain.backup.Archive
 import dev.opendungeon.domain.backup.ArchiveCodec
 import dev.opendungeon.domain.backup.ArchiveReading
 import dev.opendungeon.domain.backup.ArchivedStory
-import dev.opendungeon.domain.ledger.LedgerOp
-import dev.opendungeon.domain.ledger.OpId
-import dev.opendungeon.domain.ledger.Source
-import dev.opendungeon.domain.ledger.StoryTime
-import dev.opendungeon.domain.ledger.testing.InMemoryLedgers
 import dev.opendungeon.domain.story.Beat
 import dev.opendungeon.domain.story.BeatId
 import dev.opendungeon.domain.story.Story
@@ -29,32 +24,29 @@ class SyncStoriesTest {
     private val opening = Beat(BeatId("o"), Beat.Kind.Opening, "Rain.")
     private val salt = Story(StoryId("salt"), StorySetup(), listOf(opening))
     private val linden = Story(StoryId("linden"), StorySetup(), listOf(opening.copy(text = "Snow.")))
-    private val dawn = LedgerOp.Scene(OpId("s"), Source.Scraper(opening.id), opening.id, StoryTime("dawn"), emptySet())
 
     private val cloud = SharedCloud()
     private val codec = TextCodec()
 
-    /** One phone signed in to the shared cloud, with its own stories, log and marks. */
-    private inner class Phone(vararg stories: Story, logs: Map<StoryId, List<LedgerOp>> = emptyMap()) {
+    /** One phone signed in to the shared cloud, with its own stories and marks. */
+    private inner class Phone(vararg stories: Story) {
         val stories = InMemoryStories(*stories)
-        val ledgers = InMemoryLedgers(logs)
         val account = Account()
         val marks = Marks()
-        val sync = DefaultSyncStories(account, cloud, marks, this.stories, ledgers, codec)
+        val sync = DefaultSyncStories(account, cloud, marks, this.stories, codec)
 
         suspend fun synced(): Synced = (sync.sync() as Outcome.Success).value
     }
 
     @Test
-    fun `a phone sends its stories, and another brings them whole with their logs`() = runTest {
-        val first = Phone(salt, linden, logs = mapOf(salt.id to listOf(dawn)))
+    fun `a phone sends its stories, and another brings them whole`() = runTest {
+        val first = Phone(salt, linden)
         assertEquals(Synced(sent = 2), first.synced())
         assertEquals(Synced(), first.synced(), "Nothing changed since")
 
         val second = Phone()
         assertEquals(Synced(brought = 2), second.synced())
         assertEquals(salt, second.stories.stored(salt.id))
-        assertEquals(listOf(dawn), second.ledgers.stored(salt.id))
         assertEquals(Synced(), second.synced())
     }
 

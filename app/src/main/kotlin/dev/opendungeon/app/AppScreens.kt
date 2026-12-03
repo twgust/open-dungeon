@@ -32,10 +32,6 @@ private data object Home : NavKey
 @Serializable
 private data object Models : NavKey
 
-/** The choice of the model that reads beats into the ledger, apart from the one that writes. */
-@Serializable
-private data object ReaderModel : NavKey
-
 /** The choice of the model one story is written with. */
 @Serializable
 private data class StoryModel(val story: String) : NavKey
@@ -105,15 +101,6 @@ internal fun AppScreens(accountPicker: AccountPicker) {
                 ModelPickerRoute(
                     onBack = backStack::pop,
                     onOpenTuning = { backStack.add(Tuning) },
-                    onOpenReader = { backStack.add(ReaderModel) },
-                )
-            }
-            entry<ReaderModel> {
-                ModelPickerRoute(
-                    purpose = ModelPurpose.Reading,
-                    onBack = backStack::pop,
-                    onOpenTuning = { backStack.add(Tuning) },
-                    onOpenReader = {},
                 )
             }
             entry<StoryModel> { key ->
@@ -121,7 +108,6 @@ internal fun AppScreens(accountPicker: AccountPicker) {
                     purpose = ModelPurpose.Story(StoryId(key.story)),
                     onBack = backStack::pop,
                     onOpenTuning = { backStack.add(Tuning) },
-                    onOpenReader = {},
                 )
             }
             entry<CoverModel> { CoverPickerRoute(onBack = backStack::pop) }

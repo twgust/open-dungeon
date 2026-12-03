@@ -43,8 +43,8 @@ public interface StoryRepository {
 
     /**
      * Writes [story] whole, as last played at [playedAt], in place of the story with its id, in the trash or not, which
-     * comes out of the trash. Everything that story held goes, its ledger log included: the caller writes the log that
-     * belongs with [story] after. For a story brought from elsewhere that is newer than the phone's.
+     * comes out of the trash. Everything that story held goes. For a story brought from elsewhere that is newer than the
+     * phone's.
      */
     public suspend fun overwrite(story: Story, playedAt: Instant): Outcome<Unit, StorageError>
 
@@ -55,29 +55,26 @@ public interface StoryRepository {
     public suspend fun save(story: Story): Outcome<Unit, StorageError>
 
     /**
-     * Writes [card] in place of the card of the person with its id: everything an author writes about them.
-     * How they started, their properties and their secret, stays as the story began: the ledger owns it now.
-     * Does nothing when the story has no such person.
+     * Writes [card] in place of the card of the person with its id, whole. Does nothing when the story has no such
+     * person.
      */
     public suspend fun updateCard(story: StoryId, card: Character): Outcome<Unit, StorageError>
 
     /**
-     * Adds [card] at the end of the story's cast: someone met in play whom the player now keeps, or someone the
-     * player brings in. They did not start with the story, so no properties or secret are written; what the story
-     * makes true of them is the ledger's. Does nothing when the story already has a person with that id.
+     * Adds [card] at the end of the story's cast, whole: someone the player brings in. Does nothing when the story
+     * already has a person with that id.
      */
     public suspend fun addPerson(story: StoryId, card: Character): Outcome<Unit, StorageError>
 
     /**
      * Writes [card] in place of the story's lore card with its id, or, when there is none, adds it just before the
      * card [before], or after the others when [before] is `null` or not there: a card put back after its removal
-     * takes its old place. Its facts are the ledger's, so nothing the story made true of it is touched.
+     * takes its old place.
      */
     public suspend fun putLore(story: StoryId, card: LoreCard, before: LoreId? = null): Outcome<Unit, StorageError>
 
     /**
-     * Removes the lore card [lore]. Facts that concern it stay in the ledger, where they are still the story's
-     * record; nothing names the card any more. Does nothing when there is no such card.
+     * Removes the lore card [lore]. Does nothing when there is no such card.
      */
     public suspend fun removeLore(story: StoryId, lore: LoreId): Outcome<Unit, StorageError>
 

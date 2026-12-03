@@ -1,7 +1,5 @@
 package dev.opendungeon.feature.play.domain
 
-import dev.opendungeon.domain.context.Scene
-import dev.opendungeon.domain.context.ScenePerson
 import dev.opendungeon.domain.drafting.DraftingError
 import dev.opendungeon.domain.generation.GenerationError
 import dev.opendungeon.domain.story.Beat
@@ -10,7 +8,7 @@ import dev.opendungeon.domain.story.Hearers
 import dev.opendungeon.domain.story.Story
 import dev.opendungeon.domain.story.TurnMode
 
-// The parts of a play state that follow from the story and its scene alone, apart from the session that holds it.
+// The parts of a play state that follow from the story alone, apart from the session that holds it.
 
 /** What writing cost, once anything did: the last beat's versions, when it is one a model wrote, and in all. */
 internal fun costOf(story: Story): Cost? {
@@ -28,9 +26,9 @@ internal fun versionsOf(story: Story, idle: Boolean): Versions? {
 
 /**
  * The beats as shown: the one being written again, the one being edited, and those a composer fades. A line
- * whispered to some is shown with their names, as [scene] calls them.
+ * said to some alone is shown with their names.
  */
-internal fun beatsOf(shown: Story, rewriting: Boolean, scene: Scene): List<PlayBeat> {
+internal fun beatsOf(shown: Story, rewriting: Boolean): List<PlayBeat> {
     val open = shown.unsent.composer
     val last = shown.beats.lastIndex
     return shown.beats.mapIndexed { index, beat ->
@@ -40,24 +38,17 @@ internal fun beatsOf(shown: Story, rewriting: Boolean, scene: Scene): List<PlayB
             open is Composer.Reason && index != last -> PlayBeat.Look.Faded
             else -> PlayBeat.Look.Plain
         }
-        PlayBeat(beat.id, beat.kind, beat.text, look, beat.mode, to = shown.whisperedTo(beat, scene))
+        PlayBeat(beat.id, beat.kind, beat.text, look, beat.mode, to = shown.whisperedTo(beat))
     }
 }
 
-/**
- * Whom [beat] was whispered to, by name, when it is a turn said so before who heard a line was left to the scene: as
- * [scene] calls them, or as the setup does until the scene is first read.
- */
-private fun Story.whisperedTo(beat: Beat, scene: Scene): List<String> {
+/** Whom [beat] was said to alone, by name, when it is a turn said so. */
+private fun Story.whisperedTo(beat: Beat): List<String> {
     if (beat.kind != Beat.Kind.Turn || beat.mode != TurnMode.Say) return emptyList()
     val only = beat.telling?.parts?.singleOrNull()?.heardBy as? Hearers.Only ?: return emptyList()
-    val setupNames = setup.cast.associate { it.id to (it.name ?: it.role) }
-    return only.people.map { scene.nameOf(it) ?: setupNames[it] ?: SOMEONE }
+    val names = setup.cast.associate { it.id to (it.name ?: it.role) }
+    return only.people.map { names[it] ?: SOMEONE }
 }
-
-/** The line that says where the next turn is played, once the story has told anything of it. */
-internal fun sceneLineOf(scene: Scene): SceneLine? =
-    scene.takeIf(Scene::told)?.let { SceneLine(time = it.time, with = it.present.map(ScenePerson::name)) }
 
 private const val SOMEONE = "someone"
 

@@ -63,8 +63,7 @@ internal fun Story.toEntity(updatedAt: Long): StoryEntity {
         unsentTurn = progress.unsentTurn,
         unsentMode = progress.unsentMode,
         styleLength = progress.styleLength,
-        styleDialogue = progress.styleDialogue,
-        stylePace = progress.stylePace,
+        styleContext = progress.styleContext,
         authorNote = progress.authorNote,
         spent = progress.spent,
         revisedAfter = progress.revisedAfter,
@@ -82,6 +81,7 @@ internal fun LoreCard.toEntity(story: StoryId, position: Int) = StoryLoreEntity(
     kind = kind.storageName,
     name = name,
     description = description,
+    triggers = triggers,
 )
 
 /** A card whose name was blanked outside the app cannot be built, so it is left out rather than fail the story. */
@@ -91,6 +91,7 @@ private fun StoryLoreEntity.toCard(): LoreCard? = name.takeIf(String::isNotBlank
         kind = loreKindOf(this.kind),
         name = it,
         description = description?.takeIf(String::isNotBlank),
+        triggers = triggers?.let(LoreCard::triggers),
     )
 }
 
@@ -109,8 +110,7 @@ internal fun Story.toProgress(updatedAt: Long): StoryProgress {
         unsentTurn = unsent.turn,
         unsentMode = unsent.mode.storageName,
         styleLength = LENGTHS.getValue(style.length),
-        styleDialogue = DIALOGUES.getValue(style.dialogue),
-        stylePace = PACES.getValue(style.pace),
+        styleContext = style.context.takeIf { it != StoryStyle.DEFAULT_CONTEXT },
         authorNote = style.note,
         spent = spent.takeIf { it.signum() > 0 }?.toPlainString(),
         composerKind = composer?.storageName,
@@ -203,9 +203,9 @@ internal fun StoredStory.toDomain(): Story? {
         ),
         style = StoryStyle(
             length = LENGTHS.read(story.styleLength, StoryStyle.Length.Medium),
-            dialogue = DIALOGUES.read(story.styleDialogue, StoryStyle.Dialogue.Balanced),
-            pace = PACES.read(story.stylePace, StoryStyle.Pace.Steady),
             note = story.authorNote?.takeIf(String::isNotBlank),
+            context = story.styleContext?.coerceIn(StoryStyle.MIN_CONTEXT, StoryStyle.MAX_CONTEXT)
+                ?: StoryStyle.DEFAULT_CONTEXT,
         ),
         model = story.modelId?.let(::ModelId),
         spent = amountOf(story.spent) ?: BigDecimal.ZERO,
@@ -280,18 +280,6 @@ private val LENGTHS = mapOf(
     StoryStyle.Length.Long to "long",
 )
 
-private val DIALOGUES = mapOf(
-    StoryStyle.Dialogue.Sparse to "sparse",
-    StoryStyle.Dialogue.Balanced to "balanced",
-    StoryStyle.Dialogue.Rich to "rich",
-)
-
-private val PACES = mapOf(
-    StoryStyle.Pace.Slow to "slow",
-    StoryStyle.Pace.Steady to "steady",
-    StoryStyle.Pace.Brisk to "brisk",
-)
-
 /** The value stored as [name]; none, or one this version does not know, reads as [default]. */
 private fun <T> Map<T, String>.read(name: String?, default: T): T =
     entries.firstOrNull { it.value == name }?.key ?: default
@@ -300,15 +288,12 @@ private fun <T> Map<T, String>.read(name: String?, default: T): T =
 private fun modeOf(stored: String?): TurnMode = TurnMode.entries.firstOrNull { it.storageName == stored } ?: TurnMode.Do
 
 /** This row with [card] written over it, keeping how they started: their properties and secret. */
-internal fun StoryCharacterEntity.withCard(card: Character): StoryCharacterEntity {
-    val stored = toCharacter()
-    return card.copy(id = stored.id, properties = stored.properties, secret = stored.secret)
-        .toEntity(StoryId(storyId), slot, position)
-}
+internal fun StoryCharacterEntity.withCard(card: Character): StoryCharacterEntity =
+    card.copy(id = CharacterId(id)).toEntity(StoryId(storyId), slot, position)
 
-/** This person as the cast's newest member: how they started is left out, since they did not start with the story. */
+/** This person as the cast's newest member. */
 internal fun Character.newcomerEntity(storyId: StoryId, position: Int): StoryCharacterEntity =
-    copy(properties = emptyList(), secret = Secret.None).toEntity(storyId, StorySlot.CAST, position)
+    toEntity(storyId, StorySlot.CAST, position)
 
 private fun Character.toEntity(storyId: StoryId, slot: String, position: Int) = StoryCharacterEntity(
     id = id.value,

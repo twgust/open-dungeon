@@ -1,7 +1,6 @@
 package dev.opendungeon.domain.drafting
 
 import dev.opendungeon.domain.generation.ChatMessage
-import dev.opendungeon.domain.generation.TextEvent
 import dev.opendungeon.domain.generation.TextGenerator
 import dev.opendungeon.domain.generation.TextRequest
 import dev.opendungeon.domain.story.StoryDraft
@@ -9,6 +8,7 @@ import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
 
 /** Writes how a story begins from its four parts, streaming as it writes. */
@@ -34,72 +34,34 @@ public class DefaultWriteOpening(private val generator: TextGenerator, guide: Na
             tuning = model.tuning,
             sessionId = draft.id.value,
         )
-        val written = StringBuilder()
-        var shown = ""
-        generator.stream(request).collect { event ->
-            when (event) {
-                is TextEvent.Delta -> {
-                    written.append(event.text)
-                    val opening = Paragraphs.of(written.toString()).trim()
-                    // Whitespace arrives on its own now and then; only text worth showing is reported.
-                    if (opening.isNotEmpty() && opening != shown) {
-                        shown = opening
-                        emit(WritingProgress.Writing(opening))
-                    }
-                }
-                is TextEvent.Reasoning -> Unit
-                is TextEvent.Completed -> {
-                    val opening = Paragraphs.of(written.toString()).trim()
-                    emit(
-                        if (opening.isEmpty()) {
-                            WritingProgress.Failed(DraftingError.Unusable)
-                        } else {
-                            WritingProgress.Written(opening, event.usage?.cost)
-                        },
-                    )
-                }
-                is TextEvent.Failed -> emit(WritingProgress.Failed(DraftingError.Generation(event.error)))
-            }
-        }
+        emitAll(generator.writing(request))
     }
 }
 
-/** The instructions and the ask for an opening, from everything the player set up. */
+/**
+ * The instructions and the ask for an opening: the narrator's, as the player wrote them, over everything the player
+ * set up. The opening is the narrator's first beat, so the same instructions write it as every beat after.
+ */
 internal class OpeningPrompt(private val guide: NamingGuide) {
 
     fun messages(draft: StoryDraft): List<ChatMessage> = listOf(
-        ChatMessage.System(SYSTEM),
+        ChatMessage.System(Narrator.instructions(draft.instructions)),
         ChatMessage.User(
             buildString {
                 append(StoryBrief.of(draft))
-                val people = draft.castInStory
-                if (people.isNotEmpty()) {
-                    append("\n\nPeople in the story:")
-                    people.forEach { append("\n- ${it.sheet()}") }
-                }
-                LoreLines.of(draft.lore)?.let { append("\n\n").append(it) }
                 append("\n\n")
                 append(guide.notes(draft, heading = NEWCOMERS))
-                draft.authorsNote.takeIf(String::isNotEmpty)?.let {
-                    append("\n\nThe author's note, not part of the story: ").append(it)
-                }
-                append("\n\n$FRESH")
+                draft.authorsNote.takeIf(String::isNotEmpty)?.let { append("\n\n").append(NOTE).append(it) }
+                append("\n\n").append(FRESH)
             },
         ),
     )
 
-    private companion object {
-        val SYSTEM =
-            """
-            You write the opening of an interactive story. The player plays its main character, who is addressed as "you", in the second person and the present tense.
-            Use only what the story gives you and what follows from it. Bring in the people it names by name.
-            Never decide what the player does, says, thinks or feels: "you" says nothing in the opening, and does nothing beyond being where the story starts. Stop at a moment the player can answer.
-            The author may give a note: follow it, but never mention it or quote it.
-            Answer with the story text alone: plain prose, no title, no headings, no preamble, no list of choices.
-            """.trimIndent()
-
+    companion object {
         const val NEWCOMERS = "Names, for anyone new who needs one:"
-
-        const val FRESH = "Write how the story begins, in two or three short paragraphs."
+        const val NOTE = "The author's note, for every beat, not part of the story: "
+        const val FRESH =
+            "Write how the story begins, in two or three short paragraphs. \"You\" says and does nothing yet beyond " +
+                "being where the story starts: stop at a moment the player can answer."
     }
 }

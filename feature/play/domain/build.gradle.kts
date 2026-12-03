@@ -6,7 +6,6 @@ plugins {
 // Play's rules, with no Android in reach: the UI module can only call what PlaySession exposes.
 dependencies {
     api(projects.domain.drafting)
-    api(projects.domain.continuity)
     api(projects.domain.assistant)
     api(projects.domain.cover)
 

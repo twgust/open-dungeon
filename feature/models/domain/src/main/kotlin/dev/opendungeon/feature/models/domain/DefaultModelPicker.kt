@@ -55,8 +55,8 @@ internal class DefaultModelPicker(
     /** A choice shown before it is stored: [id], or the fallback for `null`, for [purpose]. */
     private data class Pick(val purpose: ModelPurpose, val id: ModelId?)
 
-    /** What is stored for a purpose: its own [chosen] model, the model for [everyStory], and the [reader]. */
-    private data class Stored(val chosen: ModelId?, val everyStory: ModelId? = null, val reader: ModelId? = null)
+    /** What is stored for a purpose: its own [chosen] model, and the model for [everyStory]. */
+    private data class Stored(val chosen: ModelId?, val everyStory: ModelId? = null)
 
     private data class Local(
         val purpose: ModelPurpose = ModelPurpose.Writing,
@@ -185,15 +185,11 @@ internal class DefaultModelPicker(
 
     private suspend fun store(pick: Pick): Outcome<Unit, DataError> = when (val purpose = pick.purpose) {
         ModelPurpose.Writing -> pick.id?.let { setup.choose(it) } ?: Outcome.Success(Unit)
-        ModelPurpose.Reading -> setup.chooseReader(pick.id)
         is ModelPurpose.Story -> stories.setModel(purpose.story, pick.id).mapError(DataError::Storage)
     }
 
     private fun storedFor(purpose: ModelPurpose): Flow<Stored> = when (purpose) {
-        ModelPurpose.Writing -> combine(setup.chosenModel, setup.readerModel) { chosen, reader ->
-            Stored(chosen, reader = reader)
-        }
-        ModelPurpose.Reading -> setup.readerModel.map { Stored(it) }
+        ModelPurpose.Writing -> setup.chosenModel.map { Stored(it) }
         is ModelPurpose.Story -> combine(stories.observe(purpose.story), setup.chosenModel) { story, every ->
             Stored(story?.model, everyStory = every)
         }
@@ -243,10 +239,8 @@ internal class DefaultModelPicker(
             chosen = if (pending != null) pending.id else choices.chosen,
             fallback = when (local.purpose) {
                 ModelPurpose.Writing -> null
-                ModelPurpose.Reading -> Fallback.Writer
                 is ModelPurpose.Story -> Fallback.EveryStory(choices.everyStory?.let { stored?.get(it)?.name })
             },
-            reader = choices.reader?.let { stored?.get(it)?.name ?: it.value },
             inputModalities = all.inputModalities(),
         )
     }

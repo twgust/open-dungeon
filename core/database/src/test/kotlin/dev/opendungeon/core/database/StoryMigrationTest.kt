@@ -173,6 +173,34 @@ class StoryMigrationTest {
         }
     }
 
+    @Test
+    fun `instructions the app wrote become the narrator's, the player's stay, and the reader's model goes`() {
+        val (appWrote, becomes) = BaselineInstructions.REPLACED.first()
+        helper.createDatabase(NAME, 12).use { db ->
+            db.execSQL(
+                "INSERT INTO story (id, instructions, limit_desire, limit_violence, unsent_turn, style_length, " +
+                    "style_dialogue, style_pace, updated_at) VALUES ('app', ?, 'close', 'felt', '', 'long', 'rich', " +
+                    "'slow', 7), ('own', 'Write like Le Guin.', 'close', 'felt', '', NULL, NULL, NULL, 7)",
+                arrayOf(appWrote),
+            )
+            db.execSQL("INSERT INTO chosen_model (slot, model_id) VALUES (0, 'acme/writer'), (1, 'acme/reader')")
+        }
+
+        helper.runMigrationsAndValidate(NAME, 13, true).use { db ->
+            db.query("SELECT id, instructions, style_length, style_context FROM story ORDER BY id").use { rows ->
+                rows.moveToFirst()
+                assertEquals(listOf("app", becomes, "long"), (0..2).map(rows::getString))
+                assertTrue(rows.isNull(3), "an earlier story is sent the default context")
+                rows.moveToNext()
+                assertEquals("Write like Le Guin.", rows.getString(1))
+            }
+            db.query("SELECT model_id FROM chosen_model").use { rows ->
+                val kept = buildList { while (rows.moveToNext()) add(rows.getString(0)) }
+                assertEquals(listOf("acme/writer"), kept)
+            }
+        }
+    }
+
     private companion object {
         const val NAME = "story-migration-test.db"
     }

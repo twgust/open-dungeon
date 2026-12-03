@@ -51,11 +51,9 @@ class PeopleViewModel(private val book: CastBook, private val cards: LoreBook, r
         is PeopleIntent.OpenPerson -> sendEffect(PeopleEffect.OpenPerson(intent.person))
         is PeopleIntent.AddPerson -> add(intent.name, intent.role)
         is PeopleIntent.PutLore -> change {
-            cards.putLore(it, intent.lore, intent.kind, intent.name, intent.description)
+            cards.putLore(it, intent.lore, intent.kind, intent.name, intent.about)
         }
         is PeopleIntent.TakeOff -> remove { removals.takeOff(it, intent.lore) }
-        is PeopleIntent.NoteLore -> change { cards.noteLore(it, intent.lore, intent.text, intent.verb) }
-        is PeopleIntent.NeverSo -> remove { removals.neverSo(it, intent.fact) }
         PeopleIntent.Undo -> removals.undo()
         PeopleIntent.Back -> sendEffect(PeopleEffect.Leave)
     }

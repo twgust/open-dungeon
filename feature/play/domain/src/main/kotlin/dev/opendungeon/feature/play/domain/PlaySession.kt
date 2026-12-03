@@ -36,8 +36,7 @@ public interface PlaySession : StoryEdits {
     public fun chooseMode(mode: TurnMode)
 
     /**
-     * Continue: the people in the scene answer in the next beat, after the player's turn when they wrote one. With
-     * nobody there, the narrator brings something to the scene instead.
+     * Continue: the narrator writes the next beat, after the player's turn when they wrote one.
      */
     public fun advance()
 
@@ -94,9 +93,6 @@ public interface PlaySession : StoryEdits {
 
     /** Paints the story's cover anew, in place of the one it has. Ignored while one is painted. */
     public fun repaintCover()
-
-    /** Puts away the recap shown on return. */
-    public fun dismissRecap()
 
     /** Takes back the direction for the next beat. */
     public fun removeGuide()

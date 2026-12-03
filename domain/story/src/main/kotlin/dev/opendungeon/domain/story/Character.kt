@@ -5,9 +5,7 @@ package dev.opendungeon.domain.story
  * cards, the composer form and the player's own character, so every field is optional and screens show what is
  * filled. Nothing here assumes a human: a galactic emperor and a talking cat fill the same card.
  *
- * Two parts say how they start rather than who they are: their [properties] and their [secret]. Once a story
- * begins, those become the first facts of its ledger, where the story can change them and every later edit goes;
- * the rest of the card stays the author's, edited in place.
+ * The whole card is the author's, edited in place, before and during play.
  */
 public data class Character(
     val id: CharacterId,
@@ -26,8 +24,14 @@ public data class Character(
     /** How they look that does not change, one item each, so a prompt can pick one rather than all. */
     val features: List<Feature> = emptyList(),
     val secret: Secret = Secret.None,
+    /**
+     * The words that bring this card into a beat when the latest beats mention one, comma-separated as the player
+     * wrote them; `null` until they wrote any, which leaves it to the card's name.
+     */
+    val triggers: String? = null,
 ) {
     init {
+        require(triggers == null || triggers.isNotBlank()) { "Blank triggers are none" }
         val labels = properties.map { it.key }
         require(labels.size == labels.toSet().size) { "Each property has its own label" }
     }
@@ -88,7 +92,7 @@ public data class Character(
         }
     }
 
-    /** The card alone: how they start is left to the ledger once a story begins. */
+    /** The card without its properties and secret: the lines the assistant writes. */
     public fun card(): Character = copy(properties = emptyList(), secret = Secret.None)
 
     private fun <T> List<T>.replaceFirst(item: T?): List<T> = listOfNotNull(item) + drop(1)

@@ -54,8 +54,8 @@ import dev.opendungeon.core.designsystem.component.SheetButton
 import dev.opendungeon.core.model.StorageError
 import dev.opendungeon.core.ui.CollectEffects
 import dev.opendungeon.domain.story.CharacterId
+import dev.opendungeon.domain.story.LoreCard
 import dev.opendungeon.domain.story.StoryId
-import dev.opendungeon.feature.cast.domain.LoreRow
 import dev.opendungeon.feature.cast.domain.PersonRow
 import dev.opendungeon.feature.cast.domain.Removed
 import dev.zacsweers.metrox.viewmodel.metroViewModel
@@ -91,9 +91,8 @@ fun PeopleRoute(
 }
 
 /**
- * Stateless: everyone in the story, the player's character first, each with what is true of them now, then a way
- * to bring someone new in; then the story's places, things and lore, each card opening to write it and to see what
- * the story has made true of it.
+ * Stateless: everyone in the story, the player's character first, then a way to bring someone new in; then the
+ * story's places, things and lore, each card opening to write it.
  */
 @Composable
 internal fun PeopleScreen(
@@ -132,13 +131,6 @@ internal fun PeopleScreen(
                                 modifier = Modifier.semantics { heading() },
                             )
                             sheet.title?.let { Text(it, style = Paper.type.button, color = colors.muted) }
-                            if (sheet.checks > 0) {
-                                Text(
-                                    stringResource(R.string.cast_checks, sheet.checks),
-                                    style = Paper.type.caption,
-                                    color = colors.ink,
-                                )
-                            }
                         }
                     }
                     items(sheet.people, key = { it.id.value }) { person ->
@@ -160,11 +152,11 @@ internal fun PeopleScreen(
                             modifier = Modifier.padding(top = 40.dp, bottom = 6.dp).semantics { heading() },
                         )
                     }
-                    items(sheet.lore, key = { "lore-" + it.card.id.value }) { row ->
+                    items(sheet.lore, key = { "lore-" + it.id.value }) { lore ->
                         LoreEntry(
-                            row,
-                            onClick = { card = row.card.id.value },
-                            onTakeOff = { onIntent(PeopleIntent.TakeOff(row.card.id)) },
+                            lore,
+                            onClick = { card = lore.id.value },
+                            onTakeOff = { onIntent(PeopleIntent.TakeOff(lore.id)) },
                         )
                         HorizontalDivider(color = colors.divider)
                     }
@@ -184,7 +176,7 @@ internal fun PeopleScreen(
         }
     }
     card?.let { open ->
-        OpenCard(open, state.sheet?.lore, state.removed, onIntent, onClose = { card = null })
+        OpenCard(open, state.sheet?.lore, onIntent, onClose = { card = null })
     }
     if (adding) {
         AddPersonSheet(
@@ -271,18 +263,11 @@ private fun PersonEntry(person: PersonRow, onClick: () -> Unit) {
                 modifier = Modifier.weight(1f, fill = false),
             )
             if (person.you) Text(stringResource(R.string.cast_you), style = Paper.type.label, color = colors.muted)
-            if (person.met) Text(stringResource(R.string.cast_met), style = Paper.type.label, color = colors.muted)
         }
         person.role?.takeIf { person.name != null }?.let {
             Text(it, style = Paper.type.cardText, color = colors.lead)
         }
-        val details = listOfNotNull(
-            person.summary,
-            stringResource(R.string.cast_changed, person.changed).takeIf { person.changed > 0 },
-        )
-        if (details.isNotEmpty()) {
-            Text(details.joinToString("  ·  "), style = Paper.type.caption, color = colors.muted)
-        }
+        person.summary?.let { Text(it, style = Paper.type.caption, color = colors.muted) }
     }
 }
 
@@ -291,33 +276,22 @@ private fun PersonEntry(person: PersonRow, onClick: () -> Unit) {
  * off meanwhile closes its sheet rather than turn into a new one.
  */
 @Composable
-private fun OpenCard(
-    open: String,
-    lore: List<LoreRow>?,
-    removed: Removed?,
-    onIntent: (PeopleIntent) -> Unit,
-    onClose: () -> Unit,
-) {
-    val row = lore?.firstOrNull { it.card.id.value == open }
-    val gone = lore != null && row == null && open != NEW_CARD
+private fun OpenCard(open: String, lore: List<LoreCard>?, onIntent: (PeopleIntent) -> Unit, onClose: () -> Unit) {
+    val card = lore?.firstOrNull { it.id.value == open }
+    val gone = lore != null && card == null && open != NEW_CARD
     LaunchedEffect(gone, onClose) { if (gone) onClose() }
     if (gone || (lore == null && open != NEW_CARD)) return
-    val id = row?.card?.id
+    val id = card?.id
     LoreSheet(
-        row = row,
-        onPut = { kind, name, description ->
+        card = card,
+        onPut = { kind, name, about ->
             onClose()
-            onIntent(PeopleIntent.PutLore(id, kind, name, description))
+            onIntent(PeopleIntent.PutLore(id, kind, name, about))
         },
-        onNote = { text, verb -> id?.let { onIntent(PeopleIntent.NoteLore(it, text, verb)) } },
-        onNeverSo = { onIntent(PeopleIntent.NeverSo(it)) },
         onTakeOff = {
             onClose()
             id?.let { onIntent(PeopleIntent.TakeOff(it)) }
         },
-        // A card's own removal closes its sheet, so only what was taken out of it is offered back here.
-        removed = removed?.takeUnless { it is Removed.Card },
-        onUndo = { onIntent(PeopleIntent.Undo) },
         onDismiss = onClose,
     )
 }

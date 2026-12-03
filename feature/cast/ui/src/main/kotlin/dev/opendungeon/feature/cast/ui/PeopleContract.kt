@@ -1,14 +1,12 @@
 package dev.opendungeon.feature.cast.ui
 
 import dev.opendungeon.core.model.StorageError
-import dev.opendungeon.domain.ledger.FactId
 import dev.opendungeon.domain.story.CharacterId
 import dev.opendungeon.domain.story.LoreId
 import dev.opendungeon.domain.story.LoreKind
 import dev.opendungeon.domain.story.StoryId
 import dev.opendungeon.feature.cast.domain.PeopleSheet
 import dev.opendungeon.feature.cast.domain.Removed
-import dev.opendungeon.feature.cast.domain.Verb
 
 /**
  * What the people list renders: `null` while it opens; [missing] once the story is known to be gone. [removed] is
@@ -26,17 +24,11 @@ sealed interface PeopleIntent {
     data class AddPerson(val name: String, val role: String) : PeopleIntent
 
     /** Write a lore card: over the card [lore], or as a new one when [lore] is `null`. */
-    data class PutLore(val lore: LoreId?, val kind: LoreKind, val name: String, val description: String) :
+    data class PutLore(val lore: LoreId?, val kind: LoreKind, val name: String, val about: String) :
         PeopleIntent
 
     /** Take the card [lore] off the story. */
     data class TakeOff(val lore: LoreId) : PeopleIntent
-
-    /** Record [text] as true of the card [lore], meant as [verb]. */
-    data class NoteLore(val lore: LoreId, val text: String, val verb: Verb) : PeopleIntent
-
-    /** Take [fact] out of the record: it was never so. */
-    data class NeverSo(val fact: FactId) : PeopleIntent
 
     /** Bring back what was just removed. */
     data object Undo : PeopleIntent

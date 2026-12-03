@@ -1,6 +1,5 @@
 package dev.opendungeon.domain.assistant
 
-import dev.opendungeon.domain.ledger.StoryLedger
 import dev.opendungeon.domain.story.Beat
 import dev.opendungeon.domain.story.Character
 import dev.opendungeon.domain.story.CharacterId
@@ -13,11 +12,7 @@ import dev.opendungeon.domain.story.Story
  * for the protagonist, p1… for the rest of the cast, l1… for lore cards and b1… for beats. Handles hold for the
  * request: a story that changes meanwhile is seen afresh by the next one, and approving checks what changed.
  */
-internal class AssistantFrame(read: StoryLedger) {
-    val story: Story = read.story
-
-    /** Those of the cast met in play, with no card of their own yet. */
-    val met: Set<CharacterId> = read.met
+internal class AssistantFrame(val story: Story) {
 
     val people: Map<String, Character> = buildMap {
         story.setup.protagonist?.let { put(YOU, it.card()) }

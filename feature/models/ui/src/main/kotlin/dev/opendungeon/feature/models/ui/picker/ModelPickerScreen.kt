@@ -68,12 +68,11 @@ import dev.opendungeon.feature.models.ui.modalityLabel
 import dev.opendungeon.feature.models.ui.tokens
 import dev.zacsweers.metrox.viewmodel.metroViewModel
 
-/** Chooses a model for [purpose]. [onOpenReader] opens the choice of the model that reads, from the writing choice. */
+/** Chooses a model for [purpose]. */
 @Composable
 fun ModelPickerRoute(
     onBack: () -> Unit,
     onOpenTuning: () -> Unit,
-    onOpenReader: () -> Unit,
     purpose: ModelPurpose = ModelPurpose.Writing,
     viewModel: ModelPickerViewModel = metroViewModel(),
 ) {
@@ -85,7 +84,6 @@ fun ModelPickerRoute(
         when (effect) {
             PickerEffect.OpenChosen -> onOpenTuning()
             PickerEffect.Leave -> onBack()
-            PickerEffect.OpenReader -> onOpenReader()
             is PickerEffect.ShowFailure -> {
                 notices.currentSnackbarData?.dismiss()
                 notices.showSnackbar(messages.of(effect.error))
@@ -121,7 +119,6 @@ fun ModelPickerScreen(
                 CatalogStatus.Ready -> {
                     Filters(state, onIntent)
                     Sorts(state.sort, onIntent)
-                    if (state.purpose == ModelPurpose.Writing) ReaderLine(state.reader, onIntent)
                     Count(shown = state.models.size, total = state.total)
                     ModelList(state, onIntent)
                 }
@@ -209,32 +206,9 @@ private fun Count(shown: Int, total: Int) {
 private fun titleOf(purpose: ModelPurpose): String = stringResource(
     when (purpose) {
         ModelPurpose.Writing -> R.string.picker_title
-        ModelPurpose.Reading -> R.string.picker_title_reading
         is ModelPurpose.Story -> R.string.picker_title_story
     },
 )
-
-/** Which model reads the story into its ledger, with the way to choose another. */
-@Composable
-private fun ReaderLine(reader: String?, onIntent: (PickerIntent) -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            stringResource(R.string.picker_reader, reader ?: stringResource(R.string.picker_reader_same)),
-            style = Paper.type.caption,
-            color = Paper.colors.muted,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f),
-        )
-        GhostTextButton(
-            text = stringResource(R.string.picker_reader_change),
-            onClick = { onIntent(PickerIntent.ChooseReader) },
-        )
-    }
-}
 
 @Composable
 private fun ModelList(state: PickerState, onIntent: (PickerIntent) -> Unit) {
@@ -267,8 +241,6 @@ private fun ModelList(state: PickerState, onIntent: (PickerIntent) -> Unit) {
 @Composable
 private fun FallbackRow(fallback: Fallback, isChosen: Boolean, onClick: () -> Unit) {
     val (title, detail) = when (fallback) {
-        Fallback.Writer -> stringResource(R.string.picker_fallback_writer) to
-            stringResource(R.string.picker_fallback_writer_detail)
         is Fallback.EveryStory -> stringResource(R.string.picker_fallback_every_story) to
             (fallback.name ?: stringResource(R.string.picker_fallback_none))
     }

@@ -1,9 +1,5 @@
 ## system
-You write the opening of an interactive story. The player plays its main character, who is addressed as "you", in the second person and the present tense.
-Use only what the story gives you and what follows from it. Bring in the people it names by name.
-Never decide what the player does, says, thinks or feels: "you" says nothing in the opening, and does nothing beyond being where the story starts. Stop at a moment the player can answer.
-The author may give a note: follow it, but never mention it or quote it.
-Answer with the story text alone: plain prose, no title, no headings, no preamble, no list of choices.
+Write in second person, present tense. Keep scenes short and let the player act.
 
 ## user
 Plot essentials:
@@ -16,18 +12,19 @@ The player's character, addressed as "you":
 - Flaw: Lies easily
 - Good at: Picking locks
 
-Limits:
-- Desire can be written all the way, explicitly, when the story leads there.
-- Violence happens offstage. Show only what it leaves behind.
-- Everyone involved in desire is an adult.
-- The player also asks: no harm to animals
-
 People in the story:
 - Maren Kask, reliquary keeper
   - Looks: ink-stained fingers; a coat two winters too thin
   - Says: Saints don't haggle. I do.
   - Wants: To buy back the relic her brother sold
   - Habit: counts the coins twice when she is lying
+  - Secret: She forged the relic herself
+
+Limits:
+- Desire can be written all the way, explicitly, when the story leads there.
+- Violence happens offstage. Show only what it leaves behind.
+- Everyone involved in desire is an adult.
+- The player also asks: no harm to animals
 
 Names, for anyone new who needs one:
 - Name people the way their families in this world would have: from the language, class and era the setting implies. Use names real people carry or have carried; a name never announces who someone is.
@@ -35,6 +32,6 @@ Names, for anyone new who needs one:
 - Heist: Common, forgettable names of the setting's place and time, as a police report would list them: Karen Holt, Mehmet Aydin, Paul Lindqvist.
 - Each genre's examples show the kind of name, so choose others like them.
 
-The author's note, not part of the story: Tender, with salt in the air.
+The author's note, for every beat, not part of the story: Tender, with salt in the air.
 
-Write how the story begins, in two or three short paragraphs.
+Write how the story begins, in two or three short paragraphs. "You" says and does nothing yet beyond being where the story starts: stop at a moment the player can answer.

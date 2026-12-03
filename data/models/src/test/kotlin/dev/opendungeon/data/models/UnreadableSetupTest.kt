@@ -27,13 +27,9 @@ class UnreadableSetupTest {
     private class BrokenSetupDao : SetupDao {
         override fun observeChosen(): Flow<String?> = unreadable()
 
-        override fun observeSlot(slot: Int): Flow<String?> = unreadable()
-
         override fun observeTuning(modelId: String): Flow<ModelTuningEntity?> = unreadable()
 
         override suspend fun upsertChosen(chosen: ChosenModelEntity) = throw SQLiteFullException()
-
-        override suspend fun clearSlot(slot: Int) = throw SQLiteFullException()
 
         override suspend fun upsertTuning(tuning: ModelTuningEntity) = throw SQLiteFullException()
 
@@ -46,7 +42,6 @@ class UnreadableSetupTest {
     @Test
     fun `reads offer no choice and no tuning`() = runTest {
         assertEquals(listOf(null), repository.chosenModel.toList())
-        assertEquals(listOf(null), repository.readerModel.toList())
         assertEquals(listOf(Tuning.Untouched), repository.tuning(hermes).toList())
     }
 
@@ -54,7 +49,6 @@ class UnreadableSetupTest {
     fun `writes say the disk is full`() = runTest {
         val full = Outcome.Failure(DataError.Storage(StorageError.Full))
         assertEquals(full, repository.choose(hermes))
-        assertEquals(full, repository.chooseReader(null))
         assertEquals(full, repository.saveTuning(hermes, Tuning.Untouched))
     }
 }

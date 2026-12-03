@@ -22,6 +22,9 @@ public object CardText {
     public const val HABIT: String = "Habit"
     public const val SECRET: String = "Secret"
 
+    /** The words that bring a card into a beat: see [Character.triggers]. Never part of what the narrator reads. */
+    public const val TRIGGERS: String = "Triggers"
+
     /** What an unlabelled line of a person's card is kept as. */
     public const val ABOUT: String = "About"
 
@@ -58,6 +61,7 @@ public object CardText {
                 key(GOOD_AT) -> card.copy(goodAt = value)
                 key(HABIT) -> card.copy(habits = card.habits + Habit(value))
                 key(SECRET) -> card.copy(secret = Secret.Known(value))
+                key(TRIGGERS) -> card.copy(triggers = LoreCard.triggers(value))
                 else -> card.withMore(label ?: ABOUT, value)
             }
         }
@@ -65,7 +69,12 @@ public object CardText {
     }
 
     /** [card] as the player reads and edits it: a labelled line for everything it says, its name first. */
-    public fun of(card: Character): String = buildList {
+    public fun of(card: Character): String = listOfNotNull(entry(card), card.triggers?.let { "$TRIGGERS: $it" })
+        .filter(String::isNotEmpty)
+        .joinToString("\n")
+
+    /** What the narrator reads of [card]: everything it says but its triggers. */
+    public fun entry(card: Character): String = buildList {
         card.name?.let { add(NAME to it) }
         card.role?.let { add(ROLE to it) }
         card.properties.forEach { add(it.label to it.value) }
@@ -93,18 +102,37 @@ public object CardText {
 
     /**
      * The card [text] describes, as card [id] of [kind]; `null` when it has no name. Everything after the name is its
-     * description, as written, without the lines that say nothing.
+     * description, as written, without the lines that say nothing, but for its triggers line.
      */
     public fun lore(id: LoreId, kind: LoreKind, text: String): LoreCard? {
         val lines = lines(text)
         val name = lines.firstOrNull { it.first?.let(Property::keyOf) == key(NAME) }?.second ?: return null
         val rest = lines.filterNot { it.first?.let(Property::keyOf) == key(NAME) && it.second == name }
-        val description = rest.joinToString("\n") { (label, value) -> label?.let { "$it: $value" } ?: value }
-        return LoreCard.of(id, kind, name, description)
+        return lore(id, kind, name, rest.joinToString("\n") { (label, value) -> label?.let { "$it: $value" } ?: value })
     }
 
-    /** [card] as the player reads and edits it: its name, then its description. */
-    public fun of(card: LoreCard): String = listOfNotNull("$NAME: ${card.name}", card.description).joinToString("\n")
+    /**
+     * The card called [name], as card [id] of [kind], with [about] as written: its description, and its triggers on a
+     * line of their own; `null` when the name is blank.
+     */
+    public fun lore(id: LoreId, kind: LoreKind, name: String, about: String): LoreCard? {
+        val (triggers, description) = about.lines().partition { line ->
+            LABELLED.matchEntire(line.trim())?.groupValues?.get(1)?.trim()?.let(Property::keyOf) == key(TRIGGERS)
+        }
+        val written = triggers.lastOrNull()?.substringAfter(':').orEmpty().trim()
+        return LoreCard.of(id, kind, name, description.joinToString("\n"), written)
+    }
+
+    /** [card] as the player reads and edits it: its name, then everything [about] it. */
+    public fun of(card: LoreCard): String = listOf("$NAME: ${card.name}", about(card)).filter(String::isNotEmpty)
+        .joinToString("\n")
+
+    /** Everything on [card] after its name, as the player edits it: its description, then its triggers. */
+    public fun about(card: LoreCard): String =
+        listOfNotNull(card.description, card.triggers?.let { "$TRIGGERS: $it" }).joinToString("\n")
+
+    /** What the narrator reads of [card]: its name, so the entry says what it is about, then its description. */
+    public fun entry(card: LoreCard): String = listOfNotNull(card.name, card.description).joinToString(": ")
 
     /** The lines of [text] that say something, each with its label when it has one. */
     private fun lines(text: String): List<Pair<String?, String>> = text.take(MAX_LENGTH).lines().mapNotNull { line ->

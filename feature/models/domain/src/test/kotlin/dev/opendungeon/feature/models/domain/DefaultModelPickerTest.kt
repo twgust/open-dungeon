@@ -269,37 +269,15 @@ class DefaultModelPickerTest {
     }
 
     @Test
-    fun `choosing for writing shows the reader apart, and offers nothing to fall back on`() =
-        runTest(UnconfinedTestDispatcher()) {
-            val picker = picker(setup = FakeModelSetup(chosen = hermes.id, reader = gemma.id))
+    fun `choosing for writing offers nothing to fall back on`() = runTest(UnconfinedTestDispatcher()) {
+        val picker = picker(setup = FakeModelSetup(chosen = hermes.id))
 
-            val state = picker.state.value
-            assertEquals(ModelPurpose.Writing, state.purpose)
-            assertEquals(hermes.id, state.chosen)
-            assertEquals(null, state.fallback)
-            assertEquals("Gemma 3 27B (free)", state.reader)
-            picker.useFallback()
-            assertEquals(hermes.id, picker.state.value.chosen, "writing has no fallback to go back to")
-        }
-
-    @Test
-    fun `the reader is chosen apart, and falls back on each story's writer`() = runTest(UnconfinedTestDispatcher()) {
-        val setup = FakeModelSetup(chosen = hermes.id)
-        val picker = picker(setup = setup)
-        picker.pickFor(ModelPurpose.Reading)
-
-        assertEquals(ModelPurpose.Reading, picker.state.value.purpose)
-        assertEquals(null, picker.state.value.chosen)
-        assertEquals(Fallback.Writer, picker.state.value.fallback)
-        picker.events.test {
-            picker.choose(gemma.id)
-            assertEquals(PickerEvent.Chosen(gemma.id, tunable = false), awaitItem())
-            assertEquals(gemma.id, picker.state.value.chosen)
-            picker.useFallback()
-            assertEquals(PickerEvent.FellBack, awaitItem())
-        }
-        assertEquals(null, picker.state.value.chosen)
-        assertEquals(hermes.id, setup.chosenModel.first(), "the writing choice is left alone")
+        val state = picker.state.value
+        assertEquals(ModelPurpose.Writing, state.purpose)
+        assertEquals(hermes.id, state.chosen)
+        assertEquals(null, state.fallback)
+        picker.useFallback()
+        assertEquals(hermes.id, picker.state.value.chosen, "writing has no fallback to go back to")
     }
 
     @Test

@@ -11,5 +11,4 @@ dependencies {
 
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(testFixtures(projects.domain.story))
-    testImplementation(testFixtures(projects.domain.ledger))
 }

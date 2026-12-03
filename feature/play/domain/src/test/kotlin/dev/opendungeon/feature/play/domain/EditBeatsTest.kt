@@ -55,9 +55,6 @@ class EditBeatsTest {
                 beats,
                 CountingIds("new"),
                 FakeDrafter(),
-                KeptLedgers(),
-                FakeRecap(),
-                FakeScenes(),
                 DefaultStoryCover(covers, artist),
             )
         if (open != null) session.start(open)

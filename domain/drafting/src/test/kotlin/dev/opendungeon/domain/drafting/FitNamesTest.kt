@@ -260,13 +260,4 @@ class FitNamesTest {
                 .transcript(),
         )
     }
-
-    @Test
-    fun `no secret reaches the prompt for new names`() {
-        val prompt = RenamePrompt(NamingNotes(BundledNamingGuide()))
-
-        val text = prompt.messages(draft, englishNaming, listOf(kael), listOf("Kael Voss"), emptyList()).transcript()
-
-        assertTrue("landlord" !in text)
-    }
 }

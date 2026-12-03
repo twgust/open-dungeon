@@ -111,12 +111,9 @@ public class FakeModelCatalog(initial: Catalog? = null) : ModelCatalogRepository
 }
 
 /** The chosen models and tunings in memory. Writes fail with [failure] while it is set. */
-public class FakeModelSetup(chosen: ModelId? = null, reader: ModelId? = null) : ModelSetupRepository {
+public class FakeModelSetup(chosen: ModelId? = null) : ModelSetupRepository {
     private val chosenFlow = MutableStateFlow(chosen)
     override val chosenModel: Flow<ModelId?> = chosenFlow
-
-    private val readerFlow = MutableStateFlow(reader)
-    override val readerModel: Flow<ModelId?> = readerFlow
 
     private val tunings = MutableStateFlow<Map<ModelId, Tuning>>(emptyMap())
     public val savedTunings: MutableList<Tuning> = mutableListOf()
@@ -129,12 +126,6 @@ public class FakeModelSetup(chosen: ModelId? = null, reader: ModelId? = null) : 
         heldChoice?.await()
         failure?.let { return Outcome.Failure(it) }
         chosenFlow.value = id
-        return Outcome.Success(Unit)
-    }
-
-    override suspend fun chooseReader(id: ModelId?): Outcome<Unit, DataError> {
-        failure?.let { return Outcome.Failure(it) }
-        readerFlow.value = id
         return Outcome.Success(Unit)
     }
 

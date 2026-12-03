@@ -3,7 +3,6 @@ package dev.opendungeon.domain.backup
 import dev.opendungeon.core.model.Outcome
 import dev.opendungeon.core.model.StorageError
 import dev.opendungeon.core.model.map
-import dev.opendungeon.domain.ledger.LedgerRepository
 import dev.opendungeon.domain.story.StoryRepository
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
@@ -13,8 +12,8 @@ import kotlin.time.Clock
 
 /**
  * Every story the player has, out to a file they keep and back in from one, so losing the phone never loses a
- * story. A backup holds each story whole: its setup, people and lore, every beat with its versions, its style, and
- * its ledger log. Drafts not yet begun, stories in the trash, the API key and the chosen models are not in it.
+ * story. A backup holds each story whole: its setup, people and lore, every beat with its versions, and its style.
+ * Drafts not yet begun, stories in the trash, the API key and the chosen models are not in it.
  */
 public interface BackUpStories {
     /** Writes every story to [location]; gives how many went in. */
@@ -50,7 +49,6 @@ public sealed interface BackupError {
 @ContributesBinding(AppScope::class)
 public class DefaultBackUpStories(
     private val stories: StoryRepository,
-    private val ledgers: LedgerRepository,
     private val codec: ArchiveCodec,
     private val files: BackupFiles,
     private val clock: Clock,
@@ -62,7 +60,7 @@ public class DefaultBackUpStories(
                 is Outcome.Success -> read.value ?: return@mapNotNull null
                 is Outcome.Failure -> return Outcome.Failure(BackupError.Storage(read.error))
             }
-            ArchivedStory(story, summary.playedAt, ledgers.log(story.id).first())
+            ArchivedStory(story, summary.playedAt)
         }
         if (archived.isEmpty()) return Outcome.Failure(BackupError.NothingToBackUp)
         val text = codec.encode(Archive(clock.now(), archived))
@@ -88,11 +86,6 @@ public class DefaultBackUpStories(
                     alreadyHere++
                     continue
                 }
-            }
-            // The story is in; should its log fail to go in, its beats are still there, and play reads them again.
-            if (archived.log.isNotEmpty()) {
-                val logged = ledgers.append(archived.story.id, archived.log)
-                if (logged is Outcome.Failure) return Outcome.Failure(BackupError.Storage(logged.error))
             }
             brought++
         }

@@ -59,7 +59,6 @@ class PlayViewModel(sessionFactory: PlaySession.Factory, assistantFactory: Story
         is PlayIntent.SetStyle -> session.setStyle(intent.style)
         is PlayIntent.ReviseSetup -> session.reviseSetup(intent.revision)
         PlayIntent.RepaintCover -> session.repaintCover()
-        PlayIntent.DismissRecap -> session.dismissRecap()
         PlayIntent.Undo -> session.undo()
         PlayIntent.Redo -> session.redo()
         PlayIntent.PreviousVersion -> session.previousVersion()

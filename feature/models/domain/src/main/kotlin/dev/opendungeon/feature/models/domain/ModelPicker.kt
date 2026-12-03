@@ -56,18 +56,12 @@ public sealed interface ModelPurpose {
     /** Writing every story that has no model of its own, and drafting new ones. */
     public data object Writing : ModelPurpose
 
-    /** Reading each beat into its story's ledger: bookkeeping, which a cheaper model often does as well. */
-    public data object Reading : ModelPurpose
-
     /** Writing [story] alone. */
     public data class Story(val story: StoryId) : ModelPurpose
 }
 
 /** What a purpose falls back on while nothing is chosen for it. */
 public sealed interface Fallback {
-    /** Each story is read by the model that writes it. */
-    public data object Writer : Fallback
-
     /** The model chosen for every story, by [name]; `null` while none is chosen or it is no longer offered. */
     public data class EveryStory(val name: String?) : Fallback
 }
@@ -88,11 +82,6 @@ public data class PickerState(
     val chosen: ModelId? = null,
     /** What the purpose falls back on, offered first in the list; `null` for writing, which falls back on nothing. */
     val fallback: Fallback? = null,
-    /**
-     * While choosing for writing, the model that reads beats, by name; `null` when the writing model reads them.
-     * Choosing it is a purpose of its own.
-     */
-    val reader: String? = null,
     /** Input modalities other than text that some model in the catalog reads, to filter by. */
     val inputModalities: List<String> = emptyList(),
 )

@@ -7,7 +7,6 @@ import dev.opendungeon.core.model.flatMap
 import dev.opendungeon.core.model.map
 import dev.opendungeon.domain.backup.ArchiveCodec
 import dev.opendungeon.domain.backup.ArchivedStory
-import dev.opendungeon.domain.ledger.LedgerRepository
 import dev.opendungeon.domain.story.StoryId
 import dev.opendungeon.domain.story.StoryRepository
 import dev.zacsweers.metro.AppScope
@@ -45,7 +44,7 @@ public data class Synced(
  * Keeps the phone's stories in step with the player's cloud account. The phone stays the source of truth: play never
  * waits on the cloud, and a sync runs when the library asks for one.
  *
- * A story changed on one side since the last sync goes to the other, whole, with its ledger log; one taken off one
+ * A story changed on one side since the last sync goes to the other, whole; one taken off one
  * side goes to the other's trash. A story changed on both sides keeps the version played last, and the other is set
  * aside in the cloud, never lost. Stories in the trash are as good as taken off; bringing one back sends it again.
  */
@@ -74,7 +73,6 @@ public class DefaultSyncStories(
     private val cloud: CloudStories,
     private val marks: SyncMarks,
     private val stories: StoryRepository,
-    private val ledgers: LedgerRepository,
     private val codec: ArchiveCodec,
 ) : SyncStories {
 
@@ -132,7 +130,7 @@ public class DefaultSyncStories(
                 is Outcome.Failure -> return read
                 is Outcome.Success -> read.value ?: continue
             }
-            val archived = ArchivedStory(story, summary.playedAt, ledgers.log(story.id).first())
+            val archived = ArchivedStory(story, summary.playedAt)
             val text = codec.encodeStory(archived)
             found[story.id] = Local(archived, CloudCopy(hashOf(text), text))
         }
@@ -195,11 +193,9 @@ public class DefaultSyncStories(
         private suspend fun bury(): Outcome<Synced, SyncError> =
             cloud.bury(user, id).flatMap { settle(null) }.map { Synced(removed = 1) }
 
-        /** Writes [their] story over the phone's, its log with it. */
+        /** Writes [their] story over the phone's. */
         private suspend fun write(their: ArchivedStory, hash: String): Outcome<Unit, SyncError> =
-            stored { stories.overwrite(their.story, their.playedAt) }
-                .flatMap { stored { ledgers.replace(id, their.log) } }
-                .flatMap { settle(hash) }
+            stored { stories.overwrite(their.story, their.playedAt) }.flatMap { settle(hash) }
 
         private suspend fun settle(hash: String?): Outcome<Unit, SyncError> =
             stored { if (hash == null) marks.forget(id) else marks.mark(id, hash) }

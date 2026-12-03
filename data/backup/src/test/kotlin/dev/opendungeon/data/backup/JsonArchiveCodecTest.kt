@@ -4,17 +4,6 @@ import dev.opendungeon.core.model.ModelId
 import dev.opendungeon.domain.backup.Archive
 import dev.opendungeon.domain.backup.ArchiveReading
 import dev.opendungeon.domain.backup.ArchivedStory
-import dev.opendungeon.domain.ledger.Audience
-import dev.opendungeon.domain.ledger.Fact
-import dev.opendungeon.domain.ledger.FactId
-import dev.opendungeon.domain.ledger.How
-import dev.opendungeon.domain.ledger.LedgerOp
-import dev.opendungeon.domain.ledger.Moment
-import dev.opendungeon.domain.ledger.OpId
-import dev.opendungeon.domain.ledger.Perception
-import dev.opendungeon.domain.ledger.PerceptionId
-import dev.opendungeon.domain.ledger.Source
-import dev.opendungeon.domain.ledger.StoryTime
 import dev.opendungeon.domain.story.Beat
 import dev.opendungeon.domain.story.BeatId
 import dev.opendungeon.domain.story.Character
@@ -71,7 +60,13 @@ class JsonArchiveCodecTest {
         features = listOf(Feature("a scar over one eye", pinned = true)),
         secret = Secret.Sealed("She sank the Gull herself"),
     )
-    private val ilse = Character(CharacterId("ilse"), name = "Ilse", secret = Secret.Known("She can't swim"))
+    private val ilse =
+        Character(
+            CharacterId("ilse"),
+            name = "Ilse",
+            secret = Secret.Known("She can't swim"),
+            triggers = "Ilse,the girl",
+        )
 
     private val opening = BeatId("b1")
     private val turn = BeatId("b2")
@@ -88,7 +83,7 @@ class JsonArchiveCodecTest {
             limits = ContentLimits(ContentLimits.Desire.AllTheWay, ContentLimits.Violence.Shown, "no harm to cats"),
             cast = listOf(ilse),
             lore = listOf(
-                LoreCard(LoreId("gull"), LoreKind.Thing, "The Gull", "Maren's ship, sunk"),
+                LoreCard(LoreId("gull"), LoreKind.Thing, "The Gull", "Maren's ship, sunk", triggers = "gull, ship"),
                 LoreCard(LoreId("guild"), LoreKind.Group, "The Salt Guild"),
             ),
         ),
@@ -118,36 +113,18 @@ class JsonArchiveCodecTest {
         ),
         guide = "Ilse lies.",
         unsent = Unsent("I think she lies", TurnMode.Think, Composer.Edit(answer, "Ilse shrugs, slowly.")),
-        style = StoryStyle(StoryStyle.Length.Long, StoryStyle.Dialogue.Rich, StoryStyle.Pace.Brisk, "Keep it terse"),
+        style = StoryStyle(StoryStyle.Length.Long, "Keep it terse", context = 32_000),
         spent = BigDecimal("0.0030"),
         revisedAfter = answer,
     )
 
-    private val lie = Fact(
-        FactId("lie"),
-        "Ilse lied about the key",
-        setOf(ilse.id),
-        since = Moment.At(answer),
-        audience = Audience.Visible,
-        concerns = setOf(LoreId("gull")),
-    )
-    private val log = listOf(
-        LedgerOp.Scene(OpId("o1"), Source.Scraper(answer), answer, StoryTime("dusk"), setOf(ilse.id), "3:abc"),
-        LedgerOp.Establish(OpId("o2"), Source.Scraper(answer), lie),
-        LedgerOp.Perceive(
-            OpId("o3"),
-            Source.Player,
-            Perception(PerceptionId("p1"), lie.id, maren.id, Moment.At(answer), How.Told(ilse.id)),
-        ),
-    )
-
     private val archive = Archive(
         Instant.fromEpochMilliseconds(1_700_000_000_000),
-        listOf(ArchivedStory(story, Instant.fromEpochMilliseconds(1_690_000_000_000), log)),
+        listOf(ArchivedStory(story, Instant.fromEpochMilliseconds(1_690_000_000_000))),
     )
 
     @Test
-    fun `a story reads back exactly as it was backed up, its ledger log included`() {
+    fun `a story reads back exactly as it was backed up`() {
         val read = assertIs<ArchiveReading.Read>(codec.decode(codec.encode(archive)))
 
         assertEquals(archive, read.archive)
@@ -200,15 +177,10 @@ class JsonArchiveCodecTest {
                             limits = ContentLimits(d, v),
                             lore = LoreKind.entries.map { LoreCard(LoreId(it.name), it, it.name) },
                         ),
-                        style = StoryStyle(
-                            length,
-                            StoryStyle.Dialogue.entries[i],
-                            StoryStyle.Pace.entries[i],
-                        ),
+                        style = StoryStyle(length),
                         unsent = Unsent(composer = Composer.Guide("go").takeIf { i == 0 } ?: Composer.Reason("no")),
                     ),
                     Instant.fromEpochMilliseconds(0),
-                    emptyList(),
                 )
             }
         }

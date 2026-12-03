@@ -7,6 +7,7 @@ import dev.opendungeon.core.database.story.PropertyColumns
 import dev.opendungeon.domain.story.Character
 import dev.opendungeon.domain.story.Feature
 import dev.opendungeon.domain.story.Habit
+import dev.opendungeon.domain.story.LoreCard
 import dev.opendungeon.domain.story.Property
 import dev.opendungeon.domain.story.Voice
 
@@ -22,6 +23,7 @@ internal fun Character.toCardColumns(): CardColumns = CardColumns(
     voiceNeverSays = voice.neverSays,
     habits = habits.map { HabitColumns(it.behaviour, it.trigger) },
     features = features.map { FeatureColumns(it.text, it.pinned) },
+    triggers = triggers,
 )
 
 /** The old single-line columns, as a row from before the card column holds them. */
@@ -53,6 +55,7 @@ internal fun Character.withStoredLists(card: CardColumns?, legacy: LegacyCardLin
         ),
         habits = lists.habits.filter { it.behaviour.isNotBlank() }.map { Habit(it.behaviour, it.trigger) },
         features = lists.features.filter { it.text.isNotBlank() }.map { Feature(it.text, it.pinned) },
+        triggers = lists.triggers?.let(LoreCard::triggers),
     )
 }
 

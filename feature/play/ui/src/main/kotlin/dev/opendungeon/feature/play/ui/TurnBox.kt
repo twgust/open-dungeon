@@ -63,7 +63,6 @@ import dev.opendungeon.feature.play.domain.ComposerState
 import dev.opendungeon.feature.play.domain.PlayState
 import dev.opendungeon.feature.play.domain.Primary
 import dev.opendungeon.feature.play.domain.Refusal
-import dev.opendungeon.feature.play.domain.SceneLine
 import dev.opendungeon.feature.play.domain.TurnField
 
 /**
@@ -89,7 +88,6 @@ internal fun TurnBox(
         onIntent(if (guiding != null) PlayIntent.Cancel else PlayIntent.TypeTurn(""))
     }
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        state.scene?.let { SceneText(it, onIntent) }
         if (withActions && guiding == null) state.guide?.let { GuideChip(it, onIntent) }
         if (open) {
             WayRow(state.turn.mode, guiding = guiding != null, enabled = state.turn.enabled) { way ->
@@ -118,43 +116,6 @@ private fun switchWay(way: TurnMode?, guiding: Boolean, onIntent: (PlayIntent) -
         }
         else -> onIntent(PlayIntent.ChooseMode(way))
     }
-}
-
-/**
- * Where the next turn is played: when, and who is there to see and hear it. Tapping it opens the story's people, to
- * look closer at any of them.
- */
-@Composable
-private fun SceneText(scene: SceneLine, onIntent: (PlayIntent) -> Unit) {
-    val time = scene.time
-    val names = scene.with.takeIf { it.isNotEmpty() }?.let { namesOf(it) }
-    val text = when {
-        time != null && names != null -> stringResource(R.string.play_scene_time_with, time, names)
-        time != null -> stringResource(R.string.play_scene_time_alone, time)
-        names != null -> stringResource(R.string.play_scene_with, names)
-        else -> stringResource(R.string.play_scene_alone)
-    }
-    Text(
-        text,
-        style = Paper.type.caption.copy(fontSize = 13.sp),
-        color = Paper.colors.muted,
-        modifier = Modifier
-            .heightIn(min = 32.dp)
-            .clickable(
-                onClickLabel = stringResource(R.string.play_scene_open),
-                role = Role.Button,
-                onClick = { onIntent(PlayIntent.OpenPeople) },
-            )
-            .wrapContentHeight(Alignment.CenterVertically),
-    )
-}
-
-/** "Ilse", "Ilse and Oren", "Ilse, Oren and Kael". */
-@Composable
-private fun namesOf(names: List<String>): String = if (names.size == 1) {
-    names.single()
-} else {
-    stringResource(R.string.play_scene_names, names.dropLast(1).joinToString(", "), names.last())
 }
 
 /** The direction waiting for the next beat, on a quiet band. Tapping it edits it; the cross takes it back. */

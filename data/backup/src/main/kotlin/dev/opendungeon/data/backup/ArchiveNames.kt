@@ -50,20 +50,6 @@ internal object ArchiveNames {
         fallback = StoryStyle.Length.Medium,
     )
 
-    val dialogues = Names(
-        StoryStyle.Dialogue.Sparse to "sparse",
-        StoryStyle.Dialogue.Balanced to "balanced",
-        StoryStyle.Dialogue.Rich to "rich",
-        fallback = StoryStyle.Dialogue.Balanced,
-    )
-
-    val paces = Names(
-        StoryStyle.Pace.Slow to "slow",
-        StoryStyle.Pace.Steady to "steady",
-        StoryStyle.Pace.Brisk to "brisk",
-        fallback = StoryStyle.Pace.Steady,
-    )
-
     val lore = Names(
         LoreKind.Place to "place",
         LoreKind.Thing to "thing",

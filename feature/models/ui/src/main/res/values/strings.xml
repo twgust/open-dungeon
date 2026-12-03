@@ -5,13 +5,7 @@
     <!-- Picker -->
     <string name="picker_title">Models</string>
     <string name="cover_picker_title">Cover painter</string>
-    <string name="picker_title_reading">Model that reads</string>
     <string name="picker_title_story">Model for this story</string>
-    <string name="picker_reader">Reads the story: %1$s</string>
-    <string name="picker_reader_same">the model that writes it</string>
-    <string name="picker_reader_change">Change</string>
-    <string name="picker_fallback_writer">The model that writes each story</string>
-    <string name="picker_fallback_writer_detail">Reads what it wrote</string>
     <string name="picker_fallback_every_story">The model for every story</string>
     <string name="picker_fallback_none">None chosen yet</string>
     <string name="picker_search">Search</string>

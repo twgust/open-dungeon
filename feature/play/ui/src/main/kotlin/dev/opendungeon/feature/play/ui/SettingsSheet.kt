@@ -24,6 +24,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -71,8 +72,7 @@ internal fun SettingsSheet(
 ) {
     val colors = Paper.colors
     var length by rememberSaveable { mutableStateOf(style.length) }
-    var dialogue by rememberSaveable { mutableStateOf(style.dialogue) }
-    var pace by rememberSaveable { mutableStateOf(style.pace) }
+    var context by rememberSaveable { mutableIntStateOf(style.context) }
     val note = rememberTextFieldState(style.note.orEmpty())
     var desire by rememberSaveable { mutableStateOf(limits.desire) }
     var violence by rememberSaveable { mutableStateOf(limits.violence) }
@@ -92,13 +92,20 @@ internal fun SettingsSheet(
             )
             CoverChoice(cover, onRepaint, onPainter)
             ModelChoice(model, onModel)
-            Choices(R.string.play_style_length, StoryStyle.Length.entries, length, { it.label() }) { length = it }
-            Choices(R.string.play_style_dialogue, StoryStyle.Dialogue.entries, dialogue, { it.label() }) {
-                dialogue = it
+            Choices(R.string.play_style_length, StoryStyle.Length.entries, length, { stringResource(it.label()) }) {
+                length =
+                    it
             }
-            Choices(R.string.play_style_pace, StoryStyle.Pace.entries, pace, { it.label() }) { pace = it }
-            Choices(R.string.play_setup_desire, ContentLimits.Desire.entries, desire, { it.label() }) { desire = it }
-            Choices(R.string.play_setup_violence, ContentLimits.Violence.entries, violence, { it.label() }) {
+            Choices(R.string.play_style_context, contexts(style.context), context, { contextLabel(it) }) {
+                context = it
+            }
+            Choices(R.string.play_setup_desire, ContentLimits.Desire.entries, desire, { stringResource(it.label()) }) {
+                desire =
+                    it
+            }
+            Choices(R.string.play_setup_violence, ContentLimits.Violence.entries, violence, {
+                stringResource(it.label())
+            }) {
                 violence = it
             }
             val noteLabel = stringResource(R.string.play_style_note)
@@ -120,7 +127,10 @@ internal fun SettingsSheet(
                 SheetButton(
                     stringResource(R.string.play_style_keep),
                     onClick = {
-                        onKeep(StoryStyle(length, dialogue, pace, note.text.toString()), limits.copy(desire, violence))
+                        onKeep(
+                            StoryStyle(length, note.text.toString(), context),
+                            limits.copy(desire, violence),
+                        )
                     },
                     ink = true,
                 )
@@ -203,7 +213,7 @@ internal fun <T> Choices(
     @StringRes title: Int,
     options: List<T>,
     picked: T,
-    label: (T) -> Int,
+    label: @Composable (T) -> String,
     onPick: (T) -> Unit,
 ) {
     Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -211,7 +221,7 @@ internal fun <T> Choices(
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             options.forEach { option ->
                 ChoicePill(
-                    stringResource(label(option)),
+                    label(option),
                     picked = option == picked,
                     onClick = { onPick(option) },
                     style = Paper.type.button,
@@ -221,22 +231,23 @@ internal fun <T> Choices(
     }
 }
 
+/** The contexts to choose between, with the story's own among them when it is none of them. */
+private fun contexts(current: Int): List<Int> = (StoryStyle.CONTEXTS + current).distinct().sorted()
+
+/** "8K", or the tokens themselves when they are not whole thousands. */
+@Composable
+private fun contextLabel(tokens: Int): String = if (tokens % THOUSAND == 0) {
+    stringResource(R.string.play_style_context_thousands, tokens / THOUSAND)
+} else {
+    tokens.toString()
+}
+
+private const val THOUSAND = 1_000
+
 private fun StoryStyle.Length.label(): Int = when (this) {
     StoryStyle.Length.Short -> R.string.play_style_short
     StoryStyle.Length.Medium -> R.string.play_style_medium
     StoryStyle.Length.Long -> R.string.play_style_long
-}
-
-private fun StoryStyle.Dialogue.label(): Int = when (this) {
-    StoryStyle.Dialogue.Sparse -> R.string.play_style_sparse
-    StoryStyle.Dialogue.Balanced -> R.string.play_style_balanced
-    StoryStyle.Dialogue.Rich -> R.string.play_style_rich
-}
-
-private fun StoryStyle.Pace.label(): Int = when (this) {
-    StoryStyle.Pace.Slow -> R.string.play_style_slow
-    StoryStyle.Pace.Steady -> R.string.play_style_steady
-    StoryStyle.Pace.Brisk -> R.string.play_style_brisk
 }
 
 private fun ContentLimits.Desire.label(): Int = when (this) {

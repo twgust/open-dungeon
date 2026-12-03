@@ -83,14 +83,12 @@ import dev.opendungeon.core.designsystem.component.GhostTextButton
 import dev.opendungeon.core.designsystem.component.Ornament
 import dev.opendungeon.core.designsystem.component.PaperField
 import dev.opendungeon.core.ui.rememberEditedText
-import dev.opendungeon.domain.context.Recap
 import dev.opendungeon.domain.story.Beat
 import dev.opendungeon.domain.story.TurnMode
 import dev.opendungeon.feature.play.domain.ComposerState
 import dev.opendungeon.feature.play.domain.Cost
 import dev.opendungeon.feature.play.domain.PlayBeat
 import dev.opendungeon.feature.play.domain.PlayState
-import dev.opendungeon.feature.play.domain.SceneLine
 import dev.opendungeon.feature.play.domain.TurnField
 import dev.opendungeon.feature.play.domain.Versions
 import dev.opendungeon.feature.play.domain.Writing
@@ -142,11 +140,6 @@ internal fun StoryPage(
                     Rule()
                     turnBox()
                 }
-            }
-        }
-        state.recap?.let { recap ->
-            item(key = RECAP_KEY, contentType = RECAP_KEY) {
-                RecapCard(recap, onDismiss = { onIntent(PlayIntent.DismissRecap) })
             }
         }
         val writing = state.writing
@@ -400,53 +393,6 @@ private fun VersionRow(versions: Versions, onIntent: (PlayIntent) -> Unit) {
     }
 }
 
-/** Where the story stood when the player left it: when, with whom, and what lately came to hold. */
-@Composable
-private fun RecapCard(recap: Recap, onDismiss: () -> Unit) {
-    val colors = Paper.colors
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .padding(top = 18.dp)
-            .clip(RoundedCornerShape(18.dp))
-            .background(colors.card)
-            .padding(start = 18.dp, end = 4.dp, top = 6.dp, bottom = 14.dp),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                stringResource(R.string.play_recap_title),
-                style = Paper.type.label,
-                color = colors.muted,
-                modifier = Modifier.weight(1f),
-            )
-            GhostIconButton(PaperIcons.Close, stringResource(R.string.play_recap_dismiss), onClick = onDismiss)
-        }
-        val lines = listOfNotNull(
-            listOfNotNull(recap.time, stringResource(R.string.play_recap_when, awayLabel(recap.awayFor)))
-                .joinToString(" · "),
-            recap.present.takeIf { it.isNotEmpty() }?.let {
-                stringResource(R.string.play_recap_with, it.joinToString(", "))
-            },
-        )
-        Column(Modifier.padding(end = 14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            lines.forEach { Text(it, style = Paper.type.body, color = colors.ink) }
-            recap.lately.forEach { Text("· $it", style = Paper.type.caption, color = colors.muted) }
-        }
-    }
-}
-
-/** "2 days" or "7 hours": how long the story went unplayed, roughly. */
-@Composable
-private fun awayLabel(away: Duration): String {
-    val days = away.inWholeDays.toInt()
-    return if (days > 0) {
-        pluralStringResource(R.plurals.play_recap_days, days, days)
-    } else {
-        val hours = away.inWholeHours.toInt()
-        pluralStringResource(R.plurals.play_recap_hours, hours, hours)
-    }
-}
-
 /** What writing cost: the last beat, every version of it, when a model wrote it, and the story in all. */
 @Composable
 private fun CostLine(cost: Cost) {
@@ -557,7 +503,6 @@ private const val TURN_KEY = "turn"
 private const val COVER_KEY = "cover"
 private const val PAGE_MARGIN = 28
 private const val COVER_HEIGHT = 300
-private const val RECAP_KEY = "recap"
 private const val WRITING_KEY = "writing"
 private const val BEAT_KEY = "beat"
 private const val CARET = "caret"

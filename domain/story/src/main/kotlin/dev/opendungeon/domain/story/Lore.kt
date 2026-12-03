@@ -2,8 +2,7 @@ package dev.opendungeon.domain.story
 
 /**
  * A card for something in the story that is not a person: a place, a thing, a group or a piece of lore, as the
- * player writes it. The card is the author's, edited in place; what the story makes true of it since, such as who
- * holds the ring now or that the mill burned, is the ledger's, in facts that concern it.
+ * player writes it. The card is the author's, edited in place.
  */
 public data class LoreCard(
     val id: LoreId,
@@ -11,10 +10,16 @@ public data class LoreCard(
     val name: String,
     /** What it is and what matters about it, in the player's words; `null` when the name says enough. */
     val description: String? = null,
+    /**
+     * The words that bring this card into a beat when the latest beats mention one, comma-separated as the player
+     * wrote them; `null` until they wrote any, which leaves it to the card's name.
+     */
+    val triggers: String? = null,
 ) {
     init {
         require(name.isNotBlank()) { "A card is called something" }
         require(description == null || description.isNotBlank()) { "A blank description is none" }
+        require(triggers == null || triggers.isNotBlank()) { "Blank triggers are none" }
     }
 
     public companion object {
@@ -24,12 +29,21 @@ public data class LoreCard(
         /** Longest description: a paragraph the narrator reads every beat, not an encyclopedia entry. */
         public const val MAX_DESCRIPTION_LENGTH: Int = 1_000
 
+        /** Longest triggers: a handful of names and words. */
+        public const val MAX_TRIGGERS_LENGTH: Int = 200
+
         /** A card from what the player typed, trimmed and cut to length; `null` when the name is blank. */
-        public fun of(id: LoreId, kind: LoreKind, name: String, description: String): LoreCard? {
+        public fun of(id: LoreId, kind: LoreKind, name: String, description: String, triggers: String = ""): LoreCard? {
             val called = name.trim().take(MAX_NAME_LENGTH).trim().takeIf(String::isNotEmpty) ?: return null
             val about = description.trim().take(MAX_DESCRIPTION_LENGTH).trim().takeIf(String::isNotEmpty)
-            return LoreCard(id, kind, called, about)
+            return LoreCard(id, kind, called, about, triggers(triggers))
         }
+
+        /**
+         * [text] as a card keeps its triggers: cut to length, `null` when blank. Spaces inside are kept, since a
+         * trigger is matched as written, spaces and all.
+         */
+        public fun triggers(text: String): String? = text.take(MAX_TRIGGERS_LENGTH).takeIf(String::isNotBlank)
     }
 }
 

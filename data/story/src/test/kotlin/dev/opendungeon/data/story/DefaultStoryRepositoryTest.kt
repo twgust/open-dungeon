@@ -103,7 +103,7 @@ class DefaultStoryRepositoryTest {
                     .showing(0),
             guide = "Maren lies.",
             spent = BigDecimal("0.004223456789"),
-            style = StoryStyle(StoryStyle.Length.Long, StoryStyle.Dialogue.Rich, StoryStyle.Pace.Slow, "Keep it wet."),
+            style = StoryStyle(StoryStyle.Length.Long, "Keep it wet.", context = 4_000),
             unsent = Unsent(
                 turn = "She is lying",
                 mode = TurnMode.Think,
@@ -368,7 +368,7 @@ class DefaultStoryRepositoryTest {
     }
 
     @Test
-    fun `a card is written in place, and how they started stays as the story began`() = runTest {
+    fun `a card is written in place, whole`() = runTest {
         repository.begin(salt, from = DraftId("none"))
         val ilse = checkNotNull(salt.setup.protagonist)
         val edited = ilse.copy(
@@ -376,12 +376,13 @@ class DefaultStoryRepositoryTest {
             properties = listOf(Property("Age", "ninety")),
             voice = ilse.voice.copy(neverSays = listOf("sorry")),
             secret = Secret.None,
+            triggers = "Ilse,the thief",
         )
 
         assertEquals(Outcome.Success(Unit), repository.updateCard(salt.id, edited))
 
         val stored = repository.story(salt.id).value()?.setup
-        assertEquals(edited.copy(properties = ilse.properties, secret = ilse.secret), stored?.protagonist)
+        assertEquals(edited, stored?.protagonist)
         assertEquals(salt.setup.cast, stored?.cast)
         assertEquals(
             Outcome.Success(Unit),

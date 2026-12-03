@@ -8,7 +8,6 @@ plugins {
 // document picker. Ledger ops are carried in the same JSON their rows hold, so the two formats never drift.
 dependencies {
     api(projects.domain.backup)
-    implementation(projects.data.ledger)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.kotlinx.coroutines.core)
 
