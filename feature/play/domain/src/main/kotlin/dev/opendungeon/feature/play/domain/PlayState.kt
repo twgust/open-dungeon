@@ -3,6 +3,7 @@ package dev.opendungeon.feature.play.domain
 import dev.opendungeon.core.model.StorageError
 import dev.opendungeon.domain.cover.Cover
 import dev.opendungeon.domain.drafting.DraftingError
+import dev.opendungeon.domain.drafting.SentContext
 import dev.opendungeon.domain.story.Beat
 import dev.opendungeon.domain.story.BeatId
 import dev.opendungeon.domain.story.ContentLimits
@@ -62,6 +63,8 @@ public data class PlayState(
     val confirmingLeave: Boolean = false,
     /** The story's cover, painted the first time the story is opened. */
     val cover: CoverLine = CoverLine(),
+    /** What the narrator was sent for the latest beat asked for while the story is open; `null` before any. */
+    val sent: SentContext? = null,
 )
 
 /** A beat as shown. [mode] says how a turn was meant, so the page can set a line said apart from a thought. */
@@ -71,10 +74,6 @@ public data class PlayBeat(
     val text: String,
     val look: Look,
     val mode: TurnMode = TurnMode.Do,
-    /**
-     * For a turn said to some alone, their names; empty for every other beat.
-     */
-    val to: List<String> = emptyList(),
 ) {
     public enum class Look {
         Plain,

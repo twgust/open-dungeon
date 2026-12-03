@@ -1,6 +1,7 @@
 package dev.opendungeon.domain.drafting
 
 import dev.opendungeon.core.model.Tuning
+import dev.opendungeon.domain.generation.ChatMessage
 import dev.opendungeon.domain.generation.TextGenerator
 import dev.opendungeon.domain.generation.TextRequest
 import dev.opendungeon.domain.story.Beat
@@ -48,7 +49,16 @@ public interface WriteBeat {
      * reports is the whole beat so far, exactly as the model wrote it, trimmed.
      */
     public operator fun invoke(story: Story, ask: BeatAsk, model: DraftingModel): Flow<WritingProgress>
+
+    /** What [invoke] sends for the same [story], [ask] and [model], to read as the narrator does. */
+    public fun context(story: Story, ask: BeatAsk, model: DraftingModel): SentContext
 }
+
+/**
+ * What a narrator was sent for a beat, as AI Dungeon's View Context shows it: its instructions, if they had room, and
+ * the text it carries on from, with their [tokens] as counted against the story's [budget].
+ */
+public data class SentContext(val instructions: String?, val text: String, val tokens: Int, val budget: Int)
 
 /**
  * One narrator writes the whole beat in one call, from what [AssembleContext] sends alone, asked for no more than the
@@ -59,6 +69,19 @@ public interface WriteBeat {
 public class DefaultWriteBeat(private val generator: TextGenerator, private val assemble: AssembleContext) : WriteBeat {
 
     override fun invoke(story: Story, ask: BeatAsk, model: DraftingModel): Flow<WritingProgress> = flow {
+        emitAll(generator.writing(call(story, ask, model).request))
+    }
+
+    override fun context(story: Story, ask: BeatAsk, model: DraftingModel): SentContext {
+        val (request, budget) = call(story, ask, model)
+        val instructions = request.messages.filterIsInstance<ChatMessage.System>().singleOrNull()?.text
+        val text = request.messages.filterIsInstance<ChatMessage.User>().joinToString("\n\n") { it.text }
+        val tokens = listOfNotNull(instructions, text).sumOf(ContextRules::tokens)
+        return SentContext(instructions, text, tokens, budget)
+    }
+
+    /** The request for the beat, with the budget it was assembled within. */
+    private fun call(story: Story, ask: BeatAsk, model: DraftingModel): Call {
         val upTo = when (ask) {
             is BeatAsk.Next -> story.beats.size
             is BeatAsk.Again -> {
@@ -66,13 +89,9 @@ public class DefaultWriteBeat(private val generator: TextGenerator, private val 
                 story.beats.size - 1
             }
         }
-        val tuning = model.tuning.forReply(
-            ReplyLength.tokens(story.style.length),
-            mayReason =
-                model.model.reasoning != null,
-        )
-        val answer = tuning.maxTokens ?: ReplyLength.tokens(story.style.length)
-        val held = model.model.contextLength?.let { it - answer }
+        val reply = ReplyLength.tokens(story.style.length)
+        val tuning = model.tuning.forReply(reply, mayReason = model.model.reasoning != null)
+        val held = model.model.contextLength?.let { it - (tuning.maxTokens ?: reply) }
         val budget = (held?.let { minOf(story.style.context, it) } ?: story.style.context).coerceAtLeast(0)
         val request = TextRequest(
             model = model.model,
@@ -80,8 +99,10 @@ public class DefaultWriteBeat(private val generator: TextGenerator, private val 
             tuning = tuning,
             sessionId = story.id.value,
         )
-        emitAll(generator.writing(request))
+        return Call(request, budget)
     }
+
+    private data class Call(val request: TextRequest, val budget: Int)
 }
 
 /** How many tokens a beat of each length asks a model for, at most. */

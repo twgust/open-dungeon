@@ -8,6 +8,7 @@ import dev.opendungeon.domain.drafting.BeatAsk
 import dev.opendungeon.domain.drafting.DraftingError
 import dev.opendungeon.domain.drafting.DraftingModel
 import dev.opendungeon.domain.drafting.ResolveStoryModels
+import dev.opendungeon.domain.drafting.SentContext
 import dev.opendungeon.domain.drafting.StoryModel
 import dev.opendungeon.domain.drafting.WriteBeat
 import dev.opendungeon.domain.drafting.WritingProgress
@@ -169,4 +170,8 @@ internal class ScriptedBeats : WriteBeat {
         runs += run
         emitAll(run.flow().onCompletion { cause -> if (cause is CancellationException) run.cancelled = true })
     }
+
+    /** Names what it was asked for: the beat after the story's last, by the model. */
+    override fun context(story: Story, ask: BeatAsk, model: DraftingModel): SentContext =
+        SentContext(instructions = null, text = "${story.beats.last().text} ($ask)", tokens = 1, budget = 8_000)
 }

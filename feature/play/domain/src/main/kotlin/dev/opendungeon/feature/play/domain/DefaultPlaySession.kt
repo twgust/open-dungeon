@@ -8,6 +8,7 @@ import dev.opendungeon.domain.drafting.BeatLead
 import dev.opendungeon.domain.drafting.DraftingError
 import dev.opendungeon.domain.drafting.DraftingModel
 import dev.opendungeon.domain.drafting.ResolveStoryModels
+import dev.opendungeon.domain.drafting.SentContext
 import dev.opendungeon.domain.drafting.StoryModel
 import dev.opendungeon.domain.drafting.WriteBeat
 import dev.opendungeon.domain.drafting.WritingProgress
@@ -105,6 +106,9 @@ internal class DefaultPlaySession(
 
     /** What the last change left for the line above the bar: what it changed, or its failure. */
     private var aftermath: Aftermath? = null
+
+    /** What the narrator was sent for the latest beat asked for, to read as it does. */
+    private var sent: SentContext? = null
 
     /** Changes that can be taken back, the latest last. Kept for as long as the session lives. */
     private val undoable = ArrayDeque<Step>()
@@ -563,6 +567,7 @@ internal class DefaultPlaySession(
         // What was typed before asking is kept even if the request fails.
         saveTyping()
         val run = Run(ask, from, shown)
+        sent = writeBeat.context(shown, ask, model)
         run.job = scope.launch(start = CoroutineStart.LAZY) { write(run, model) }
         writing = run
         aftermath = null
@@ -728,6 +733,7 @@ internal class DefaultPlaySession(
             setup = SetupRevision.of(story.setup),
             confirmingLeave = confirmingLeave,
             cover = cover,
+            sent = sent,
         )
     }
 

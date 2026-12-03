@@ -225,23 +225,18 @@ class PlayAroundBeatsTest {
     }
 
     @Test
-    fun `a whispered line names whom it was said to, and someone for anyone not cast`() {
-        val ilse = CharacterId("ilse")
-        val toIlseAndOren = Hearers.Only(setOf(ilse, CharacterId("oren")))
-        val whispered = Beat(
-            BeatId("b-whisper"),
-            Beat.Kind.Turn,
-            "Not here.",
-            TurnMode.Say,
-            tellings = listOf(Telling(listOf(Told("Not here.", toIlseAndOren)))),
-        )
-        val story = salt.copy(
-            setup = salt.setup.copy(cast = listOf(Character(ilse, name = "Ilse"))),
-            beats = salt.beats + whispered,
-        )
-        test(story) { session, _ ->
-            assertEquals(listOf("Ilse", "someone"), session.playing.beats.last().to)
-        }
+    fun `what the narrator was sent shows from the first beat asked for, and follows each one after`() = test {
+        session,
+        _,
+        ->
+        assertNull(session.playing.sent)
+
+        session.advance()
+        assertEquals("${salt.beats.last().text} (${BeatAsk.Next()})", session.playing.sent?.text)
+        beats.last.written("The tide turns.")
+
+        session.retry()
+        assertEquals("The tide turns. (${BeatAsk.Again()})", session.playing.sent?.text)
     }
 
     @Test

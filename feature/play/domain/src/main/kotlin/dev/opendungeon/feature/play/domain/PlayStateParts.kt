@@ -38,19 +38,9 @@ internal fun beatsOf(shown: Story, rewriting: Boolean): List<PlayBeat> {
             open is Composer.Reason && index != last -> PlayBeat.Look.Faded
             else -> PlayBeat.Look.Plain
         }
-        PlayBeat(beat.id, beat.kind, beat.text, look, beat.mode, to = shown.whisperedTo(beat))
+        PlayBeat(beat.id, beat.kind, beat.text, look, beat.mode)
     }
 }
-
-/** Whom [beat] was said to alone, by name, when it is a turn said so. */
-private fun Story.whisperedTo(beat: Beat): List<String> {
-    if (beat.kind != Beat.Kind.Turn || beat.mode != TurnMode.Say) return emptyList()
-    val only = beat.telling?.parts?.singleOrNull()?.heardBy as? Hearers.Only ?: return emptyList()
-    val names = setup.cast.associate { it.id to (it.name ?: it.role) }
-    return only.people.map { names[it] ?: SOMEONE }
-}
-
-private const val SOMEONE = "someone"
 
 internal fun Story.composerOf(open: Composer): ComposerState = when (open) {
     is Composer.Guide -> ComposerState(ComposerState.Kind.Guide, open.text, Story.MAX_NOTE_LENGTH)

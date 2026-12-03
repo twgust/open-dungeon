@@ -1,8 +1,6 @@
 package dev.opendungeon.domain.drafting
 
 import dev.opendungeon.domain.story.Beat
-import dev.opendungeon.domain.story.Hearers
-import dev.opendungeon.domain.story.StorySetup
 import dev.opendungeon.domain.story.TurnMode
 
 /**
@@ -12,14 +10,14 @@ import dev.opendungeon.domain.story.TurnMode
  */
 internal object ActionText {
 
-    fun of(beat: Beat, setup: StorySetup): String = when (beat.kind) {
-        Beat.Kind.Turn -> turn(beat, setup)
+    fun of(beat: Beat): String = when (beat.kind) {
+        Beat.Kind.Turn -> turn(beat)
         Beat.Kind.Opening, Beat.Kind.Narration -> beat.text
     }
 
-    private fun turn(beat: Beat, setup: StorySetup): String = when (beat.mode) {
+    private fun turn(beat: Beat): String = when (beat.mode) {
         TurnMode.Do -> "$MARK${doing(beat.text.trim())}"
-        TurnMode.Say -> "$MARK${saying(beat, setup)}"
+        TurnMode.Say -> "${MARK}You say, ${quoted(beat.text.trim())}"
         TurnMode.Think -> "${MARK}You think, ${quoted(beat.text.trim())}"
         TurnMode.Story -> beat.text
     }
@@ -36,14 +34,6 @@ internal object ActionText {
             else -> "You ${said.lowered()}"
         }
         return if (line.lastOrNull()?.isLetterOrDigit() == true) "$line." else line
-    }
-
-    /** What the player says aloud, or to some alone when they said it so. */
-    private fun saying(beat: Beat, setup: StorySetup): String {
-        val only = beat.telling?.parts?.singleOrNull()?.heardBy as? Hearers.Only
-        val to = only?.people?.mapNotNull { id -> setup.people.firstOrNull { it.id == id }?.tag() }
-        val words = quoted(beat.text.trim())
-        return if (to.isNullOrEmpty()) "You say, $words" else "You whisper to ${to.joinToString(" and ")}, $words"
     }
 
     private fun quoted(text: String): String = if (text.startsWith('"')) text else "\"$text\""
