@@ -49,6 +49,9 @@ sealed interface PlayIntent {
     /** Takes the beat open for editing out of the story, in one act. */
     data object DeleteBeat : PlayIntent
 
+    /** Rewinds the story to [caret] in the beat open for editing, taking out everything after it. */
+    data class RewindTo(val caret: Int) : PlayIntent
+
     data object Cancel : PlayIntent
 
     data object RemoveGuide : PlayIntent

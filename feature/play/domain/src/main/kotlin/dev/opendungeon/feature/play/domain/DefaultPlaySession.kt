@@ -290,6 +290,13 @@ internal class DefaultPlaySession(
         saveEdit(current, open.copy(text = ""))
     }
 
+    override fun rewindTo(caret: Int) = enqueue {
+        val current = idle() ?: return@enqueue
+        val open = current.unsent.composer as? Composer.Edit ?: return@enqueue
+        val after = current.rewoundTo(open, caret) ?: return@enqueue
+        keep(before = current, after = after, change = Status.Change.RewoundTo, undoTo = current.withComposer(null))
+    }
+
     override fun cancel() = enqueue {
         val current = idle()?.takeIf { it.unsent.composer != null } ?: return@enqueue
         place(current.withComposer(null))

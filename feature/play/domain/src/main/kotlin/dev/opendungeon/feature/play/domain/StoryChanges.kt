@@ -28,3 +28,34 @@ internal fun Story.canSave(edit: Composer.Edit): Boolean = edit.text.isNotBlank(
 
 /** Rewinding takes the last beat back while nothing else is open, and never the only beat. */
 internal fun Story.canRewind(): Boolean = unsent.composer == null && beats.size > 1
+
+/**
+ * The caret positions in [edit] the story can be rewound to, taking out the beat's words after the caret and every
+ * beat after it: those where that takes something out and leaves the story a beat. `null` when there are none.
+ */
+internal fun Story.rewindable(edit: Composer.Edit): IntRange? {
+    val index = beats.indexOfFirst { it.id == edit.beat }
+    if (index < 0 || (index == 0 && edit.text.isBlank())) return null
+    // The first beat keeps at least a word; any later one may go whole.
+    val from = if (index == 0) edit.text.indexOfFirst { !it.isWhitespace() } + 1 else 0
+    // Words after the caret are taken out up to the last one; past it, only beats after can be.
+    val until = if (index < beats.lastIndex) edit.text.length else edit.text.indexOfLast { !it.isWhitespace() }
+    return (from..until).takeUnless(IntRange::isEmpty)
+}
+
+/**
+ * This story rewound to [caret] in [edit]: the beat's words before the caret, as edited, and none of the beats
+ * after. A beat left without words goes too. `null` where [rewindable] offers no rewinding.
+ */
+internal fun Story.rewoundTo(edit: Composer.Edit, caret: Int): Story? {
+    if (caret !in (rewindable(edit) ?: return null)) return null
+    val index = beats.indexOfFirst { it.id == edit.beat }
+    val beat = beats[index]
+    val kept = edit.text.take(caret).trim()
+    val cut = when (kept) {
+        "" -> emptyList()
+        beat.text -> listOf(beat)
+        else -> listOf(beat.edited(kept))
+    }
+    return copy(beats = beats.take(index) + cut).withComposer(null)
+}

@@ -50,6 +50,7 @@ internal fun Story.composerOf(open: Composer): ComposerState = when (open) {
         open.text,
         Story.MAX_BEAT_LENGTH,
         deletable = canSave(open.copy(text = "")),
+        rewindable = rewindable(open),
     )
 }
 

@@ -118,8 +118,17 @@ public data class TurnField(
     val mode: TurnMode = TurnMode.Do,
 )
 
-/** An open note or edit. [deletable] says an edited beat can be taken out of the story as it is, in one act. */
-public data class ComposerState(val kind: Kind, val text: String, val maxLength: Int, val deletable: Boolean = false) {
+/**
+ * An open note or edit. [deletable] says an edited beat can be taken out of the story as it is, in one act;
+ * [rewindable], the caret positions in it the story can be rewound to, `null` when none.
+ */
+public data class ComposerState(
+    val kind: Kind,
+    val text: String,
+    val maxLength: Int,
+    val deletable: Boolean = false,
+    val rewindable: IntRange? = null,
+) {
     public enum class Kind {
         /** A direction for the next beat. */
         Guide,
@@ -151,6 +160,9 @@ public sealed interface Status {
 
         /** The last beat was taken back by rewinding. */
         Rewound,
+
+        /** The story was rewound to a point in a beat: the words after it, and every beat after, taken out. */
+        RewoundTo,
 
         /** Another version of the last beat shows. */
         VersionShown,

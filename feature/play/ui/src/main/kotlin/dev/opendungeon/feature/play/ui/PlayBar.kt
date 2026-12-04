@@ -161,6 +161,7 @@ private fun Status.Change.label(): Int = when (this) {
     Status.Change.EditSaved -> R.string.play_edit_saved
     Status.Change.BeatDeleted -> R.string.play_beat_deleted
     Status.Change.Rewound -> R.string.play_rewound
+    Status.Change.RewoundTo -> R.string.play_rewound_to
     Status.Change.VersionShown -> R.string.play_version_shown
     Status.Change.Undone -> R.string.play_undone
     Status.Change.Redone -> R.string.play_redone
