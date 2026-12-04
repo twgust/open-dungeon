@@ -31,13 +31,15 @@ internal object ContextRules {
     const val SCAN_WIDENS_ABOVE: Int = 500
     const val SCAN_TOKENS_PER_ACTION: Int = 100
 
-    /** What a beat's [ReplyLength] asks a model for, at most, in tokens. AI Dungeon recommends 150. */
-    const val SHORT_REPLY: Int = 100
-    const val MEDIUM_REPLY: Int = 150
-    const val LONG_REPLY: Int = 300
+    /** Words a phone screen holds in the app's reading serif, as a screenshot of play shows it: what lengths go by. */
+    const val WORDS_PER_SCREEN: Int = 150
 
-    /** Words in a hundred tokens of English prose, to ask a model for a length it cannot be capped at. */
+    /** Words in a hundred tokens of English prose. */
     const val WORDS_PER_HUNDRED_TOKENS: Int = 75
+
+    /** The tokens held beside the context for a beat's answer: its longest, as [window] ends it. */
+    fun replyTokens(window: WordWindow): Int =
+        (window.max * PERCENT + WORDS_PER_HUNDRED_TOKENS - 1) / WORDS_PER_HUNDRED_TOKENS
 
     const val PERCENT: Int = 100
 

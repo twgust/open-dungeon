@@ -1,13 +1,10 @@
 package dev.opendungeon.domain.drafting
 
-import dev.opendungeon.core.model.Reasoning
-import dev.opendungeon.core.model.Tuning
 import dev.opendungeon.domain.generation.ChatMessage
 import dev.opendungeon.domain.generation.TextGenerator
 import dev.opendungeon.domain.generation.TextRequest
 import dev.opendungeon.domain.story.Beat
 import dev.opendungeon.domain.story.Story
-import dev.opendungeon.domain.story.StoryStyle
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.Inject
@@ -62,15 +59,17 @@ public interface WriteBeat {
 public data class SentContext(val instructions: String?, val text: String, val tokens: Int, val budget: Int)
 
 /**
- * One narrator writes the whole beat in one call, from what [AssembleContext] sends alone, asked for no more than the
- * story's length. The story's context is what it is sent, cut to what the model holds beside its answer.
+ * One narrator writes the whole beat in one call, from what [AssembleContext] sends alone, with the player's tuning as
+ * it is. The beat is ended at the story's length as it streams, never asked for a length nor capped at one: see
+ * [BeatEnd]. The story's context is what it is sent, cut to what the model holds beside its answer.
  */
 @Inject
 @ContributesBinding(AppScope::class)
 public class DefaultWriteBeat(private val generator: TextGenerator, private val assemble: AssembleContext) : WriteBeat {
 
     override fun invoke(story: Story, ask: BeatAsk, model: DraftingModel): Flow<WritingProgress> = flow {
-        emitAll(generator.writing(call(story, ask, model).request))
+        val call = call(story, ask, model)
+        emitAll(generator.writing(call.request, call.window))
     }
 
     override fun context(story: Story, ask: BeatAsk, model: DraftingModel): SentContext {
@@ -90,67 +89,19 @@ public class DefaultWriteBeat(private val generator: TextGenerator, private val 
                 story.beats.size - 1
             }
         }
-        val reply = ReplyLength.tokens(story.style.length)
-        val limit = ReplyLimit.of(model, reply)
-        val tuning = limit.tuning
+        val window = WordWindow.of(story.style.length)
+        val tuning = model.tuning
+        val reply = ContextRules.replyTokens(window)
         val held = model.model.contextLength?.let { it - (tuning.maxTokens ?: reply) }
         val budget = (held?.let { minOf(story.style.context, it) } ?: story.style.context).coerceAtLeast(0)
-        val words = (limit as? ReplyLimit.Asked)?.let { ReplyLength.words(story.style.length) }
         val request = TextRequest(
             model = model.model,
-            messages = assemble(story, upTo, ask, budget, words),
+            messages = assemble(story, upTo, ask, budget),
             tuning = tuning,
             sessionId = story.id.value,
         )
-        return Call(request, budget)
+        return Call(request, budget, window)
     }
 
-    private data class Call(val request: TextRequest, val budget: Int)
-}
-
-/** How long a beat of each length is: the tokens a model is asked for at most, and about as many words. */
-internal object ReplyLength {
-    fun tokens(length: StoryStyle.Length): Int = when (length) {
-        StoryStyle.Length.Short -> ContextRules.SHORT_REPLY
-        StoryStyle.Length.Medium -> ContextRules.MEDIUM_REPLY
-        StoryStyle.Length.Long -> ContextRules.LONG_REPLY
-    }
-
-    fun words(length: StoryStyle.Length): Int = tokens(length) * ContextRules.WORDS_PER_HUNDRED_TOKENS / PERCENT
-
-    private const val PERCENT = 100
-}
-
-/** How a beat is kept to its length: by the answer's cap, or, where reasoning shares that cap, by asking. */
-private sealed interface ReplyLimit {
-    val tuning: Tuning
-
-    /** The cap holds the length: the answer is cut at it, as AI Dungeon cuts it. */
-    data class Capped(override val tuning: Tuning) : ReplyLimit
-
-    /**
-     * The model thinks before it answers, at an effort and not a budget, so a cap would be spent thinking and could
-     * leave nothing for the beat. The player's tuning goes as it is, and the length is asked for in words.
-     */
-    data class Asked(override val tuning: Tuning) : ReplyLimit
-
-    companion object {
-        fun of(model: DraftingModel, reply: Int): ReplyLimit {
-            val tuning = model.tuning
-            val support = model.model.reasoning
-            return when (val reasoning = tuning.reasoning) {
-                is Reasoning.Budget -> Capped(tuning.capped(reply + reasoning.maxTokens))
-                is Reasoning.On -> Asked(tuning)
-                Reasoning.Off -> Capped(tuning.capped(reply))
-                null -> if (support != null && (support.mandatory || support.enabledByDefault)) {
-                    Asked(tuning)
-                } else {
-                    Capped(tuning.capped(reply))
-                }
-            }
-        }
-
-        /** Capped at [tokens], or at the player's own lower cap. */
-        private fun Tuning.capped(tokens: Int): Tuning = copy(maxTokens = minOf(maxTokens ?: tokens, tokens))
-    }
+    private data class Call(val request: TextRequest, val budget: Int, val window: WordWindow)
 }
