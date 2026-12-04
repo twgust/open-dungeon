@@ -187,13 +187,13 @@ class PlayPageEndTest {
     }
 
     @Test
-    fun `back and forward sit under the story, taking a beat back and bringing it back`() {
+    fun `back and forward sit under the story, taking a beat back and going on, never bringing it back`() {
         show(idle.copy(rewindOffered = true))
 
         compose.onNodeWithContentDescription(text(R.string.play_rewind)).performClick()
         compose.onNodeWithContentDescription(text(R.string.play_forward)).performClick()
 
-        assertEquals(listOf(PlayIntent.Rewind, PlayIntent.Forward), sent)
+        assertEquals(listOf(PlayIntent.Rewind, PlayIntent.Advance), sent)
     }
 
     @Test
@@ -211,8 +211,17 @@ class PlayPageEndTest {
     }
 
     @Test
-    fun `a turn being written sends with Send, and Cancel puts it away`() {
+    fun `an empty turn is never sent, Send waits until something is typed`() {
         show(idle)
+
+        compose.onNodeWithContentDescription(text(R.string.play_take_turn)).performClick()
+
+        compose.onNodeWithText(text(R.string.play_send)).assertIsNotEnabled()
+    }
+
+    @Test
+    fun `a turn being written sends with Send, and Cancel puts it away`() {
+        show(idle.copy(turn = idle.turn.copy(text = "Hello"), primary = Primary.Advance(sends = true)))
 
         compose.onNodeWithContentDescription(text(R.string.play_take_turn)).performClick()
         compose.onNodeWithText(text(R.string.play_cancel)).performClick()
@@ -254,7 +263,7 @@ class PlayPageEndTest {
         compose.onNodeWithContentDescription(text(R.string.play_rewind)).assertIsNotEnabled()
         compose.onNodeWithContentDescription(text(R.string.play_forward)).performClick()
 
-        assertEquals(listOf<PlayIntent>(PlayIntent.Forward), sent)
+        assertEquals(listOf<PlayIntent>(PlayIntent.Advance), sent)
     }
 
     private companion object {

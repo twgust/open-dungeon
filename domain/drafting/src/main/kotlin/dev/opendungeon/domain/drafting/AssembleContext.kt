@@ -13,9 +13,16 @@ import dev.zacsweers.metro.Inject
 public interface AssembleContext {
     /**
      * The request for the beat after the story's first [upTo] beats, as [ask] asks for it, of at most [budget] tokens,
-     * the answer apart.
+     * the answer apart. [words] is the beat's length, asked for in the author's note, when the answer's cap cannot
+     * hold it; `null` when the cap does.
      */
-    public operator fun invoke(story: Story, upTo: Int, ask: BeatAsk, budget: Int): List<ChatMessage>
+    public operator fun invoke(
+        story: Story,
+        upTo: Int,
+        ask: BeatAsk,
+        budget: Int,
+        words: Int? = null,
+    ): List<ChatMessage>
 }
 
 /**
@@ -35,12 +42,12 @@ public interface AssembleContext {
 @ContributesBinding(AppScope::class)
 public class DefaultAssembleContext : AssembleContext {
 
-    override fun invoke(story: Story, upTo: Int, ask: BeatAsk, budget: Int): List<ChatMessage> {
+    override fun invoke(story: Story, upTo: Int, ask: BeatAsk, budget: Int, words: Int?): List<ChatMessage> {
         val actions = story.beats.subList(0, upTo).map(ActionText::of)
         val last = actions.last()
         val required = Required.fit(
             room = ContextRules.share(budget, ContextRules.REQUIRED_PERCENT) - ContextRules.tokens(last),
-            note = authorsNote(story, ask),
+            note = authorsNote(story, ask, words),
             essentials = plotEssentials(story.setup),
             instructions = Narrator.instructions(story.setup.instructions),
         )
@@ -79,9 +86,13 @@ public class DefaultAssembleContext : AssembleContext {
         LimitsInstructions.of(setup.limits).joinToString("\n", prefix = "$LIMITS\n") { "- $it" },
     ).joinToString("\n\n")
 
-    /** The standing note, then what the player asks of this beat alone: what it leads with, their direction and why. */
-    private fun authorsNote(story: Story, ask: BeatAsk): String = listOfNotNull(
+    /**
+     * The standing note, the beat's length when the cap cannot hold it, then what the player asks of this beat alone:
+     * what it leads with, their direction and why.
+     */
+    private fun authorsNote(story: Story, ask: BeatAsk, words: Int?): String = listOfNotNull(
         story.style.note,
+        words?.let(::length),
         lead(ask.lead),
         ask.guide,
         (ask as? BeatAsk.Again)?.reason,
@@ -128,6 +139,10 @@ public class DefaultAssembleContext : AssembleContext {
 
     internal companion object {
         const val RECENT_STORY = "Recent Story:"
+
+        /** The beat's length, for a model whose reasoning shares the answer's cap, so the cap cannot keep it short. */
+        fun length(words: Int): String = "Write about $words words."
+
         const val YOU = "The player's character, \"you\":"
         const val LIMITS = "Limits:"
 

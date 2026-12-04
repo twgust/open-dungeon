@@ -1,6 +1,7 @@
 package dev.opendungeon.domain.drafting
 
 import dev.opendungeon.core.model.DataError
+import dev.opendungeon.core.model.Reasoning
 import dev.opendungeon.core.model.ReasoningSupport
 import dev.opendungeon.domain.generation.ChatMessage
 import dev.opendungeon.domain.generation.GenerationError
@@ -24,9 +25,11 @@ class WriteBeatTest {
     /** Sends one line naming what it was asked, and keeps the asks. */
     private class RecordingContext : AssembleContext {
         val asked = mutableListOf<Triple<Int, BeatAsk, Int>>()
+        val words = mutableListOf<Int?>()
 
-        override fun invoke(story: Story, upTo: Int, ask: BeatAsk, budget: Int): List<ChatMessage> {
+        override fun invoke(story: Story, upTo: Int, ask: BeatAsk, budget: Int, words: Int?): List<ChatMessage> {
             asked += Triple(upTo, ask, budget)
+            this.words += words
             return listOf(ChatMessage.User("beat ${upTo + 1}"))
         }
     }
@@ -124,20 +127,68 @@ class WriteBeatTest {
     }
 
     @Test
-    fun `a model that may reason keeps the player's tuning, since reasoning shares the cap`() = runTest {
-        val thinking = ReasoningSupport(
-            mandatory = false,
-            enabledByDefault = true,
-            supportedEfforts = emptyList(),
-            defaultEffort = null,
-            supportsBudget = false,
-        )
+    fun `a model that thinks by default keeps the player's tuning, and is asked for the length in words`() = runTest {
         val (generator, write) = writer(done)
 
-        write(story, BeatAsk.Next(), drafter.copy(model = drafter.model.copy(reasoning = thinking))).toList()
+        write(story, BeatAsk.Next(), thinker).toList()
 
-        assertEquals(drafter.tuning, generator.requests.single().tuning)
+        assertEquals(thinker.tuning, generator.requests.single().tuning)
+        assertEquals(listOf<Int?>(112), context.words)
     }
+
+    @Test
+    fun `a model that could think but is not is capped, as any other`() = runTest {
+        val (generator, write) = writer(done)
+        val supported = thinker.model.reasoning!!.copy(mandatory = false, enabledByDefault = false)
+
+        write(story, BeatAsk.Next(), thinker.copy(model = thinker.model.copy(reasoning = supported))).toList()
+        write(story, BeatAsk.Next(), thinker.copy(tuning = thinker.tuning.copy(reasoning = Reasoning.Off))).toList()
+
+        assertEquals(listOf<Int?>(150, 150), generator.requests.map { it.tuning.maxTokens })
+        assertEquals(listOf<Int?>(null, null), context.words)
+    }
+
+    @Test
+    fun `a reasoning budget is capped with the beat on top, so the length holds by the cap`() = runTest {
+        val (generator, write) = writer(done)
+
+        write(
+            story,
+            BeatAsk.Next(),
+            thinker.copy(tuning = thinker.tuning.copy(reasoning = Reasoning.Budget(500))),
+        ).toList()
+
+        assertEquals(650, generator.requests.single().tuning.maxTokens)
+        assertEquals(listOf<Int?>(null), context.words)
+    }
+
+    @Test
+    fun `a model told to think at an effort is asked for the length in words`() = runTest {
+        val (generator, write) = writer(done)
+        val supported = thinker.model.reasoning!!.copy(mandatory = false, enabledByDefault = false)
+        val asked = thinker.copy(
+            model = thinker.model.copy(reasoning = supported),
+            tuning = thinker.tuning.copy(reasoning = Reasoning.On(effort = null)),
+        )
+
+        write(story, BeatAsk.Next(), asked).toList()
+
+        assertEquals(asked.tuning, generator.requests.single().tuning)
+        assertEquals(listOf<Int?>(112), context.words)
+    }
+
+    private val thinker
+        get() = drafter.copy(
+            model = drafter.model.copy(
+                reasoning = ReasoningSupport(
+                    mandatory = true,
+                    enabledByDefault = false,
+                    supportedEfforts = emptyList(),
+                    defaultEffort = null,
+                    supportsBudget = true,
+                ),
+            ),
+        )
 
     @Test
     fun `the story's context is sent, or what the model holds beside its answer when that is less`() = runTest {

@@ -181,17 +181,17 @@ class EditBeatsTest {
     }
 
     @Test
-    fun `forward brings back the beats rewound, one at a time, then goes on with a new beat`() = test { session, _ ->
+    fun `going on right after a rewind writes a new beat, and never brings back the one rewound`() = test {
+        session,
+        _,
+        ->
         val all = session.playing.texts
         session.rewind()
-        session.rewind()
 
-        session.forward()
-        assertEquals(all.dropLast(1), session.playing.texts)
-        session.forward()
-        assertEquals(all, session.playing.texts)
-        session.forward()
+        session.advance()
+
         assertEquals(BeatAsk.Next(guide = null), beats.last.ask)
+        assertEquals(all.dropLast(1), beats.last.story.beats.map(Beat::text))
     }
 
     @Test

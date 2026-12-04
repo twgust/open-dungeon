@@ -343,12 +343,6 @@ internal class DefaultPlaySession(
         story?.let { covers.repaint(it.id) }
     }
 
-    override fun forward() = enqueue {
-        val current = idle()?.takeIf { it.unsent.composer == null } ?: return@enqueue
-        val rewound = undoable.lastOrNull()?.takeIf { it.rewound && it.after.beats == current.beats }
-        if (rewound != null) takeBack(current, rewound) else next(current, BeatLead.People)
-    }
-
     override fun undo() = enqueue {
         val current = idle()?.takeIf { it.unsent.composer == null } ?: return@enqueue
         val step = undoable.lastOrNull()?.takeIf { it.after.beats == current.beats } ?: return@enqueue
@@ -479,7 +473,7 @@ internal class DefaultPlaySession(
      */
     private suspend fun keep(before: Story, after: Story, change: Status.Change, undoTo: Story = before): Boolean {
         if (!commit(before = before, after = after, aftermath = Aftermath.Changed(change, after))) return false
-        undoable.addLast(Step(before = undoTo, after = after, rewound = change == Status.Change.Rewound))
+        undoable.addLast(Step(before = undoTo, after = after))
         while (undoable.size > HISTORY) undoable.removeFirst()
         redoable.clear()
         render()
@@ -784,8 +778,8 @@ private class Run(val ask: BeatAsk, val from: Story, val shown: Story) {
 /** The parts of a story's setup that play reads and never writes. */
 private data class Cards(val protagonist: Character?, val cast: List<Character>, val lore: List<LoreCard>)
 
-/** One change kept: the story [before] and [after] it, and whether it was a beat [rewound], which forward undoes. */
-private class Step(val before: Story, val after: Story, val rewound: Boolean = false)
+/** One change kept: the story [before] and [after] it. */
+private class Step(val before: Story, val after: Story)
 
 /** What the last change left for the line above the bar, until the story changes. */
 private sealed interface Aftermath {
