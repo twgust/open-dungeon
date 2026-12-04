@@ -1,12 +1,14 @@
 package dev.opendungeon.feature.library.domain
 
 import app.cash.turbine.test
+import dev.opendungeon.core.model.Outcome
 import dev.opendungeon.core.model.StorageError
 import dev.opendungeon.domain.cover.testing.InMemoryCovers
 import dev.opendungeon.domain.drafting.NameUntitledStories
 import dev.opendungeon.domain.story.Beat
 import dev.opendungeon.domain.story.BeatId
 import dev.opendungeon.domain.story.DraftId
+import dev.opendungeon.domain.story.PlantSeeds
 import dev.opendungeon.domain.story.Story
 import dev.opendungeon.domain.story.StoryId
 import dev.opendungeon.domain.story.StorySetup
@@ -43,7 +45,22 @@ class DefaultLibraryTest {
         }
     }
 
-    private class Setup(val library: Library, val stories: InMemoryStories, val naming: CountingNaming)
+    /** Counts how often seeds are planted; planting itself is tested where it lives. */
+    private class CountingPlanting : PlantSeeds {
+        var planted = 0
+
+        override suspend fun invoke(): Outcome<Unit, StorageError> {
+            planted++
+            return Outcome.Success(Unit)
+        }
+    }
+
+    private class Setup(
+        val library: Library,
+        val stories: InMemoryStories,
+        val naming: CountingNaming,
+        val planting: CountingPlanting,
+    )
 
     /** Begins [stories] in order, so the last is the one played last. */
     private suspend fun TestScope.library(
@@ -54,8 +71,10 @@ class DefaultLibraryTest {
         stories.forEach { stored.begin(it, from = DraftId("draft")) }
         stored.prepare()
         val naming = CountingNaming()
+        val planting = CountingPlanting()
         val scope = CoroutineScope(backgroundScope.coroutineContext + Job(backgroundScope.coroutineContext[Job]))
-        return Setup(DefaultLibrary(scope, stored, naming, InMemoryCovers(), undoWindow = WINDOW), stored, naming)
+        val library = DefaultLibrary(scope, stored, naming, planting, InMemoryCovers(), undoWindow = WINDOW)
+        return Setup(library, stored, naming, planting)
     }
 
     private val Setup.shown get() = library.state.value.stories.map { it.title }
@@ -71,13 +90,14 @@ class DefaultLibraryTest {
     }
 
     @Test
-    fun `opening empties the trash of earlier sessions and starts naming, once`() =
+    fun `opening empties the trash of earlier sessions, starts naming and plants seeds, once`() =
         runTest(UnconfinedTestDispatcher()) {
             val setup = library(salt, snow) { trash(StoryId("salt")) }
 
             assertNull(setup.stories.stored(salt.id), "trashed before this library, so gone for good")
             assertEquals(listOf("Snowbound"), setup.shown)
             assertEquals(1, setup.naming.started)
+            assertEquals(1, setup.planting.planted)
         }
 
     @Test
