@@ -3,8 +3,10 @@ package dev.opendungeon.domain.story
 import kotlin.time.Instant
 
 /**
- * Skippa bunny, the player's own AI Dungeon adventure brought over as it began: its AI instructions, plot essentials,
- * author's note and story cards as the adventure last had them, and its first beat as the opening.
+ * Skippa bunny, the player's own AI Dungeon adventure brought over as it began: its plot essentials and story cards as
+ * the adventure last had them, and its first beat as the opening. Its AI instructions, author's note and Skippa's card
+ * are tuned for one scene at a time, answered first: what she was given in AI Dungeon pushed every paragraph to a new
+ * stimulus and dropped the line saying "> " lines are the player's turn.
  */
 internal object SkippaBunny {
 
@@ -87,9 +89,9 @@ internal object SkippaBunny {
             ),
             Property(
                 "Behaviors",
-                "unhinged; fear-pees; licks player's face; demands carrying; panic zoomies; foot-thumping; freezes " +
-                    "mid-sentence; hides headfirst in too-small things; chews and digs player's belongings; " +
-                    "twisting happy leaps.",
+                "Under real stress she may: fear-pee; lick player's face; demand carrying; panic zoomies; " +
+                    "foot-thump; freeze mid-sentence; hide headfirst in too-small things; chew and dig player's " +
+                    "belongings; twisting happy leaps.",
             ),
             Property(
                 "Beliefs",
@@ -113,9 +115,12 @@ internal object SkippaBunny {
             "confidently wrong",
             "needy",
             "jealous",
-            "easily distracted",
+            "earnest",
         ),
-        voice = Voice(style = "broken, loud, dramatic, nonsense logic."),
+        voice = Voice(
+            style = "broken, loud, dramatic, nonsense logic. Thinks aloud: asks Mom about what puzzles or " +
+                "scares her and keeps at it until it makes sense to her.",
+        ),
         triggers = "Skippa",
     )
 
@@ -147,18 +152,17 @@ internal object SkippaBunny {
 
     private val INSTRUCTIONS =
         """
-        Instructions:
-        - Be specific and vivid in dialogue and actions, but brief.
-        - Never stall. Push the scene forward, even if it means an NPC or the player gets hurt.
-        - NPCs act on their own wants without waiting for the player.
-        - Consequences, good and bad, arrive quickly.
-        - At most one short line of lead-in before dialogue or action, e.g. "He scratches his beard and continues."
+        You narrate a dialogue-driven story. The player is Gus, "you".
+        - Lines starting with ">" are what you do or say. Characters answer exactly that first.
+        - Never write what you say, do, think or feel.
+        - Stay in one moment. Follow one thing through, then stop where you can answer.
+        - Characters talk to make sense of things: they ask, wonder, and follow a thought to its end before moving on.
+        - Specific and vivid, but brief.
         """.trimIndent()
 
     private val ESSENTIALS =
         """
         [Rules]
-        - Avoid stalling and waiting for User input, prioritize concrete consequences of the situation at hand
         - you are allowed to have the users attempt fail however bad you want, even if it leads to death.
 
         [Hybrids]
@@ -186,9 +190,7 @@ internal object SkippaBunny {
 
     private val AUTHORS_NOTE =
         """
-        Dialogue-driven slice of life, cute dark comedy. Short paragraphs, one beat each: a line of dialogue or one brief physical action. No long descriptions, inner thoughts or emotional explaining. Let dialogue run with pauses and self-interruptions.
-
-        Never speak for the player/user/'you'
+        Dialogue-driven slice of life, cute dark comedy. Skippa talks in runs: she picks up what Mom said, asks about it, and works it out by her own animal logic, confidently wrong. Few actions, no new distractions.
         """.trimIndent()
 
     private val OPENING =
