@@ -211,7 +211,7 @@ class PlayPageEndTest {
     }
 
     @Test
-    fun `an empty turn is never sent: Send waits until something is typed`() {
+    fun `an empty turn is never sent, Send waits until something is typed`() {
         show(idle)
 
         compose.onNodeWithContentDescription(text(R.string.play_take_turn)).performClick()
