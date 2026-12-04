@@ -73,6 +73,13 @@ public interface PlaySession : StoryEdits {
      */
     public fun deleteBeat()
 
+    /**
+     * Rewinds the story to [caret] in the beat open for editing: its words before the caret are kept as edited, those
+     * after and every beat after it are taken out, in one act; undo brings them back. Only where
+     * [ComposerState.rewindable] offers it.
+     */
+    public fun rewindTo(caret: Int)
+
     /** Closes the open composer, keeping nothing of it. */
     public fun cancel()
 

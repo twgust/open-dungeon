@@ -22,9 +22,11 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import dev.opendungeon.core.designsystem.Paper
 
@@ -48,6 +50,7 @@ public fun PaperField(
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     onKeyboardAction: (() -> Unit)? = null,
     readOnly: Boolean = false,
+    onTextLayout: (Density.(getResult: () -> TextLayoutResult?) -> Unit)? = null,
 ) {
     val colors = Paper.colors
     val interactions = remember { MutableInteractionSource() }
@@ -79,6 +82,7 @@ public fun PaperField(
         keyboardOptions = keyboardOptions,
         onKeyboardAction = onKeyboardAction?.let { action -> { action() } },
         interactionSource = interactions,
+        onTextLayout = onTextLayout,
         decorator = { field ->
             Box(Modifier.padding(top = 2.dp, bottom = if (underlined) 6.dp else 0.dp)) {
                 if (state.text.isEmpty() && placeholder != null) {

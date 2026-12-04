@@ -66,6 +66,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.Placeholder
 import androidx.compose.ui.text.PlaceholderVerticalAlign
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontStyle
@@ -303,15 +304,27 @@ private fun BeatEditor(beat: PlayBeat, composer: ComposerState?, onIntent: (Play
                 )
             }
         }
-        PaperField(
-            state = text,
-            label = stringResource(R.string.play_editing),
-            placeholder = stringResource(R.string.play_editing_hint),
-            style = styleOf(beat.kind, beat.mode),
-            maxLength = composer?.maxLength,
-            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-            modifier = Modifier.fillMaxWidth().heightIn(min = 150.dp).focusRequester(focus),
-        )
+        var layout by remember { mutableStateOf<(() -> TextLayoutResult?)?>(null) }
+        val placed = rememberCaretPlaced(text)
+        Box {
+            PaperField(
+                state = text,
+                label = stringResource(R.string.play_editing),
+                placeholder = stringResource(R.string.play_editing_hint),
+                style = styleOf(beat.kind, beat.mode),
+                maxLength = composer?.maxLength,
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 150.dp).focusRequester(focus),
+                onTextLayout = { getResult -> layout = getResult },
+            )
+            val caret = text.selection.takeIf { placed && it.collapsed }?.start
+            val rewindable = composer?.rewindable
+            if (caret != null && rewindable != null && caret in rewindable) {
+                layout?.invoke()?.getCursorRect(caret)?.let { at ->
+                    RewindHere(at, onClick = { onIntent(PlayIntent.RewindTo(caret)) })
+                }
+            }
+        }
     }
 }
 

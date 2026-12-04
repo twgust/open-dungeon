@@ -70,7 +70,13 @@ class EditBeatsTest {
         session.editBeat(turn.id)
         val open = session.playing
         assertEquals(
-            ComposerState(ComposerState.Kind.Edit, turn.text, Story.MAX_BEAT_LENGTH, deletable = true),
+            ComposerState(
+                ComposerState.Kind.Edit,
+                turn.text,
+                Story.MAX_BEAT_LENGTH,
+                deletable = true,
+                rewindable = 0..turn.text.length,
+            ),
             open.composer,
         )
         assertEquals(
@@ -129,6 +135,59 @@ class EditBeatsTest {
             session.deleteBeat()
             assertEquals(listOf(opening.text), session.playing.texts)
         }
+
+    @Test
+    fun `rewinding to the caret keeps the words before it, as edited, and takes out every beat after`() =
+        test { session, repository ->
+            session.editBeat(turn.id)
+            session.typeNote("You lay your hand on the iron key.")
+            session.rewindTo("You lay your hand".length)
+
+            val kept = listOf(opening.text, "You lay your hand")
+            assertEquals(kept, session.playing.texts)
+            assertEquals(kept, repository.stored().beats.map(Beat::text))
+            assertEquals(Status.Changed(Status.Change.RewoundTo), session.playing.status)
+            assertNull(session.playing.composer)
+
+            session.undo()
+            assertEquals(salt.beats.map(Beat::text), session.playing.texts)
+            assertNull(session.playing.composer)
+        }
+
+    @Test
+    fun `rewinding to the start of a later beat takes it out whole`() = test { session, _ ->
+        session.editBeat(turn.id)
+        session.rewindTo(0)
+        assertEquals(listOf(opening.text), session.playing.texts)
+    }
+
+    @Test
+    fun `rewinding is offered wherever it takes something out and leaves the story a beat`() = test { session, _ ->
+        session.editBeat(opening.id)
+        assertEquals(1..opening.text.length, session.playing.composer?.rewindable)
+
+        session.cancel()
+        session.editBeat(narration.id)
+        assertEquals(0..<narration.text.length, session.playing.composer?.rewindable)
+    }
+
+    @Test
+    fun `rewinding where it is not offered does nothing`() = test { session, _ ->
+        session.editBeat(narration.id)
+        session.rewindTo(narration.text.length)
+        assertEquals(salt.beats.map(Beat::text), session.playing.texts)
+
+        session.cancel()
+        session.editBeat(opening.id)
+        session.rewindTo(0)
+        assertEquals(salt.beats.map(Beat::text), session.playing.texts)
+    }
+
+    @Test
+    fun `rewinding needs a beat open for editing`() = test { session, _ ->
+        session.rewindTo(0)
+        assertEquals(salt.beats.map(Beat::text), session.playing.texts)
+    }
 
     @Test
     fun `the only beat cannot be deleted`() = test(salt.copy(beats = listOf(opening))) { session, _ ->

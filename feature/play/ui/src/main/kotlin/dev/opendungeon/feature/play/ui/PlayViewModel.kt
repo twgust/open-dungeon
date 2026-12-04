@@ -52,6 +52,7 @@ class PlayViewModel(sessionFactory: PlaySession.Factory, assistantFactory: Story
         is PlayIntent.TypeNote -> session.typeNote(intent.text)
         PlayIntent.Submit -> session.submit()
         PlayIntent.DeleteBeat -> session.deleteBeat()
+        is PlayIntent.RewindTo -> session.rewindTo(intent.caret)
         PlayIntent.Cancel -> session.cancel()
         PlayIntent.RemoveGuide -> session.removeGuide()
         PlayIntent.Stop -> session.stop()

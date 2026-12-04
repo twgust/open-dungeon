@@ -74,6 +74,8 @@ class PlayViewModelTest {
 
         override fun rewind() = record("rewind")
 
+        override fun rewindTo(caret: Int) = record("rewindTo($caret)")
+
         override fun cancel() = record("cancel")
 
         override fun removeGuide() = record("removeGuide")
@@ -161,6 +163,7 @@ class PlayViewModelTest {
         PlayIntent.TypeNote("Too neat."),
         PlayIntent.Submit,
         PlayIntent.DeleteBeat,
+        PlayIntent.RewindTo(12),
         PlayIntent.Cancel,
         PlayIntent.RemoveGuide,
         PlayIntent.SetStyle(StoryStyle(length = StoryStyle.Length.Long)),
@@ -191,6 +194,7 @@ class PlayViewModelTest {
         "typeNote(Too neat.)",
         "submit",
         "deleteBeat",
+        "rewindTo(12)",
         "cancel",
         "removeGuide",
         "setStyle(Long)",

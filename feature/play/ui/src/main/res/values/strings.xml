@@ -31,6 +31,10 @@
     <string name="play_forward">Forward</string>
     <!-- Said after rewinding, beside Undo. -->
     <string name="play_rewound">Beat taken back.</string>
+    <!-- Said after rewinding the story to the caret in an edited beat, beside Undo. -->
+    <string name="play_rewound_to">Story rewound.</string>
+    <!-- Floats under the caret in an edited beat: cuts the story there, taking out everything after. -->
+    <string name="play_rewind_to_here">Rewind to here</string>
     <!-- The button on the rewrite sheet that writes the last beat again. -->
     <string name="play_rewrite">Rewrite</string>
     <string name="play_version">%1$d / %2$d</string>
