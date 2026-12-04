@@ -71,6 +71,13 @@ class AssembleContextTest {
     }
 
     @Test
+    fun `a length the cap cannot hold is asked for in the author's note, after the standing note`() {
+        val onTurn = user(assemble(story, 4, BeatAsk.Next(), 8_000, words = 112))
+
+        assertTrue("[Author's note: Tense, terse, wet. Write about 112 words.]\n\n> You say," in onTurn, onTurn)
+    }
+
+    @Test
     fun `a story with nothing set up still makes a request, from the default instructions`() {
         val bare = Story(StoryId("bare"), StorySetup(), listOf(Beat(BeatId("b1"), Beat.Kind.Opening, "Rain.")))
 

@@ -36,6 +36,9 @@ internal object ContextRules {
     const val MEDIUM_REPLY: Int = 150
     const val LONG_REPLY: Int = 300
 
+    /** Words in a hundred tokens of English prose, to ask a model for a length it cannot be capped at. */
+    const val WORDS_PER_HUNDRED_TOKENS: Int = 75
+
     const val PERCENT: Int = 100
 
     /** [text]'s tokens, as AI Dungeon estimates them. */

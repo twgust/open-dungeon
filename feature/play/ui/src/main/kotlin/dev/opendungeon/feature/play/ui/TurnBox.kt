@@ -259,8 +259,8 @@ private fun WritingField(
 
 /**
  * The acts at rest, as one row of icons in the middle, always in reach: back a beat, take a turn, write the last beat
- * again, and forward. Forward brings back a beat just taken back, and otherwise goes on; holding it offers the
- * narrator's ways on instead, each acting at once.
+ * again, and forward. Forward always goes on with the story, and never brings back what was taken back: undo does
+ * that. Holding it offers the narrator's ways on instead, each acting at once.
  */
 @Composable
 private fun RestActions(state: PlayState, onTake: () -> Unit, onIntent: (PlayIntent) -> Unit) {
@@ -283,7 +283,7 @@ private fun RestActions(state: PlayState, onTake: () -> Unit, onIntent: (PlayInt
                 stringResource(R.string.play_forward),
                 onLongClick = { narrating = true },
                 longClickLabel = stringResource(R.string.play_narrate),
-                onClick = { onIntent(PlayIntent.Forward) },
+                onClick = { onIntent(PlayIntent.Advance) },
             )
             NarratorMenu(open = narrating, onClose = { narrating = false }, onIntent)
         }
@@ -321,7 +321,10 @@ private fun IconAct(
     }
 }
 
-/** Under the open field: Cancel puts it away, Send sends what it holds, a turn or a guide. */
+/**
+ * Under the open field: Cancel puts it away, Send sends what it holds, a turn or a guide. Send waits, greyed, while the
+ * field is empty: going on without a turn is forward's, so an empty turn is never sent as if it were one.
+ */
 @Composable
 private fun OpenActions(state: PlayState, guiding: Boolean, onClose: () -> Unit, onIntent: (PlayIntent) -> Unit) {
     Row(Modifier.fillMaxWidth().padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -342,7 +345,11 @@ private fun OpenActions(state: PlayState, guiding: Boolean, onClose: () -> Unit,
                 onIntent(if (guiding) PlayIntent.Submit else PlayIntent.Advance)
             },
             Modifier.weight(1f),
-            enabled = !guiding || (state.primary as? Primary.Submit)?.enabled == true,
+            enabled = if (guiding) {
+                (state.primary as? Primary.Submit)?.enabled == true
+            } else {
+                (state.primary as? Primary.Advance)?.sends == true
+            },
             ink = true,
         )
     }

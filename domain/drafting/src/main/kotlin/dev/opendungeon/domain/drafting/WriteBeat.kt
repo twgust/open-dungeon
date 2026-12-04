@@ -1,5 +1,6 @@
 package dev.opendungeon.domain.drafting
 
+import dev.opendungeon.core.model.Reasoning
 import dev.opendungeon.core.model.Tuning
 import dev.opendungeon.domain.generation.ChatMessage
 import dev.opendungeon.domain.generation.TextGenerator
@@ -90,12 +91,14 @@ public class DefaultWriteBeat(private val generator: TextGenerator, private val 
             }
         }
         val reply = ReplyLength.tokens(story.style.length)
-        val tuning = model.tuning.forReply(reply, mayReason = model.model.reasoning != null)
+        val limit = ReplyLimit.of(model, reply)
+        val tuning = limit.tuning
         val held = model.model.contextLength?.let { it - (tuning.maxTokens ?: reply) }
         val budget = (held?.let { minOf(story.style.context, it) } ?: story.style.context).coerceAtLeast(0)
+        val words = (limit as? ReplyLimit.Asked)?.let { ReplyLength.words(story.style.length) }
         val request = TextRequest(
             model = model.model,
-            messages = assemble(story, upTo, ask, budget),
+            messages = assemble(story, upTo, ask, budget, words),
             tuning = tuning,
             sessionId = story.id.value,
         )
@@ -105,18 +108,49 @@ public class DefaultWriteBeat(private val generator: TextGenerator, private val 
     private data class Call(val request: TextRequest, val budget: Int)
 }
 
-/** How many tokens a beat of each length asks a model for, at most. */
+/** How long a beat of each length is: the tokens a model is asked for at most, and about as many words. */
 internal object ReplyLength {
     fun tokens(length: StoryStyle.Length): Int = when (length) {
         StoryStyle.Length.Short -> ContextRules.SHORT_REPLY
         StoryStyle.Length.Medium -> ContextRules.MEDIUM_REPLY
         StoryStyle.Length.Long -> ContextRules.LONG_REPLY
     }
+
+    fun words(length: StoryStyle.Length): Int = tokens(length) * ContextRules.WORDS_PER_HUNDRED_TOKENS / PERCENT
+
+    private const val PERCENT = 100
 }
 
-/**
- * This tuning with its answer capped at [tokens], or at the player's own lower cap. A model that may reason keeps the
- * player's tuning as it is: its reasoning shares the cap, and could leave nothing for the beat.
- */
-private fun Tuning.forReply(tokens: Int, mayReason: Boolean): Tuning =
-    if (mayReason) this else copy(maxTokens = minOf(maxTokens ?: tokens, tokens))
+/** How a beat is kept to its length: by the answer's cap, or, where reasoning shares that cap, by asking. */
+private sealed interface ReplyLimit {
+    val tuning: Tuning
+
+    /** The cap holds the length: the answer is cut at it, as AI Dungeon cuts it. */
+    data class Capped(override val tuning: Tuning) : ReplyLimit
+
+    /**
+     * The model thinks before it answers, at an effort and not a budget, so a cap would be spent thinking and could
+     * leave nothing for the beat. The player's tuning goes as it is, and the length is asked for in words.
+     */
+    data class Asked(override val tuning: Tuning) : ReplyLimit
+
+    companion object {
+        fun of(model: DraftingModel, reply: Int): ReplyLimit {
+            val tuning = model.tuning
+            val support = model.model.reasoning
+            return when (val reasoning = tuning.reasoning) {
+                is Reasoning.Budget -> Capped(tuning.capped(reply + reasoning.maxTokens))
+                is Reasoning.On -> Asked(tuning)
+                Reasoning.Off -> Capped(tuning.capped(reply))
+                null -> if (support != null && (support.mandatory || support.enabledByDefault)) {
+                    Asked(tuning)
+                } else {
+                    Capped(tuning.capped(reply))
+                }
+            }
+        }
+
+        /** Capped at [tokens], or at the player's own lower cap. */
+        private fun Tuning.capped(tokens: Int): Tuning = copy(maxTokens = minOf(maxTokens ?: tokens, tokens))
+    }
+}

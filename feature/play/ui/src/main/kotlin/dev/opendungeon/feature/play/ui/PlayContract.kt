@@ -38,9 +38,6 @@ sealed interface PlayIntent {
     /** Takes the last beat back, one step. */
     data object Rewind : PlayIntent
 
-    /** Brings back the beat just rewound, or else asks for the next beat. */
-    data object Forward : PlayIntent
-
     data object OpenGuide : PlayIntent
 
     data class EditBeat(val beat: BeatId) : PlayIntent
