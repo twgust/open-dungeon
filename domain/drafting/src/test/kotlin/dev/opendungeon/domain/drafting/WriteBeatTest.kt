@@ -6,6 +6,8 @@ import dev.opendungeon.core.model.ReasoningSupport
 import dev.opendungeon.domain.generation.ChatMessage
 import dev.opendungeon.domain.generation.GenerationError
 import dev.opendungeon.domain.generation.TextEvent
+import dev.opendungeon.domain.generation.TextGenerator
+import dev.opendungeon.domain.generation.TextRequest
 import dev.opendungeon.domain.generation.Usage
 import dev.opendungeon.domain.story.Beat
 import dev.opendungeon.domain.story.BeatId
@@ -13,23 +15,24 @@ import dev.opendungeon.domain.story.Story
 import dev.opendungeon.domain.story.StoryId
 import dev.opendungeon.domain.story.StorySetup
 import dev.opendungeon.domain.story.StoryStyle
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.runTest
 import java.math.BigDecimal
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertTrue
 
 class WriteBeatTest {
 
     /** Sends one line naming what it was asked, and keeps the asks. */
     private class RecordingContext : AssembleContext {
         val asked = mutableListOf<Triple<Int, BeatAsk, Int>>()
-        val words = mutableListOf<Int?>()
 
-        override fun invoke(story: Story, upTo: Int, ask: BeatAsk, budget: Int, words: Int?): List<ChatMessage> {
+        override fun invoke(story: Story, upTo: Int, ask: BeatAsk, budget: Int): List<ChatMessage> {
             asked += Triple(upTo, ask, budget)
-            this.words += words
             return listOf(ChatMessage.User("beat ${upTo + 1}"))
         }
     }
@@ -103,78 +106,53 @@ class WriteBeatTest {
     }
 
     @Test
-    fun `the request goes to the chosen model, as assembled, asking no more than the story's length`() = runTest {
+    fun `the request goes to the chosen model, as assembled, with the player's tuning as it is`() = runTest {
         val (generator, write) = writer(done)
+        val budgeted = thinker.copy(tuning = thinker.tuning.copy(reasoning = Reasoning.Budget(500)))
+        val capped = drafter.copy(tuning = drafter.tuning.copy(maxTokens = 90))
 
-        write(story, BeatAsk.Next(), drafter).toList()
-        write(story.copy(style = StoryStyle(StoryStyle.Length.Long)), BeatAsk.Next(), drafter).toList()
+        for (model in listOf(drafter, thinker, budgeted, capped)) {
+            write(story.copy(style = StoryStyle(StoryStyle.Length.Short)), BeatAsk.Next(), model).toList()
+        }
 
-        val (medium, long) = generator.requests
-        assertEquals(drafter.model, medium.model)
-        assertEquals(listOf(ChatMessage.User("beat 4")), medium.messages)
-        assertEquals(drafter.tuning.copy(maxTokens = 150), medium.tuning)
-        assertEquals(300, long.tuning.maxTokens)
-        assertEquals("story-3", medium.sessionId)
+        val first = generator.requests.first()
+        assertEquals(drafter.model, first.model)
+        assertEquals(listOf(ChatMessage.User("beat 4")), first.messages)
+        assertEquals("story-3", first.sessionId)
+        assertEquals(
+            listOf(drafter.tuning, thinker.tuning, budgeted.tuning, capped.tuning),
+            generator.requests.map { it.tuning },
+        )
     }
 
     @Test
-    fun `the player's own lower cap holds`() = runTest {
-        val (generator, write) = writer(done)
+    fun `a beat that runs past its length ends at its best break within it, and the request is cancelled`() = runTest {
+        val paragraph = List(25) { "word" }.joinToString(" ") + "."
+        var cancelled = true
+        val generator = object : TextGenerator {
+            override fun stream(request: TextRequest): Flow<TextEvent> = flow {
+                emit(TextEvent.Delta("$paragraph\n\n$paragraph"))
+                emit(TextEvent.Delta(" And then it goes on and on."))
+                cancelled = false
+                emit(done)
+            }
+        }
+        val short = story.copy(style = StoryStyle(StoryStyle.Length.Short))
 
-        write(story, BeatAsk.Next(), drafter.copy(tuning = drafter.tuning.copy(maxTokens = 90))).toList()
+        val written = DefaultWriteBeat(generator, context)(short, BeatAsk.Next(), drafter).toList()
 
-        assertEquals(90, generator.requests.single().tuning.maxTokens)
+        assertEquals(WritingProgress.Written("$paragraph\n\n$paragraph"), written.last())
+        assertTrue(cancelled, "Nothing is read past the end")
     }
 
     @Test
-    fun `a model that thinks by default keeps the player's tuning, and is asked for the length in words`() = runTest {
-        val (generator, write) = writer(done)
-
-        write(story, BeatAsk.Next(), thinker).toList()
-
-        assertEquals(thinker.tuning, generator.requests.single().tuning)
-        assertEquals(listOf<Int?>(112), context.words)
-    }
-
-    @Test
-    fun `a model that could think but is not is capped, as any other`() = runTest {
-        val (generator, write) = writer(done)
-        val supported = thinker.model.reasoning!!.copy(mandatory = false, enabledByDefault = false)
-
-        write(story, BeatAsk.Next(), thinker.copy(model = thinker.model.copy(reasoning = supported))).toList()
-        write(story, BeatAsk.Next(), thinker.copy(tuning = thinker.tuning.copy(reasoning = Reasoning.Off))).toList()
-
-        assertEquals(listOf<Int?>(150, 150), generator.requests.map { it.tuning.maxTokens })
-        assertEquals(listOf<Int?>(null, null), context.words)
-    }
-
-    @Test
-    fun `a reasoning budget is capped with the beat on top, so the length holds by the cap`() = runTest {
-        val (generator, write) = writer(done)
-
-        write(
-            story,
-            BeatAsk.Next(),
-            thinker.copy(tuning = thinker.tuning.copy(reasoning = Reasoning.Budget(500))),
-        ).toList()
-
-        assertEquals(650, generator.requests.single().tuning.maxTokens)
-        assertEquals(listOf<Int?>(null), context.words)
-    }
-
-    @Test
-    fun `a model told to think at an effort is asked for the length in words`() = runTest {
-        val (generator, write) = writer(done)
-        val supported = thinker.model.reasoning!!.copy(mandatory = false, enabledByDefault = false)
-        val asked = thinker.copy(
-            model = thinker.model.copy(reasoning = supported),
-            tuning = thinker.tuning.copy(reasoning = Reasoning.On(effort = null)),
+    fun `a beat the player's own cap cuts off ends on its last whole sentence`() = runTest {
+        val (_, write) = writer(
+            TextEvent.Delta("The door opens. Maren steps in and"),
+            TextEvent.Completed(usage = null, cutOff = true),
         )
 
-        write(story, BeatAsk.Next(), asked).toList()
-
-        assertEquals(asked.tuning, generator.requests.single().tuning)
-        assertEquals(listOf<Int?>(112), context.words)
+        assertEquals(WritingProgress.Written("The door opens."), write(story, BeatAsk.Next(), drafter).toList().last())
     }
 
     private val thinker
@@ -200,7 +178,7 @@ class WriteBeatTest {
         write(story, BeatAsk.Next(), small).toList()
         write(story, BeatAsk.Next(), unknown).toList()
 
-        assertEquals(listOf(8_000, 4_096 - 150, 8_000), context.asked.map { it.third })
+        assertEquals(listOf(8_000, 4_096 - 114, 8_000), context.asked.map { it.third })
     }
 
     @Test

@@ -71,10 +71,12 @@ class AssembleContextTest {
     }
 
     @Test
-    fun `a length the cap cannot hold is asked for in the author's note, after the standing note`() {
-        val onTurn = user(assemble(story, 4, BeatAsk.Next(), 8_000, words = 112))
+    fun `no length is asked for, whatever the story's length, as a beat is ended where it runs past it`() {
+        val long = story.copy(style = story.style.copy(length = StoryStyle.Length.Long))
 
-        assertTrue("[Author's note: Tense, terse, wet. Write about 112 words.]\n\n> You say," in onTurn, onTurn)
+        assertEquals(assemble(story, 4, BeatAsk.Next(), 8_000), assemble(long, 4, BeatAsk.Next(), 8_000))
+        val onTurn = user(assemble(long, 4, BeatAsk.Next(), 8_000))
+        assertTrue("[Author's note: Tense, terse, wet.]\n\n> You say," in onTurn, onTurn)
     }
 
     @Test

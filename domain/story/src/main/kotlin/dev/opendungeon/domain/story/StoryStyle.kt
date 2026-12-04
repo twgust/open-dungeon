@@ -21,15 +21,15 @@ public data class StoryStyle(
         require(context in MIN_CONTEXT..MAX_CONTEXT) { "A narrator reads at least a little, and not without end" }
     }
 
-    /** How long a beat runs, at most: everything the player reads of it. */
+    /** How long a beat runs, as the player reads it on their phone: everything they read of it. */
     public enum class Length {
-        /** About a paragraph. */
+        /** About a third of a screen: a paragraph and a shorter one. */
         Short,
 
-        /** A paragraph or two: the default. */
+        /** About half a screen: the default. */
         Medium,
 
-        /** Up to a few paragraphs. */
+        /** About a whole screen. */
         Long,
     }
 
