@@ -220,15 +220,22 @@ class PlayPageEndTest {
     }
 
     @Test
-    fun `a turn being written sends with Send, and Cancel puts it away`() {
+    fun `a typed turn shows its field, and Send sends it`() {
         show(idle.copy(turn = idle.turn.copy(text = "Hello"), primary = Primary.Advance(sends = true)))
+
+        compose.onNodeWithText(text(R.string.play_send)).performClick()
+
+        assertEquals(listOf<PlayIntent>(PlayIntent.Advance), sent)
+    }
+
+    @Test
+    fun `Cancel puts a turn being written away`() {
+        show(idle)
 
         compose.onNodeWithContentDescription(text(R.string.play_take_turn)).performClick()
         compose.onNodeWithText(text(R.string.play_cancel)).performClick()
-        compose.onNodeWithContentDescription(text(R.string.play_take_turn)).performClick()
-        compose.onNodeWithText(text(R.string.play_send)).performClick()
 
-        assertEquals(listOf(PlayIntent.TypeTurn(""), PlayIntent.Advance), sent)
+        assertEquals(listOf<PlayIntent>(PlayIntent.TypeTurn("")), sent)
         compose.onNodeWithContentDescription(text(R.string.play_take_turn)).assertIsDisplayed()
     }
 
