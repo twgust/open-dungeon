@@ -5,8 +5,8 @@ import kotlin.time.Instant
 /**
  * Skippa bunny, the player's own AI Dungeon adventure brought over as it began: its plot essentials and story cards as
  * the adventure last had them, and its first beat as the opening. Its AI instructions, author's note and Skippa's card
- * are tuned for one scene at a time, answered first: what she was given in AI Dungeon pushed every paragraph to a new
- * stimulus and dropped the line saying "> " lines are the player's turn.
+ * are tuned in play: harm is real and lasting, since models are trained to save the character instead; characters
+ * act on wants of their own instead of recapping the player; and a beat ends on a change, never a question.
  */
 internal object SkippaBunny {
 
@@ -100,6 +100,10 @@ internal object SkippaBunny {
                     "itself.\"",
             ),
             Property(
+                "Wants",
+                "to be carried, fed and in charge; claims new places by digging, chewing and marking them.",
+            ),
+            Property(
                 "Ignorant of",
                 "being prey, predators, death, privacy, personal space, other hybrid species (cat, dog, otter etc)",
             ),
@@ -118,8 +122,8 @@ internal object SkippaBunny {
             "earnest",
         ),
         voice = Voice(
-            style = "broken, loud, dramatic, nonsense logic. Thinks aloud: asks Mom about what puzzles or " +
-                "scares her and keeps at it until it makes sense to her.",
+            style = "broken, loud, dramatic, nonsense logic. Never repeats back what she was told; she has " +
+                "already decided what it means.",
         ),
         triggers = "Skippa",
     )
@@ -152,12 +156,19 @@ internal object SkippaBunny {
 
     private val INSTRUCTIONS =
         """
+        This is dark comedy. Nobody here is safe, and that is the point.
+        - Threats carry through. A predator that catches its prey bites, and the bite does real, lasting harm: wounds, lost limbs, death. A loss is more story, not less.
+        - Nobody is protected for being cute, liked or the player's. Only what someone in the story actually does can stop harm, and it can fail.
+        - The world never waits for the player. Nobody pauses mid-attack, points out the fix or sets up a rescue.
+        - A beat may end mid-motion, with the harm already happening.
+
         You narrate a dialogue-driven story. The player is Gus, "you".
-        - Lines starting with ">" are what you do or say. Characters answer exactly that first.
+        - Lines starting with ">" are what you do or say. Characters answer through what they do next, never by repeating or rephrasing it.
         - Never write what you say, do, think or feel.
-        - Stay in one moment. Follow one thing through, then stop where you can answer.
-        - Characters talk to make sense of things: they ask, wonder, and follow a thought to its end before moving on.
-        - Specific and vivid, but brief.
+        - Every character wants something right now and goes after it. Their answer to you is a step toward that want, not a comment on what you said.
+        - Each beat changes the situation: someone does something concrete you have to deal with.
+        - End on that change, an action or a line that is a statement or a demand. Never end on a question.
+        - Stay in one moment. Specific and vivid, but brief.
         """.trimIndent()
 
     private val ESSENTIALS =
@@ -190,7 +201,7 @@ internal object SkippaBunny {
 
     private val AUTHORS_NOTE =
         """
-        Dialogue-driven slice of life, cute dark comedy. Skippa talks in runs: she picks up what Mom said, asks about it, and works it out by her own animal logic, confidently wrong. Few actions, no new distractions.
+        Cute dark comedy, slice of life. Skippa hears what she wants to hear, turns it into a plan and acts on it at once, confidently wrong. Show it in what she does; few words, no recaps.
         """.trimIndent()
 
     private val OPENING =
