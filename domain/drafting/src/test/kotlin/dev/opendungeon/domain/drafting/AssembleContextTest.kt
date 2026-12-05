@@ -75,8 +75,8 @@ class AssembleContextTest {
         val long = story.copy(style = story.style.copy(length = StoryStyle.Length.Long))
 
         val onTurn = user(assemble(long, 4, BeatAsk.Next(), 8_000))
-        val note = "[Author's note: Tense, terse, wet. Each reply is one short moment of about 145 words: get to the " +
-            "dialogue or event right away.]\n\n> You say,"
+        val note = "[Author's note: Tense, terse, wet. Each reply is one short moment of about 145 words. It starts " +
+            "after the last line, which has already happened, and gets to the dialogue or event right away.]\n\n> You say,"
         assertTrue(note in onTurn, onTurn)
     }
 

@@ -135,10 +135,12 @@ public class DefaultAssembleContext : AssembleContext {
 
         /**
          * The beat's length, asked of every model as pacing: a model that knows its length gets to what happens, where
-         * one left to fill a page winds up to it. The length is never a token cap, which reasoning would spend.
+         * one left to fill a page winds up to it, or retells the player's turn first. The length is never a token cap,
+         * which reasoning would spend.
          */
         fun pacing(words: Int): String =
-            "Each reply is one short moment of about $words words: get to the dialogue or event right away."
+            "Each reply is one short moment of about $words words. It starts after the last line, which has already " +
+                "happened, and gets to the dialogue or event right away."
 
         const val YOU = "The player's character, \"you\":"
         const val LIMITS = "Limits:"
