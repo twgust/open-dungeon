@@ -263,7 +263,7 @@ private fun BeatText(beat: PlayBeat, onTap: () -> Unit, onSwipe: ((forward: Bool
         onClick = onTap,
     )
     Column(Modifier.fillMaxWidth().alpha(if (beat.look == PlayBeat.Look.Faded) FADED_ALPHA else 1f)) {
-        beat.speaker?.let { Text(it.uppercase(), style = Paper.type.label, color = colors.muted) }
+        beat.mover?.let { Text(it.uppercase(), style = Paper.type.label, color = colors.muted) }
         BeatWords(beat, tappable)
     }
 }

@@ -128,4 +128,18 @@ class WriteMoveTest {
         ).toList().last()
         assertEquals(WritingProgress.Written("\"Rusty, half swallowed.\""), written)
     }
+
+    @Test
+    fun `an outcome drops every sentence said aloud, a quote over several sentences included`() = runTest {
+        val outcome = "The ears come up. \"No name,\" she says, small. \"Only box. Many sleeps.\" Then she is still."
+        val generator = ScriptedTextGenerator(listOf(TextEvent.Delta(outcome), done))
+        val written = DefaultWriteMove(generator)(
+            story,
+            story.beats.size,
+            Cue(Actor.Narrator, Act.Outcome, both),
+            BeatAsk.Next(),
+            drafter,
+        ).toList().last()
+        assertEquals(WritingProgress.Written("The ears come up. Then she is still."), written)
+    }
 }

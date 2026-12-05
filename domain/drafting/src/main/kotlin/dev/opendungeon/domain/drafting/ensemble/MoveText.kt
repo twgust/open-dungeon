@@ -3,9 +3,9 @@ package dev.opendungeon.domain.drafting.ensemble
 import dev.opendungeon.domain.story.Act
 
 /**
- * A move as kept, whatever the model wrapped around it: a line is the words said, in one pair of quotes; an action
- * says nothing aloud, since the same person's line is its own move; and no move opens by saying again the move
- * before it. Each rule leaves the text as written when following it would leave nothing.
+ * A move as kept, whatever the model wrapped around it: a line is the words said, in one pair of quotes; actions and
+ * outcomes say nothing aloud, since every line is its own move, so a sentence with speech in it goes whole, tag and
+ * all; and no move opens by saying again the move before it. Each rule leaves the text as written when following it would leave nothing.
  */
 internal object MoveText {
 
@@ -15,16 +15,14 @@ internal object MoveText {
     /** The shortest stretch of the move before that counts as said again, so a shared "The" is never one. */
     private const val REPEAT = 12
 
-    private val speech = Regex("""["“][^"“”]*["”]""")
-    private val spaces = Regex("""\s{2,}""")
+    private val sentenceEnd = Regex("""(?<=[.!?…]["”]?)\s+""")
 
     /** [text], written as [act], kept as that move: [before] is the text of the beat it follows, if any. */
     fun of(act: Act, text: String, before: String?): String {
         val fresh = fresh(text, before)
         return when (act) {
             Act.Say -> spoken(fresh)
-            Act.Do -> unspoken(fresh)
-            else -> fresh
+            else -> unspoken(fresh)
         }
     }
 
@@ -45,9 +43,24 @@ internal object MoveText {
         return EnsembleText.quoted(if (EnsembleText.unquoted(quote).any(Char::isLetter)) quote else text)
     }
 
-    /** [text] with anything said aloud taken out. */
+    /** [text] without its sentences that say anything aloud, a quote running over several sentences included. */
     private fun unspoken(text: String): String {
-        val done = text.replace(speech, " ").replace(spaces, " ").trim()
-        return if (done.any(Char::isLetter)) done else text
+        var open = false
+        val kept = text.trim().split(sentenceEnd).filter { sentence ->
+            val speaks = open || sentence.any(::isQuote)
+            open = sentence.fold(open) { inside, char -> opens(char, inside) }
+            !speaks
+        }
+        return kept.joinToString(" ").ifBlank { text }
+    }
+
+    private fun isQuote(char: Char): Boolean = char == '"' || char == '“' || char == '”'
+
+    /** Whether a quote is open after [char], given whether one was open before it. */
+    private fun opens(char: Char, inside: Boolean): Boolean = when (char) {
+        '“' -> true
+        '”' -> false
+        '"' -> !inside
+        else -> inside
     }
 }
