@@ -50,7 +50,7 @@ import dev.opendungeon.core.database.sync.SyncMarkEntity
         DraftLoreEntity::class,
         PresetEntity::class,
     ],
-    version = 13,
+    version = 14,
     exportSchema = true,
     autoMigrations = [
         // 2 adds the model catalog, the chosen model and tunings: new tables only.
@@ -85,6 +85,8 @@ import dev.opendungeon.core.database.sync.SyncMarkEntity
         // 13 drops the ledger, the reader's model, dialogue and pace, and adds each story's context and each lore card's
         // triggers: see [BaselineMigration].
         AutoMigration(from = 12, to = 13, spec = BaselineMigration::class),
+        // 14 lets the cast tell a story: each beat's cue, each story's staging and the scene set for its next turn.
+        AutoMigration(from = 13, to = 14),
     ],
 )
 @TypeConverters(StorageConverters::class)

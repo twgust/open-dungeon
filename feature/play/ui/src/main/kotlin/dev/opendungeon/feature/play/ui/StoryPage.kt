@@ -254,6 +254,24 @@ private fun BeatText(beat: PlayBeat, onTap: () -> Unit, onSwipe: ((forward: Bool
             ) { _, amount -> dragged += amount }
         }
     }
+    // A line a cast member says is set under their name, so a run of short moves always reads as whose.
+    val tappable = swiping.clickable(
+        interactionSource = interactions,
+        indication = null,
+        onClickLabel = stringResource(R.string.play_edit_beat),
+        role = Role.Button,
+        onClick = onTap,
+    )
+    Column(Modifier.fillMaxWidth().alpha(if (beat.look == PlayBeat.Look.Faded) FADED_ALPHA else 1f)) {
+        beat.speaker?.let { Text(it.uppercase(), style = Paper.type.label, color = colors.muted) }
+        BeatWords(beat, tappable)
+    }
+}
+
+/** A beat's words as the page sets them: the player's own turns a shade softer, their thoughts muted. */
+@Composable
+private fun BeatWords(beat: PlayBeat, modifier: Modifier = Modifier) {
+    val colors = Paper.colors
     Text(
         text = if (beat.kind == Beat.Kind.Turn) AnnotatedString(shownText(beat)) else storyText(shownText(beat)),
         style = styleOf(beat.kind, beat.mode),
@@ -262,17 +280,7 @@ private fun BeatText(beat: PlayBeat, onTap: () -> Unit, onSwipe: ((forward: Bool
             beat.mode == TurnMode.Think -> colors.muted
             else -> colors.inkSoft
         },
-        modifier = Modifier
-            .fillMaxWidth()
-            .alpha(if (beat.look == PlayBeat.Look.Faded) FADED_ALPHA else 1f)
-            .then(swiping)
-            .clickable(
-                interactionSource = interactions,
-                indication = null,
-                onClickLabel = stringResource(R.string.play_edit_beat),
-                role = Role.Button,
-                onClick = onTap,
-            ),
+        modifier = modifier.fillMaxWidth(),
     )
 }
 

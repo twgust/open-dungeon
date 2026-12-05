@@ -6,6 +6,7 @@ import dev.opendungeon.domain.drafting.DraftingError
 import dev.opendungeon.domain.drafting.SentContext
 import dev.opendungeon.domain.story.Beat
 import dev.opendungeon.domain.story.BeatId
+import dev.opendungeon.domain.story.CharacterId
 import dev.opendungeon.domain.story.ContentLimits
 import dev.opendungeon.domain.story.SetupRevision
 import dev.opendungeon.domain.story.StoryId
@@ -32,6 +33,8 @@ public data class PlayState(
     val story: StoryId,
     /** Oldest first, as shown: a turn being sent is already among them. */
     val beats: List<PlayBeat>,
+    /** The cast, each marked in or out of the scene for the next turn, while the cast tells the story; else `null`. */
+    val scene: List<ScenePerson>? = null,
     /** What a model is writing now: after the beats, or in place of the last one. */
     val writing: Writing?,
     val turn: TurnField,
@@ -74,6 +77,8 @@ public data class PlayBeat(
     val text: String,
     val look: Look,
     val mode: TurnMode = TurnMode.Do,
+    /** Who says it, for a line a cast member says aloud in a story the cast tells; `null` for any other beat. */
+    val speaker: String? = null,
 ) {
     public enum class Look {
         Plain,
@@ -116,7 +121,15 @@ public data class TurnField(
     val enabled: Boolean,
     val maxLength: Int,
     val mode: TurnMode = TurnMode.Do,
+    /**
+     * The player's action was just sent in a story the cast tells, so a line may follow it: the field stays ready for
+     * one, and sending it empty goes on without.
+     */
+    val lineMayFollow: Boolean = false,
 )
+
+/** A cast member as the scene shows them: by [name], and whether they are [here] for the next turn. */
+public data class ScenePerson(val id: CharacterId, val name: String, val here: Boolean)
 
 /**
  * An open note or edit. [deletable] says an edited beat can be taken out of the story as it is, in one act;

@@ -119,6 +119,7 @@ public class JsonArchiveCodec : ArchiveCodec {
             length = ArchiveNames.lengths.of(story.style.length),
             note = story.style.note,
             context = story.style.context,
+            staging = story.style.staging.archiveName,
         ),
         spent = story.spent.toPlainString(),
         revisedAfter = story.revisedAfter?.value,
@@ -138,6 +139,7 @@ public class JsonArchiveCodec : ArchiveCodec {
                 note = style.note?.takeIf(String::isNotBlank),
                 context = style.context?.coerceIn(StoryStyle.MIN_CONTEXT, StoryStyle.MAX_CONTEXT)
                     ?: StoryStyle.DEFAULT_CONTEXT,
+                staging = stagingOf(style.staging),
             ),
             model = model?.let(::ModelId),
             spent = BigDecimal(spent),
@@ -236,6 +238,7 @@ public class JsonArchiveCodec : ArchiveCodec {
         takes = takes,
         cost = cost?.toPlainString(),
         tellings = tellings.map { telling -> TellingBody(telling.parts.map { it.toBody() }) },
+        cue = cue?.toBody(),
     )
 
     private fun Told.toBody() = ToldBody(
@@ -272,6 +275,7 @@ public class JsonArchiveCodec : ArchiveCodec {
             takes = takes,
             cost = cost?.let(::BigDecimal),
             tellings = tellings.mapNotNull { it.toTelling(takes.ifEmpty { listOf(text) }) }.distinctBy { it.text },
+            cue = cue?.toCue(),
         )
     }
 
@@ -284,11 +288,13 @@ public class JsonArchiveCodec : ArchiveCodec {
             is Composer.Reason -> ComposerBody(ArchiveNames.REASON, open.text)
             is Composer.Edit -> ComposerBody(ArchiveNames.EDIT, open.text, open.beat.value)
         },
+        scene = scene?.map { it.value }?.sorted(),
     )
 
     /** An edit of a beat that is not in the story is dropped rather than open on nothing. */
     private fun UnsentBody.toUnsent(beats: List<Beat>) = Unsent(
         turn = turn,
+        scene = scene?.mapTo(LinkedHashSet(), ::CharacterId),
         mode = ArchiveNames.modes.read(mode),
         composer = composer?.let { open ->
             when (open.kind) {

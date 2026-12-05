@@ -64,6 +64,8 @@ internal fun Story.toEntity(updatedAt: Long): StoryEntity {
         unsentMode = progress.unsentMode,
         styleLength = progress.styleLength,
         styleContext = progress.styleContext,
+        styleStaging = progress.styleStaging,
+        unsentScene = progress.unsentScene,
         authorNote = progress.authorNote,
         spent = progress.spent,
         revisedAfter = progress.revisedAfter,
@@ -111,6 +113,8 @@ internal fun Story.toProgress(updatedAt: Long): StoryProgress {
         unsentMode = unsent.mode.storageName,
         styleLength = LENGTHS.getValue(style.length),
         styleContext = style.context.takeIf { it != StoryStyle.DEFAULT_CONTEXT },
+        styleStaging = style.staging.storageName,
+        unsentScene = unsent.scene?.sceneColumns(),
         authorNote = style.note,
         spent = spent.takeIf { it.signum() > 0 }?.toPlainString(),
         composerKind = composer?.storageName,
@@ -138,6 +142,7 @@ internal fun Story.beatEntities(): List<BeatEntity> = beats.mapIndexed { index, 
         takes = beat.takes.ifEmpty { null },
         cost = beat.cost?.toPlainString(),
         tellings = beat.tellings.map { it.columns() }.ifEmpty { null },
+        cue = beat.cue?.columns(),
     )
 }
 
@@ -200,12 +205,14 @@ internal fun StoredStory.toDomain(): Story? {
             turn = story.unsentTurn,
             mode = modeOf(story.unsentMode),
             composer = composerOf(beats),
+            scene = story.unsentScene?.toScene(),
         ),
         style = StoryStyle(
             length = LENGTHS.read(story.styleLength, StoryStyle.Length.Medium),
             note = story.authorNote?.takeIf(String::isNotBlank),
             context = story.styleContext?.coerceIn(StoryStyle.MIN_CONTEXT, StoryStyle.MAX_CONTEXT)
                 ?: StoryStyle.DEFAULT_CONTEXT,
+            staging = stagingOf(story.styleStaging),
         ),
         model = story.modelId?.let(::ModelId),
         spent = amountOf(story.spent) ?: BigDecimal.ZERO,
@@ -260,7 +267,7 @@ private fun BeatEntity.toBeat(): Beat {
     val mode = if (kind == Beat.Kind.Turn) modeOf(mode) else TurnMode.Do
     val told = versions.ifEmpty { listOf(text) }
     val tellings = tellings.orEmpty().mapNotNull { it.toTelling() }.filter { it.text in told }.distinctBy { it.text }
-    return Beat(BeatId(id), kind, text, mode, versions, cost = amountOf(cost), tellings = tellings)
+    return Beat(BeatId(id), kind, text, mode, versions, cost = amountOf(cost), tellings = tellings, cue = cue?.toCue())
 }
 
 /** A stored amount, or `null` for none; one that is not a price is read as none rather than crash. */

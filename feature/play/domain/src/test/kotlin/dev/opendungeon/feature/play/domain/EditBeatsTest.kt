@@ -6,6 +6,7 @@ import dev.opendungeon.domain.cover.testing.FakeCoverArtist
 import dev.opendungeon.domain.cover.testing.InMemoryCovers
 import dev.opendungeon.domain.drafting.BeatAsk
 import dev.opendungeon.domain.drafting.DraftingError
+import dev.opendungeon.domain.drafting.ensemble.DefaultPlanTurn
 import dev.opendungeon.domain.generation.GenerationError
 import dev.opendungeon.domain.story.Beat
 import dev.opendungeon.domain.story.BeatId
@@ -56,6 +57,7 @@ class EditBeatsTest {
                 CountingIds("new"),
                 FakeDrafter(),
                 DefaultStoryCover(covers, artist),
+                DefaultPlanTurn { 0 },
             )
         if (open != null) session.start(open)
         block(session, repository)

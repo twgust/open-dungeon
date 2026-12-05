@@ -3,6 +3,7 @@ package dev.opendungeon.domain.drafting
 import dev.opendungeon.core.model.DataError
 import dev.opendungeon.core.model.Reasoning
 import dev.opendungeon.core.model.ReasoningSupport
+import dev.opendungeon.domain.drafting.ensemble.DefaultWriteMove
 import dev.opendungeon.domain.generation.ChatMessage
 import dev.opendungeon.domain.generation.GenerationError
 import dev.opendungeon.domain.generation.TextEvent
@@ -40,7 +41,7 @@ class WriteBeatTest {
     private val context = RecordingContext()
 
     private fun writer(vararg events: TextEvent) = ScriptedTextGenerator(events.toList()).let { generator ->
-        generator to DefaultWriteBeat(generator, context)
+        generator to DefaultWriteBeat(generator, context, DefaultWriteMove(generator))
     }
 
     private val done = TextEvent.Completed(usage = null, cutOff = false)
@@ -139,7 +140,11 @@ class WriteBeatTest {
         }
         val short = story.copy(style = StoryStyle(StoryStyle.Length.Short))
 
-        val written = DefaultWriteBeat(generator, context)(short, BeatAsk.Next(), drafter).toList()
+        val written = DefaultWriteBeat(
+            generator,
+            context,
+            DefaultWriteMove(generator),
+        )(short, BeatAsk.Next(), drafter).toList()
 
         assertEquals(WritingProgress.Written("$paragraph\n\n$paragraph"), written.last())
         assertTrue(cancelled, "Nothing is read past the end")

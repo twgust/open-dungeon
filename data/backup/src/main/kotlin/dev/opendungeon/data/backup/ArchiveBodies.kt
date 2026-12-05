@@ -133,7 +133,23 @@ internal data class BeatBody(
     val takes: List<String> = emptyList(),
     val cost: String? = null,
     val tellings: List<TellingBody> = emptyList(),
+    /** What the beat is in a story told by its cast; `null` for any other beat, and in an archive from before. */
+    val cue: CueBody? = null,
 )
+
+/** A beat's cue: whose move ([by], with [person] for a cast member), what kind, who was there, and the dice. */
+@Serializable
+internal data class CueBody(
+    val by: String,
+    val person: String? = null,
+    val act: String,
+    val scene: List<String> = emptyList(),
+    val rolls: List<RollBody> = emptyList(),
+)
+
+/** How one attempt went; [by] is `null` for something breaking in from outside. */
+@Serializable
+internal data class RollBody(val by: String? = null, val person: String? = null, val result: String)
 
 /** How one version of a beat was told, part by part. */
 @Serializable
@@ -153,7 +169,13 @@ internal data class ToldBody(
 )
 
 @Serializable
-internal data class UnsentBody(val turn: String = "", val mode: String? = null, val composer: ComposerBody? = null)
+internal data class UnsentBody(
+    val turn: String = "",
+    val mode: String? = null,
+    val composer: ComposerBody? = null,
+    /** Who of the cast the player put in the scene for the next turn; `null` to carry on as the beats left it. */
+    val scene: List<String>? = null,
+)
 
 @Serializable
 internal data class ComposerBody(val kind: String, val text: String, val beat: String? = null)
@@ -164,4 +186,6 @@ internal data class StyleBody(
     val note: String? = null,
     /** `null` in a story from before stories chose how much their narrator is sent: it is sent the default. */
     val context: Int? = null,
+    /** `null` in a story its narrator writes, and in one from before the cast could tell a story. */
+    val staging: String? = null,
 )

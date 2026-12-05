@@ -4,12 +4,15 @@ import dev.opendungeon.core.model.ModelId
 import dev.opendungeon.domain.backup.Archive
 import dev.opendungeon.domain.backup.ArchiveReading
 import dev.opendungeon.domain.backup.ArchivedStory
+import dev.opendungeon.domain.story.Act
+import dev.opendungeon.domain.story.Actor
 import dev.opendungeon.domain.story.Beat
 import dev.opendungeon.domain.story.BeatId
 import dev.opendungeon.domain.story.Character
 import dev.opendungeon.domain.story.CharacterId
 import dev.opendungeon.domain.story.Composer
 import dev.opendungeon.domain.story.ContentLimits
+import dev.opendungeon.domain.story.Cue
 import dev.opendungeon.domain.story.Feature
 import dev.opendungeon.domain.story.Habit
 import dev.opendungeon.domain.story.Hearers
@@ -17,8 +20,10 @@ import dev.opendungeon.domain.story.LoreCard
 import dev.opendungeon.domain.story.LoreId
 import dev.opendungeon.domain.story.LoreKind
 import dev.opendungeon.domain.story.Property
+import dev.opendungeon.domain.story.Roll
 import dev.opendungeon.domain.story.Secret
 import dev.opendungeon.domain.story.Speaker
+import dev.opendungeon.domain.story.Staging
 import dev.opendungeon.domain.story.Story
 import dev.opendungeon.domain.story.StoryId
 import dev.opendungeon.domain.story.StorySetup
@@ -89,13 +94,25 @@ class JsonArchiveCodecTest {
         ),
         beats = listOf(
             Beat(opening, Beat.Kind.Opening, "Fog on the quay."),
-            Beat(turn, Beat.Kind.Turn, "Where is it?", mode = TurnMode.Say),
+            Beat(
+                turn,
+                Beat.Kind.Turn,
+                "Where is it?",
+                mode = TurnMode.Say,
+                cue = Cue(Actor.Player, Act.Say, setOf(ilse.id)),
+            ),
             Beat(
                 answer,
                 Beat.Kind.Narration,
                 "Ilse shrugs.",
                 takes = listOf("Ilse lies.", "Ilse shrugs."),
                 cost = BigDecimal("0.0012"),
+                cue = Cue(
+                    Actor.Narrator,
+                    Act.Outcome,
+                    setOf(ilse.id),
+                    listOf(Roll(Actor.Person(ilse.id), Roll.Result.Partial), Roll(null, Roll.Result.Interruption)),
+                ),
                 tellings = listOf(
                     Telling(
                         listOf(
@@ -112,8 +129,13 @@ class JsonArchiveCodecTest {
             ),
         ),
         guide = "Ilse lies.",
-        unsent = Unsent("I think she lies", TurnMode.Think, Composer.Edit(answer, "Ilse shrugs, slowly.")),
-        style = StoryStyle(StoryStyle.Length.Long, "Keep it terse", context = 32_000),
+        unsent = Unsent(
+            "I think she lies",
+            TurnMode.Think,
+            Composer.Edit(answer, "Ilse shrugs, slowly."),
+            scene = setOf(ilse.id),
+        ),
+        style = StoryStyle(StoryStyle.Length.Long, "Keep it terse", context = 32_000, staging = Staging.Ensemble),
         spent = BigDecimal("0.0030"),
         revisedAfter = answer,
     )

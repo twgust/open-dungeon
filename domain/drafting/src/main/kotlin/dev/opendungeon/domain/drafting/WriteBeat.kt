@@ -1,9 +1,11 @@
 package dev.opendungeon.domain.drafting
 
+import dev.opendungeon.domain.drafting.ensemble.WriteMove
 import dev.opendungeon.domain.generation.ChatMessage
 import dev.opendungeon.domain.generation.TextGenerator
 import dev.opendungeon.domain.generation.TextRequest
 import dev.opendungeon.domain.story.Beat
+import dev.opendungeon.domain.story.Cue
 import dev.opendungeon.domain.story.Story
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
@@ -24,9 +26,14 @@ public sealed interface BeatAsk {
     public val direction: String?
         get() = listOfNotNull(guide, (this as? Again)?.reason).joinToString(" ").ifBlank { null }
 
-    /** The beat after the story's last one. */
-    public data class Next(override val guide: String? = null, override val lead: BeatLead = BeatLead.People) :
-        BeatAsk
+    /**
+     * The beat after the story's last one: the narrator's, or, in a story told by its cast, the move [cue] plans.
+     */
+    public data class Next(
+        override val guide: String? = null,
+        override val lead: BeatLead = BeatLead.People,
+        val cue: Cue? = null,
+    ) : BeatAsk
 
     /**
      * The story's last beat again, which must be one a model wrote. [reason] is what the player asked of the new
@@ -59,6 +66,9 @@ public interface WriteBeat {
 public data class SentContext(val instructions: String?, val text: String, val tokens: Int, val budget: Int)
 
 /**
+ * A move of a turn told by the cast, a [BeatAsk.Next] with a cue or the last beat again when it has one, is written by
+ * [WriteMove] from ensemble mode's own prompts. Any other beat:
+ *
  * One narrator writes the whole beat in one call, from what [AssembleContext] sends alone, with the player's tuning as
  * it is. The narrator is asked to pace the beat to the story's length, and a beat that runs past it anyway is ended
  * as it streams, never capped by tokens: see [BeatEnd]. The story's context is what it is sent, cut to what the model
@@ -66,30 +76,57 @@ public data class SentContext(val instructions: String?, val text: String, val t
  */
 @Inject
 @ContributesBinding(AppScope::class)
-public class DefaultWriteBeat(private val generator: TextGenerator, private val assemble: AssembleContext) : WriteBeat {
+public class DefaultWriteBeat(
+    private val generator: TextGenerator,
+    private val assemble: AssembleContext,
+    private val moves: WriteMove,
+) : WriteBeat {
 
     override fun invoke(story: Story, ask: BeatAsk, model: DraftingModel): Flow<WritingProgress> = flow {
-        val call = call(story, ask, model)
-        emitAll(generator.writing(call.request, call.window))
+        val cue = cueOf(story, ask)
+        if (cue != null) {
+            emitAll(moves(story, upTo(story, ask), cue, ask, model))
+        } else {
+            val call = call(story, ask, model)
+            emitAll(generator.writing(call.request, call.window))
+        }
     }
 
     override fun context(story: Story, ask: BeatAsk, model: DraftingModel): SentContext {
+        val cue = cueOf(story, ask)
+        if (cue != null) {
+            val request = moves.request(story, upTo(story, ask), cue, ask, model)
+            return sent(request, model.model.contextLength ?: story.style.context)
+        }
         val (request, budget) = call(story, ask, model)
+        return sent(request, budget)
+    }
+
+    private fun sent(request: TextRequest, budget: Int): SentContext {
         val instructions = request.messages.filterIsInstance<ChatMessage.System>().singleOrNull()?.text
         val text = request.messages.filterIsInstance<ChatMessage.User>().joinToString("\n\n") { it.text }
         val tokens = listOfNotNull(instructions, text).sumOf(ContextRules::tokens)
         return SentContext(instructions, text, tokens, budget)
     }
 
+    /** The move [ask] asks for: the one it plans, or the one the last beat was, written again. */
+    private fun cueOf(story: Story, ask: BeatAsk): Cue? = when (ask) {
+        is BeatAsk.Next -> ask.cue
+        is BeatAsk.Again -> story.beats.last().cue
+    }
+
+    /** How many of the story's beats the beat is written after. */
+    private fun upTo(story: Story, ask: BeatAsk): Int = when (ask) {
+        is BeatAsk.Next -> story.beats.size
+        is BeatAsk.Again -> {
+            require(story.beats.last().kind == Beat.Kind.Narration) { "Only a beat a model wrote is written again" }
+            story.beats.size - 1
+        }
+    }
+
     /** The request for the beat, with the budget it was assembled within. */
     private fun call(story: Story, ask: BeatAsk, model: DraftingModel): Call {
-        val upTo = when (ask) {
-            is BeatAsk.Next -> story.beats.size
-            is BeatAsk.Again -> {
-                require(story.beats.last().kind == Beat.Kind.Narration) { "Only a beat a model wrote is written again" }
-                story.beats.size - 1
-            }
-        }
+        val upTo = upTo(story, ask)
         val window = WordWindow.of(story.style.length)
         val tuning = model.tuning
         val reply = ContextRules.replyTokens(window)

@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,7 +17,9 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -63,6 +66,7 @@ import dev.opendungeon.feature.play.domain.ComposerState
 import dev.opendungeon.feature.play.domain.PlayState
 import dev.opendungeon.feature.play.domain.Primary
 import dev.opendungeon.feature.play.domain.Refusal
+import dev.opendungeon.feature.play.domain.ScenePerson
 import dev.opendungeon.feature.play.domain.TurnField
 
 /**
@@ -80,8 +84,10 @@ internal fun TurnBox(
     withActions: Boolean,
 ) {
     var taking by rememberSaveable { mutableStateOf(false) }
+    // After an action sent in a story the cast tells, the field stays ready for the line that may follow, until put away.
+    var putAway by rememberSaveable(state.beats.size) { mutableStateOf(false) }
     val guiding = state.composer?.takeIf { it.kind == ComposerState.Kind.Guide }
-    val open = withActions && (taking || guiding != null || state.turn.text.isNotEmpty())
+    val open = withActions && (taking || guiding != null || state.turn.wantsField(putAway))
     // Back puts an open turn away, as Cancel does, before it leaves the story.
     BackHandler(enabled = taking) {
         taking = false
@@ -98,12 +104,25 @@ internal fun TurnBox(
         if (withActions) {
             StatusLine(state, hint, failures, onIntent, start = 0.dp, end = 0.dp)
             if (open) {
-                OpenActions(state, guiding = guiding != null, onClose = { taking = false }, onIntent)
+                OpenActions(state, guiding = guiding != null, onClose = {
+                    taking = false
+                    putAway = true
+                }, onIntent)
             } else if (state.primary is Primary.Advance) {
-                RestActions(state, onTake = { taking = true }, onIntent)
+                AtRest(state, onTake = { taking = true }, onIntent)
             }
         }
     }
+}
+
+/** The field shows for words typed, and for the line that may follow an action, until that is put away. */
+private fun TurnField.wantsField(putAway: Boolean): Boolean = text.isNotEmpty() || (lineMayFollow && !putAway)
+
+/** At rest: who is in the scene, while the cast tells the story, over the acts. */
+@Composable
+private fun AtRest(state: PlayState, onTake: () -> Unit, onIntent: (PlayIntent) -> Unit) {
+    state.scene?.takeIf { it.isNotEmpty() }?.let { SceneRow(it, enabled = state.turn.enabled, onIntent) }
+    RestActions(state, onTake, onIntent)
 }
 
 /** Switches the field to [way], or to the guide for null. Leaving the guide puts its unsent words away. */
@@ -193,6 +212,41 @@ private fun WayTab(name: String, picked: Boolean, enabled: Boolean, onClick: () 
             color = if (picked) colors.ink else colors.muted,
             textDecoration = if (picked) TextDecoration.Underline else null,
         )
+    }
+}
+
+/**
+ * Who of the cast is in the scene for the next turn, while the cast tells the story: one row of names, those there in
+ * ink and the rest faded. Tapping a name moves them in or out.
+ */
+@Composable
+private fun SceneRow(scene: List<ScenePerson>, enabled: Boolean, onIntent: (PlayIntent) -> Unit) {
+    val colors = Paper.colors
+    Row(
+        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
+    ) {
+        scene.forEach { person ->
+            val said = stringResource(if (person.here) R.string.play_scene_in else R.string.play_scene_out, person.name)
+            Box(
+                Modifier
+                    .heightIn(min = 40.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .toggleable(value = person.here, enabled = enabled, role = Role.Switch) {
+                        onIntent(PlayIntent.MoveInOrOut(person.id))
+                    }
+                    .semantics { contentDescription = said }
+                    .padding(horizontal = 10.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    person.name,
+                    style = Paper.type.button,
+                    color = if (person.here) colors.ink else colors.muted,
+                    modifier = Modifier.alpha(if (person.here) 1f else DISABLED_ALPHA),
+                )
+            }
+        }
     }
 }
 
@@ -337,19 +391,18 @@ private fun OpenActions(state: PlayState, guiding: Boolean, onClose: () -> Unit,
             },
             Modifier.weight(1f),
         )
+        val sends = (state.primary as? Primary.Advance)?.sends == true
+        // Right after an action, an empty field goes on without a line: the turn is the action alone.
+        val goesOn = !guiding && !sends && state.turn.lineMayFollow
         BarButton(
             PaperIcons.Forward,
-            stringResource(R.string.play_send),
+            stringResource(if (goesOn) R.string.play_continue else R.string.play_send),
             onClick = {
                 onClose()
                 onIntent(if (guiding) PlayIntent.Submit else PlayIntent.Advance)
             },
             Modifier.weight(1f),
-            enabled = if (guiding) {
-                (state.primary as? Primary.Submit)?.enabled == true
-            } else {
-                (state.primary as? Primary.Advance)?.sends == true
-            },
+            enabled = if (guiding) (state.primary as? Primary.Submit)?.enabled == true else sends || goesOn,
             ink = true,
         )
     }

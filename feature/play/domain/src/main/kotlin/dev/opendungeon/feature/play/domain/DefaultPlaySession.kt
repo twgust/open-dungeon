@@ -12,11 +12,14 @@ import dev.opendungeon.domain.drafting.SentContext
 import dev.opendungeon.domain.drafting.StoryModel
 import dev.opendungeon.domain.drafting.WriteBeat
 import dev.opendungeon.domain.drafting.WritingProgress
+import dev.opendungeon.domain.drafting.ensemble.PlanTurn
 import dev.opendungeon.domain.generation.GenerationError
 import dev.opendungeon.domain.story.Beat
 import dev.opendungeon.domain.story.BeatId
 import dev.opendungeon.domain.story.Character
+import dev.opendungeon.domain.story.CharacterId
 import dev.opendungeon.domain.story.Composer
+import dev.opendungeon.domain.story.Cue
 import dev.opendungeon.domain.story.IdGenerator
 import dev.opendungeon.domain.story.LoreCard
 import dev.opendungeon.domain.story.SetupRevision
@@ -50,6 +53,8 @@ import java.math.BigDecimal
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.TimeMark
+import kotlin.time.TimeSource
 
 /**
  * A thin coordinator around the story: it opens it, decides what each verb may do to it, and keeps what
@@ -76,7 +81,9 @@ internal class DefaultPlaySession(
     private val ids: IdGenerator,
     private val models: ResolveStoryModels,
     private val covers: StoryCover,
+    private val planTurn: PlanTurn,
     private val typingSettles: Duration = TYPING_SETTLES,
+    private val moveGap: Duration = MOVE_GAP,
 ) : PlaySession {
 
     private val mutableState = MutableStateFlow<Play>(Play.Opening)
@@ -117,6 +124,9 @@ internal class DefaultPlaySession(
     private val redoable = ArrayDeque<Step>()
 
     private var confirmingLeave = false
+
+    /** When the latest move of a turn told by the cast started, so the next keeps a moment after it. */
+    private var lastMove: TimeMark = TimeSource.Monotonic.markNow() - MOVE_GAP
 
     /** Who opened the latest beat asked for, so writing it again opens it the same way. */
     private var lead: BeatLead = BeatLead.People
@@ -219,6 +229,10 @@ internal class DefaultPlaySession(
 
     override fun chooseMode(mode: TurnMode) = type { current ->
         current.copy(unsent = current.unsent.copy(mode = mode))
+    }
+
+    override fun moveInOrOut(person: CharacterId) = type { current ->
+        current.takeIf { it.ensemble }?.withSceneToggled(person)
     }
 
     override fun advance() = enqueue {
@@ -393,7 +407,10 @@ internal class DefaultPlaySession(
         val failed = aftermath as? Aftermath.Failed ?: return@enqueue
         val current = idle() ?: return@enqueue
         when (val ask = failed.ask) {
-            is BeatAsk.Next -> next(current, ask.lead)
+            // A turn told by the cast goes on from the move that failed, its moves before it kept.
+            is BeatAsk.Next -> ask.cue?.let { cue ->
+                move(listOf(cue) + failed.rest, ask.guide, ask.lead, from = current, shown = current)
+            } ?: next(current, ask.lead)
             is BeatAsk.Again -> if (current.endsOnNarration()) again(current, ask.reason)
         }
     }
@@ -442,9 +459,28 @@ internal class DefaultPlaySession(
     private suspend fun next(current: Story, lead: BeatLead) {
         this.lead = lead
         val turn = current.unsent.turn.trim()
-        val beats = if (turn.isEmpty()) current.beats else current.beats + current.unsent.asBeat(BeatId(ids.next()))
-        val shown = current.copy(beats = beats, guide = null, unsent = current.unsent.copy(turn = ""))
-        startWriting(BeatAsk.Next(guide = current.guide, lead = lead), from = current, shown = shown)
+        val beats = if (turn.isEmpty()) current.beats else current.beats + current.turnBeat(BeatId(ids.next()))
+        // The scene the player set is recorded by the turn's beats from here on, so it is set no longer.
+        val played = current.copy(beats = beats, unsent = current.unsent.copy(turn = "", scene = null))
+        if (lead == BeatLead.People && current.sendWaitsForLine()) {
+            // An action told by the cast is a move of its own; the line that may follow it is said next.
+            val after = played.copy(unsent = played.unsent.copy(mode = TurnMode.Say))
+            keep(before = current, after = after, change = Status.Change.Added)
+            return
+        }
+        val shown = played.copy(guide = null)
+        if (!current.ensemble) {
+            return startWriting(BeatAsk.Next(guide = current.guide, lead = lead), from = current, shown = shown)
+        }
+        // The moves are planned on the story with the player's scene still set, so they record it too.
+        val moves = planTurn(current.copy(beats = beats), lead)
+        move(moves, guide = current.guide, lead = lead, from = current, shown = shown)
+    }
+
+    /** The first of [moves], a turn told by the cast, and after it the rest, each kept as its own beat. */
+    private suspend fun move(moves: List<Cue>, guide: String?, lead: BeatLead, from: Story, shown: Story) {
+        val ask = BeatAsk.Next(guide = guide, lead = lead, cue = moves.first())
+        startWriting(ask, from = from, shown = shown, rest = moves.drop(1))
     }
 
     /** The last beat again, for [reason] when the player gave one, with their direction. */
@@ -558,7 +594,7 @@ internal class DefaultPlaySession(
      * Writes a beat beside the loop. Each piece comes back through the loop, tagged with this run, so a
      * piece that arrives after the run was stopped, or replaced, is dropped.
      */
-    private suspend fun startWriting(ask: BeatAsk, from: Story, shown: Story) {
+    private suspend fun startWriting(ask: BeatAsk, from: Story, shown: Story, rest: List<Cue> = emptyList()) {
         val model = drafting?.drafting
         if (model == null) {
             aftermath = Aftermath.Failed(ask, DraftingError.NoModel)
@@ -567,9 +603,15 @@ internal class DefaultPlaySession(
         }
         // What was typed before asking is kept even if the request fails.
         saveTyping()
-        val run = Run(ask, from, shown)
+        val run = Run(ask, from, shown, rest)
         sent = writeBeat.context(shown, ask, model)
-        run.job = scope.launch(start = CoroutineStart.LAZY) { write(run, model) }
+        // A move that follows another waits a moment, so each is read as it comes rather than all at once.
+        val wait = if (ask is BeatAsk.Next && ask.cue != null) moveGap - lastMove.elapsedNow() else Duration.ZERO
+        lastMove = TimeSource.Monotonic.markNow()
+        run.job = scope.launch(start = CoroutineStart.LAZY) {
+            if (wait.isPositive()) delay(wait)
+            write(run, model)
+        }
         writing = run
         aftermath = null
         render()
@@ -603,11 +645,16 @@ internal class DefaultPlaySession(
                 val after = run.shown.withBeat(run.ask, progress.text, progress.cost, ids)
                     .spending(progress.cost)
                 val change = if (run.ask is BeatAsk.Again) Status.Change.Rewritten else Status.Change.Added
-                keptBy(run, after, change)
+                val kept = keptBy(run, after, change)
+                val ask = run.ask
+                // Each move is kept on its own, so the next starts from the story with it, as the player now reads it.
+                if (kept && run.rest.isNotEmpty() && ask is BeatAsk.Next) {
+                    move(run.rest, ask.guide, ask.lead, from = after, shown = after)
+                }
             }
             is WritingProgress.Failed -> {
                 endWriting()
-                aftermath = Aftermath.Failed(run.ask, progress.error)
+                aftermath = Aftermath.Failed(run.ask, progress.error, run.rest)
                 render()
             }
         }
@@ -708,12 +755,14 @@ internal class DefaultPlaySession(
         return PlayState(
             story = story.id,
             beats = beatsOf(shown, rewriting = run?.ask is BeatAsk.Again),
+            scene = shown.sceneOf(),
             writing = run?.let { Writing(again = it.ask is BeatAsk.Again, text = it.preview) },
             turn = TurnField(
                 text = shown.unsent.turn,
                 enabled = run == null,
                 maxLength = Story.MAX_TURN_LENGTH,
                 mode = shown.unsent.mode,
+                lineMayFollow = run == null && shown.lineMayFollow(),
             ),
             guide = shown.guide?.takeIf { open == null },
             composer = open?.let(shown::composerOf),
@@ -741,6 +790,9 @@ internal class DefaultPlaySession(
     companion object {
         /** Long enough to span a burst of keystrokes, short enough that little is lost if the app dies. */
         val TYPING_SETTLES: Duration = 400.milliseconds
+
+        /** The least time from one move of a turn told by the cast to the next, so each is seen arrive. */
+        val MOVE_GAP: Duration = 600.milliseconds
 
         /** How many changes can be taken back, one by one: a long evening's worth. */
         const val HISTORY: Int = 100
@@ -774,8 +826,11 @@ private fun historyOf(story: Story, idle: Boolean, undo: Step?, redo: Step?): Hi
     return History(undo = free && undo?.after?.beats == story.beats, redo = free && redo?.before?.beats == story.beats)
 }
 
-/** One run of a model writing [ask], which started on [from] and shows [shown] while it writes. */
-private class Run(val ask: BeatAsk, val from: Story, val shown: Story) {
+/**
+ * One run of a model writing [ask], which started on [from] and shows [shown] while it writes; [rest] are the moves of
+ * a turn told by the cast still to write after it.
+ */
+private class Run(val ask: BeatAsk, val from: Story, val shown: Story, val rest: List<Cue> = emptyList()) {
     lateinit var job: Job
 
     /** What it has written so far. */
@@ -793,12 +848,16 @@ private sealed interface Aftermath {
     /** [after] was kept by [change]. */
     data class Changed(val change: Status.Change, val after: Story) : Aftermath
 
-    data class Failed(val ask: BeatAsk, val error: DraftingError) : Aftermath
+    /** Writing [ask] failed with [error]; [rest] are the moves of its turn that were still to come after it. */
+    data class Failed(val ask: BeatAsk, val error: DraftingError, val rest: List<Cue> = emptyList()) : Aftermath
 }
 
 /** The story with what a model wrote for [ask]: a new beat after the last, or the last beat written again. */
 private fun Story.withBeat(ask: BeatAsk, text: String, cost: BigDecimal?, ids: IdGenerator): Story = when (ask) {
-    is BeatAsk.Next -> copy(beats = beats + Beat(BeatId(ids.next()), Beat.Kind.Narration, text, cost = cost))
+    is BeatAsk.Next -> copy(
+        beats =
+            beats + Beat(BeatId(ids.next()), Beat.Kind.Narration, text, cost = cost, cue = ask.cue),
+    )
     is BeatAsk.Again -> copy(beats = beats.dropLast(1) + beats.last().rewritten(text, cost))
 }
 
@@ -810,7 +869,8 @@ public class DefaultPlaySessionFactory(
     private val ids: IdGenerator,
     private val models: ResolveStoryModels,
     private val covers: StoryCover,
+    private val planTurn: PlanTurn,
 ) : PlaySession.Factory {
     override fun create(scope: CoroutineScope): PlaySession =
-        DefaultPlaySession(scope, repository, writeBeat, ids, models, covers)
+        DefaultPlaySession(scope, repository, writeBeat, ids, models, covers, planTurn)
 }

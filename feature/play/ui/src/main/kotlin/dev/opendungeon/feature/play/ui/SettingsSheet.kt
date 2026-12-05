@@ -48,6 +48,7 @@ import dev.opendungeon.core.designsystem.component.PaperField
 import dev.opendungeon.core.designsystem.component.PaperSheet
 import dev.opendungeon.core.designsystem.component.SheetButton
 import dev.opendungeon.domain.story.ContentLimits
+import dev.opendungeon.domain.story.Staging
 import dev.opendungeon.domain.story.StoryStyle
 import dev.opendungeon.feature.play.domain.CoverLine
 import dev.opendungeon.feature.play.domain.ModelLine
@@ -72,6 +73,7 @@ internal fun SettingsSheet(
 ) {
     val colors = Paper.colors
     var length by rememberSaveable { mutableStateOf(style.length) }
+    var staging by rememberSaveable { mutableStateOf(style.staging) }
     var context by rememberSaveable { mutableIntStateOf(style.context) }
     val note = rememberTextFieldState(style.note.orEmpty())
     var desire by rememberSaveable { mutableStateOf(limits.desire) }
@@ -92,9 +94,14 @@ internal fun SettingsSheet(
             )
             CoverChoice(cover, onRepaint, onPainter)
             ModelChoice(model, onModel)
-            Choices(R.string.play_style_length, StoryStyle.Length.entries, length, { stringResource(it.label()) }) {
-                length =
-                    it
+            Choices(R.string.play_style_staging, Staging.entries, staging, { stringResource(it.label()) }) {
+                staging = it
+            }
+            // The cast moves in short beats of their own, so how long a narrator's beat runs is the narrator's alone.
+            if (staging == Staging.Narrator) {
+                Choices(R.string.play_style_length, StoryStyle.Length.entries, length, { stringResource(it.label()) }) {
+                    length = it
+                }
             }
             Choices(R.string.play_style_context, contexts(style.context), context, { contextLabel(it) }) {
                 context = it
@@ -128,7 +135,7 @@ internal fun SettingsSheet(
                     stringResource(R.string.play_style_keep),
                     onClick = {
                         onKeep(
-                            StoryStyle(length, note.text.toString(), context),
+                            StoryStyle(length, note.text.toString(), context, staging),
                             limits.copy(desire, violence),
                         )
                     },
@@ -243,6 +250,11 @@ private fun contextLabel(tokens: Int): String = if (tokens % THOUSAND == 0) {
 }
 
 private const val THOUSAND = 1_000
+
+private fun Staging.label(): Int = when (this) {
+    Staging.Narrator -> R.string.play_style_staging_narrator
+    Staging.Ensemble -> R.string.play_style_staging_cast
+}
 
 private fun StoryStyle.Length.label(): Int = when (this) {
     StoryStyle.Length.Short -> R.string.play_style_short

@@ -28,6 +28,10 @@ public data class StoryEntity(
     @ColumnInfo(name = "style_length", defaultValue = "NULL") val styleLength: String? = null,
     /** The most tokens the narrator is sent for a beat; `null` for the default. */
     @ColumnInfo(name = "style_context", defaultValue = "NULL") val styleContext: Int? = null,
+    /** Who writes the beats, a narrator or the cast move by move; `null` for the narrator. */
+    @ColumnInfo(name = "style_staging", defaultValue = "NULL") val styleStaging: String? = null,
+    /** Who of the cast the player put in the scene for the next turn; `null` to carry on as the beats left it. */
+    @ColumnInfo(name = "unsent_scene", defaultValue = "NULL") val unsentScene: SceneColumns? = null,
     /** The model the story is written with; `null` for the model chosen for every story. Written only apart. */
     @ColumnInfo(name = "model_id", defaultValue = "NULL") val modelId: String? = null,
     /** The player's standing note to the narrator; `null` when there is none. */
@@ -63,6 +67,8 @@ public data class StoryProgress(
     @ColumnInfo(name = "unsent_mode") val unsentMode: String?,
     @ColumnInfo(name = "style_length") val styleLength: String?,
     @ColumnInfo(name = "style_context") val styleContext: Int?,
+    @ColumnInfo(name = "style_staging") val styleStaging: String?,
+    @ColumnInfo(name = "unsent_scene") val unsentScene: SceneColumns?,
     @ColumnInfo(name = "author_note") val authorNote: String?,
     val spent: String?,
     @ColumnInfo(name = "composer_kind") val composerKind: String?,
