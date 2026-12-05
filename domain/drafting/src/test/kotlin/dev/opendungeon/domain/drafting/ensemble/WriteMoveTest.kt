@@ -40,19 +40,18 @@ class WriteMoveTest {
         val biscuitSays = request(Cue(biscuitMoves, Act.Say, both)).messages.joinToString("\n") { it.text }
         assertFalse("sister in the box" in biscuitSays, biscuitSays)
         assertFalse("chewed the box" in biscuitSays)
-        assertTrue("Gus, in the player's own words: I open the box." in biscuitSays, biscuitSays)
+        assertTrue("You open the box." in biscuitSays, biscuitSays)
 
         val skippaDoes = request(Cue(skippaMoves, Act.Do, both)).messages.joinToString("\n") { it.text }
         assertTrue("chewed the box" in skippaDoes)
-        assertTrue("Skippa says, \"I smell sister in the box!\"" in skippaDoes)
+        assertTrue("Skippa: \"I smell sister in the box!\"" in skippaDoes)
     }
 
     @Test
     fun `the narrator is told the dice and tells the player's moves to them`() {
         val cue = Cue(Actor.Narrator, Act.Outcome, both, listOf(Roll(Actor.Player, Roll.Result.Partial)))
         val text = request(cue).messages.joinToString("\n") { it.text }
-        assertTrue("Your attempt: it partly works" in text, text)
-        assertTrue("You, in the player's words: I open the box." in text)
+        assertTrue("- You open the box. → It partly works" in text, text)
         assertFalse("chewed the box" in text)
     }
 

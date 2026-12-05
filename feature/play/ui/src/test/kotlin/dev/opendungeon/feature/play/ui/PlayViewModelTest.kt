@@ -54,6 +54,8 @@ class PlayViewModelTest {
 
         override fun chooseMode(mode: TurnMode) = record("chooseMode($mode)")
 
+        override fun moveInOrOut(person: CharacterId) = record("moveInOrOut(${person.value})")
+
         override fun advance() = record("advance")
 
         override fun narrate(lead: BeatLead) = record("narrate $lead")

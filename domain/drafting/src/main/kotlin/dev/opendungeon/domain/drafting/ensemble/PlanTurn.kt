@@ -8,7 +8,6 @@ import dev.opendungeon.domain.story.CharacterId
 import dev.opendungeon.domain.story.Cue
 import dev.opendungeon.domain.story.Roll
 import dev.opendungeon.domain.story.Story
-import dev.opendungeon.domain.story.TurnMode
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.Inject
@@ -112,24 +111,7 @@ public class DefaultPlanTurn(private val chance: Chance) : PlanTurn {
     }
 
     private companion object {
-        /**
-         * Who made the attempts since the last beat that resolved any: an outcome, or a narrator's beat or the opening
-         * from before moves were recorded, which told whatever came before it.
-         */
-        fun unresolved(beats: List<Beat>): List<Actor> = beats
-            .takeLastWhile { !it.resolves() }
-            .mapNotNull { it.attempt() }
-
-        fun Beat.resolves(): Boolean = cue?.act == Act.Outcome || (cue == null && kind != Beat.Kind.Turn)
-
-        fun Beat.attempt(): Actor? {
-            val cue = cue
-            return when {
-                cue != null -> cue.by.takeIf { cue.act == Act.Do }
-                kind == Beat.Kind.Turn && mode == TurnMode.Do -> Actor.Player
-                else -> null
-            }
-        }
+        fun unresolved(beats: List<Beat>): List<Actor> = Attempts.since(beats).mapNotNull { with(Attempts) { it.by() } }
 
         /** Who moved how in the last turn the cast told, in order; empty when there was none. */
         fun lastTurn(beats: List<Beat>): List<Pair<Actor, Act>> = beats

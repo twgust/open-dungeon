@@ -139,39 +139,16 @@ and a token cap only where reasoning is off (a cap would be spent on reasoning o
 
 Tuning: the story model's tuning, with reasoning `Off` where the model allows it, else the lowest effort it lists.
 
-**Character system prompt** (Say and Do share it, then one act-specific line):
+The prompts as sent, worked on the bundled Skippa story, are in `domain/drafting/src/test/.../SkippaPromptsTest.kt`,
+which writes them out. Every request has one shape: a short system prompt saying whose moves are written and the
+rules every move keeps; then, most lasting first and most pressing last, who (a character's own whole card), the world
+(essentials, the lore named lately, limits), who is here (to a character: names and looks only; to the narrator: each
+card but its secret), the story as that writer knows it (one paragraph per beat, as the player reads it, in the second
+person, spoken lines tagged `Name: "…"`), the player's note and direction, and the one thing to write now. The
+narrator is told each roll against the attempt as the story told it.
 
-> You are {Name} in a story told one short move at a time. You know only what is written here: what you saw, heard
-> and were told. Anything you were not there for, you do not know. You understand the situation only as {Name} would,
-> at {Name}'s age and nature, and you act on that understanding, mistakes included. Feelings carry on from the last
-> moment you were in; nothing calms down unless something calmed it. Plain words. No smells, no metaphors, no
-> weather.
-
-- Say: *Write only what {Name} says aloud next: one line, in quotes, under 30 words. No narration, no actions.*
-- Do: *Write only what {Name} does next, in one or two sentences, present tense, starting with "{Name}". It is an
-  attempt to get something {Name} wants right now, and it changes the scene: {Name} moves, takes, opens, blocks, hits,
-  leaves, calls out. Not a look, a pose, a feeling or waiting. Write the attempt, not whether it works. Do something
-  different from what {Name} did lately.*
-
-**Character user message**: their card; the others present (name, role, looks); the plot essentials and limits;
-lore cards whose triggers appear in what they perceived; `What {Name} saw and heard, oldest first:` (the perceived
-beats, rendered by `EnsembleText` with every speaker named); the author's note and the direction; then *{Name}'s
-next line:* or *What {Name} does now:*.
-
-**Outcome system prompt**:
-
-> You narrate only what happens as a result of what was just attempted, in one to three plain sentences. The dice
-> already decided each result; write it exactly so. Physical results only: who ends up where, what breaks, opens,
-> falls or is caught. Nobody speaks. Do not decide what "you" do or feel. Nothing undoes itself. No smells, no
-> metaphors, no weather.
-
-**Outcome user message**: the essentials and limits; triggered lore; the story so far (everything but thoughts);
-the author's note and direction; then `How it went:` one line per roll, e.g. *Skippa yanks your pant leg down:
-partly. It works, but at a cost or not all the way.*; and with an interruption: *Then something from outside breaks
-in: an arrival, a noise, an accident, grown out of what the story has set up.*
-
-The story's own AI instructions stay the single narrator's: they are written for whole beats and would fight the
-slot lengths.
+The story's AI instructions are not sent: they are written for a narrator writing whole beats. What a story is lives
+in its essentials and cards, which are.
 
 ## 8. Streaming, stop and cancel
 
