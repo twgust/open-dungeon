@@ -84,6 +84,11 @@
     <string name="play_style_model_every">The model for every story</string>
     <string name="play_style_model_change">Change</string>
     <string name="play_style_length">LENGTH</string>
+    <string name="play_style_staging">TOLD BY</string>
+    <string name="play_style_staging_narrator">Narrator</string>
+    <string name="play_style_staging_cast">Cast</string>
+    <string name="play_scene_in">%1$s, in the scene</string>
+    <string name="play_scene_out">%1$s, not in the scene</string>
     <string name="play_style_short">Short</string>
     <string name="play_style_medium">Medium</string>
     <string name="play_style_long">Long</string>
@@ -109,6 +114,7 @@
     <string name="play_guide_button">Guide</string>
     <string name="play_cancel">Cancel</string>
     <string name="play_send">Send</string>
+    <string name="play_continue">Continue</string>
     <string name="play_add_guide">Add guide</string>
     <string name="play_update_guide">Update guide</string>
     <string name="play_save">Save</string>

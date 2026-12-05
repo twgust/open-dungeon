@@ -11,6 +11,7 @@ import dev.opendungeon.domain.cover.testing.InMemoryCovers
 import dev.opendungeon.domain.drafting.BeatAsk
 import dev.opendungeon.domain.drafting.BeatLead
 import dev.opendungeon.domain.drafting.StoryModel
+import dev.opendungeon.domain.drafting.ensemble.DefaultPlanTurn
 import dev.opendungeon.domain.story.Beat
 import dev.opendungeon.domain.story.BeatId
 import dev.opendungeon.domain.story.Character
@@ -65,6 +66,7 @@ class PlayAroundBeatsTest {
                 CountingIds("new"),
                 drafter,
                 DefaultStoryCover(covers, artist),
+                DefaultPlanTurn { 0 },
             )
         if (open != null) session.start(open)
         block(session, repository)

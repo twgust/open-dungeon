@@ -59,10 +59,10 @@ internal object StoryCards {
  * A card with none written is brought in by its name: a person by their first name, or their role while they have
  * no name; anything else by its name without a leading article.
  */
-private fun Character.keys(): List<String> =
+internal fun Character.keys(): List<String> =
     triggers?.let(::split) ?: listOfNotNull(name?.trim()?.substringBefore(' ') ?: role).map(String::lowercase)
 
-private fun LoreCard.keys(): List<String> =
+internal fun LoreCard.keys(): List<String> =
     triggers?.let(::split) ?: listOf(ARTICLE.replace(name.trim(), "").lowercase())
 
 private fun split(triggers: String): List<String> =
@@ -71,7 +71,7 @@ private fun split(triggers: String): List<String> =
 private val ARTICLE = Regex("""^(the|a|an)\s+""", RegexOption.IGNORE_CASE)
 
 /** How often [key] stands in this text, plainly, as a substring. */
-private fun String.occurrences(key: String): Int {
+internal fun String.occurrences(key: String): Int {
     if (key.isEmpty()) return 0
     var count = 0
     var at = indexOf(key)

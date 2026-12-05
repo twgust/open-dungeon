@@ -168,6 +168,8 @@ public data class Beat(
      * [telling].
      */
     val tellings: List<Telling> = emptyList(),
+    /** What the beat is in a story told by its cast: whose move, who perceived it; `null` for any other beat. */
+    val cue: Cue? = null,
 ) {
     init {
         require(takes.isEmpty() || (text in takes && takes.toSet().size == takes.size)) {
@@ -264,6 +266,11 @@ public data class Unsent(
     val mode: TurnMode = TurnMode.Do,
     /** The note or edit the player has open, if any. */
     val composer: Composer? = null,
+    /**
+     * Who of the cast the player put in the scene for the next turn told by the cast, when they changed it since the
+     * last such turn; `null` carries the scene on as the story's beats left it.
+     */
+    val scene: Set<CharacterId>? = null,
 ) {
     /**
      * The next turn as a beat. Who perceives it follows from the scene it is played in: everyone there, or the

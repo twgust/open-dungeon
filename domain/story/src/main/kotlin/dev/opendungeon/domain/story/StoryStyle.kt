@@ -16,6 +16,8 @@ public data class StoryStyle(
      * can read. A model with a smaller context gets what fits it.
      */
     val context: Int = DEFAULT_CONTEXT,
+    /** Whether one narrator writes each beat, or the cast moves one short beat at a time. */
+    val staging: Staging = Staging.Narrator,
 ) {
     init {
         require(context in MIN_CONTEXT..MAX_CONTEXT) { "A narrator reads at least a little, and not without end" }

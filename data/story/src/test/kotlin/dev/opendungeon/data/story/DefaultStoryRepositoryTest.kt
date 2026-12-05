@@ -8,12 +8,15 @@ import dev.opendungeon.core.database.OpenDungeonDatabase
 import dev.opendungeon.core.model.ModelId
 import dev.opendungeon.core.model.Outcome
 import dev.opendungeon.core.model.StorageError
+import dev.opendungeon.domain.story.Act
+import dev.opendungeon.domain.story.Actor
 import dev.opendungeon.domain.story.Beat
 import dev.opendungeon.domain.story.BeatId
 import dev.opendungeon.domain.story.Character
 import dev.opendungeon.domain.story.CharacterId
 import dev.opendungeon.domain.story.Composer
 import dev.opendungeon.domain.story.ContentLimits
+import dev.opendungeon.domain.story.Cue
 import dev.opendungeon.domain.story.DraftId
 import dev.opendungeon.domain.story.Feature
 import dev.opendungeon.domain.story.Habit
@@ -22,9 +25,11 @@ import dev.opendungeon.domain.story.LoreCard
 import dev.opendungeon.domain.story.LoreId
 import dev.opendungeon.domain.story.LoreKind
 import dev.opendungeon.domain.story.Property
+import dev.opendungeon.domain.story.Roll
 import dev.opendungeon.domain.story.Secret
 import dev.opendungeon.domain.story.SetupRevision
 import dev.opendungeon.domain.story.Speaker
+import dev.opendungeon.domain.story.Staging
 import dev.opendungeon.domain.story.Story
 import dev.opendungeon.domain.story.StoryDraft
 import dev.opendungeon.domain.story.StoryId
@@ -109,6 +114,33 @@ class DefaultStoryRepositoryTest {
                 mode = TurnMode.Think,
                 composer = Composer.Edit(BeatId("b2"), "You take the key."),
             ),
+        )
+
+        repository.save(played)
+
+        assertEquals(played, repository.story(salt.id).value())
+    }
+
+    @Test
+    fun `a story its cast tells keeps its staging, each move's cue and the scene set for the next turn`() = runTest {
+        repository.begin(salt, from = DraftId("none"))
+        val ilse = CharacterId("ilse")
+        val played = salt.copy(
+            beats = salt.beats +
+                Beat(BeatId("b4"), Beat.Kind.Turn, "I run.", cue = Cue(Actor.Player, Act.Do, setOf(ilse))) +
+                Beat(
+                    BeatId("b5"),
+                    Beat.Kind.Narration,
+                    "You trip.",
+                    cue = Cue(
+                        Actor.Narrator,
+                        Act.Outcome,
+                        setOf(ilse),
+                        listOf(Roll(Actor.Player, Roll.Result.Failure), Roll(null, Roll.Result.Interruption)),
+                    ),
+                ),
+            style = StoryStyle(staging = Staging.Ensemble),
+            unsent = Unsent(scene = emptySet()),
         )
 
         repository.save(played)

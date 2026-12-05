@@ -1,7 +1,10 @@
 package dev.opendungeon.feature.play.domain
 
 import dev.opendungeon.domain.drafting.DraftingError
+import dev.opendungeon.domain.drafting.ensemble.EnsembleNames
 import dev.opendungeon.domain.generation.GenerationError
+import dev.opendungeon.domain.story.Act
+import dev.opendungeon.domain.story.Actor
 import dev.opendungeon.domain.story.Beat
 import dev.opendungeon.domain.story.Composer
 import dev.opendungeon.domain.story.Hearers
@@ -38,7 +41,7 @@ internal fun beatsOf(shown: Story, rewriting: Boolean): List<PlayBeat> {
             open is Composer.Reason && index != last -> PlayBeat.Look.Faded
             else -> PlayBeat.Look.Plain
         }
-        PlayBeat(beat.id, beat.kind, beat.text, look, beat.mode)
+        PlayBeat(beat.id, beat.kind, beat.text, look, beat.mode, speaker = shown.speakerOf(beat))
     }
 }
 
@@ -81,4 +84,11 @@ internal fun Story.primaryOf(writing: Boolean): Primary {
             enabled = editChanges(open) && canSave(open),
         )
     }
+}
+
+/** Who says [beat] aloud, when it is a line a cast member says in a story the cast tells. */
+private fun Story.speakerOf(beat: Beat): String? {
+    val cue = beat.cue?.takeIf { it.act == Act.Say } ?: return null
+    val by = cue.by as? Actor.Person ?: return null
+    return setup.cast.firstOrNull { it.id == by.id }?.let(EnsembleNames::of)
 }

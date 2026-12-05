@@ -4,6 +4,7 @@ import dev.opendungeon.domain.assistant.AssistantState
 import dev.opendungeon.domain.assistant.ProposalId
 import dev.opendungeon.domain.drafting.BeatLead
 import dev.opendungeon.domain.story.BeatId
+import dev.opendungeon.domain.story.CharacterId
 import dev.opendungeon.domain.story.SetupRevision
 import dev.opendungeon.domain.story.StoryId
 import dev.opendungeon.domain.story.StoryStyle
@@ -25,6 +26,9 @@ sealed interface PlayIntent {
 
     /** The next turn is meant as [mode]: done, said, thought, or the story itself. */
     data class ChooseMode(val mode: TurnMode) : PlayIntent
+
+    /** Moves [person] of the cast into the scene for the next turn, or out of it. */
+    data class MoveInOrOut(val person: CharacterId) : PlayIntent
 
     /** Continue, or Send when a turn is typed. */
     data object Advance : PlayIntent

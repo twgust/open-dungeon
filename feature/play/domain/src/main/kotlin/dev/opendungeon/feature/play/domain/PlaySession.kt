@@ -3,6 +3,7 @@ package dev.opendungeon.feature.play.domain
 import dev.opendungeon.domain.assistant.StoryEdits
 import dev.opendungeon.domain.drafting.BeatLead
 import dev.opendungeon.domain.story.BeatId
+import dev.opendungeon.domain.story.CharacterId
 import dev.opendungeon.domain.story.SetupRevision
 import dev.opendungeon.domain.story.StoryId
 import dev.opendungeon.domain.story.StoryStyle
@@ -34,6 +35,12 @@ public interface PlaySession : StoryEdits {
 
     /** How the next turn is meant: done, said, thought, or the story itself. Ignored while a model writes. */
     public fun chooseMode(mode: TurnMode)
+
+    /**
+     * Moves [person] of the cast into the scene for the next turn, or out of it, while the cast tells the story.
+     * Ignored otherwise, and while a model writes.
+     */
+    public fun moveInOrOut(person: CharacterId)
 
     /**
      * Continue: the narrator writes the next beat, after the player's turn when they wrote one.

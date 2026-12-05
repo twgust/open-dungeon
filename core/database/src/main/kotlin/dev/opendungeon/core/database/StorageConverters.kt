@@ -2,11 +2,14 @@ package dev.opendungeon.core.database
 
 import androidx.room.TypeConverter
 import dev.opendungeon.core.database.model.TuningColumns
+import dev.opendungeon.core.database.play.CueColumns
+import dev.opendungeon.core.database.play.SceneColumns
 import dev.opendungeon.core.database.play.TellingColumns
 import dev.opendungeon.core.database.story.CardColumns
 import kotlinx.serialization.json.Json
 
 /** Short lists and a tuning are stored as JSON text: they are always read whole and never queried into. */
+@Suppress("TooManyFunctions") // A pair of converters per stored shape; splitting them would only scatter the pairs.
 internal class StorageConverters {
 
     @TypeConverter
@@ -27,6 +30,18 @@ internal class StorageConverters {
     @TypeConverter
     fun jsonToTellings(text: String?): List<TellingColumns>? =
         text?.let { json.decodeFromString<List<TellingColumns>>(it) }
+
+    @TypeConverter
+    fun cueToJson(cue: CueColumns?): String? = cue?.let(json::encodeToString)
+
+    @TypeConverter
+    fun jsonToCue(text: String?): CueColumns? = text?.let { json.decodeFromString<CueColumns>(it) }
+
+    @TypeConverter
+    fun sceneToJson(scene: SceneColumns?): String? = scene?.let(json::encodeToString)
+
+    @TypeConverter
+    fun jsonToScene(text: String?): SceneColumns? = text?.let { json.decodeFromString<SceneColumns>(it) }
 
     @TypeConverter
     fun tuningToJson(tuning: TuningColumns): String = json.encodeToString(tuning)
