@@ -80,10 +80,12 @@ public class DefaultAssembleContext : AssembleContext {
     ).joinToString("\n\n")
 
     /**
-     * The standing note, then what the player asks of this beat alone: what it leads with, their direction and why.
+     * The standing note, the beat's pacing, then what the player asks of this beat alone: what it leads with, their
+     * direction and why.
      */
     private fun authorsNote(story: Story, ask: BeatAsk): String = listOfNotNull(
         story.style.note,
+        pacing(WordWindow.of(story.style.length).target),
         lead(ask.lead),
         ask.guide,
         (ask as? BeatAsk.Again)?.reason,
@@ -130,6 +132,13 @@ public class DefaultAssembleContext : AssembleContext {
 
     internal companion object {
         const val RECENT_STORY = "Recent Story:"
+
+        /**
+         * The beat's length, asked of every model as pacing: a model that knows its length gets to what happens, where
+         * one left to fill a page winds up to it. The length is never a token cap, which reasoning would spend.
+         */
+        fun pacing(words: Int): String =
+            "Each reply is one short moment of about $words words: get to the dialogue or event right away."
 
         const val YOU = "The player's character, \"you\":"
         const val LIMITS = "Limits:"
