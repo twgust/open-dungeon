@@ -126,6 +126,49 @@ class KoogTextGeneratorTest {
     }
 
     @Test
+    fun `a chunk that cannot be read ends the stream as unreadable, never as the stream's 200`() = runTest {
+        val openRouter = ScriptedOpenRouter(
+            eventStream(
+                chunk(reasoning = "Plan the scene."),
+                """{"id":"gen-1","choices":[{"index":0,"delta":{"content":{"text":"The door"}}}]}""",
+            ),
+        )
+        val keys = FakeApiKeyStore()
+
+        val events = KoogTextGenerator(openRouter.executor(keys), keys).stream(request).toList()
+
+        assertEquals(TextEvent.Failed(GenerationError.Access(DataError.UnexpectedResponse)), events.last())
+    }
+
+    @Test
+    fun `a null where a field has a default does not end the stream`() = runTest {
+        val openRouter = ScriptedOpenRouter(
+            eventStream(
+                """{"id":null,"created":null,"model":null,"choices":[{"index":0,"delta":null}]}""",
+                chunk(content = "The door"),
+                """{"id":"gen-1","choices":null}""",
+                chunk(finishReason = "stop"),
+            ),
+        )
+        val keys = FakeApiKeyStore()
+
+        val events = KoogTextGenerator(openRouter.executor(keys), keys).stream(request).toList()
+
+        assertEquals(TextEvent.Delta("The door"), events.first())
+        assertTrue(events.last() is TextEvent.Completed)
+    }
+
+    @Test
+    fun `a stream that breaks off without a finish reason is interrupted, not complete`() = runTest {
+        val openRouter = ScriptedOpenRouter(brokenEventStream(chunk(content = "The door")))
+        val keys = FakeApiKeyStore()
+
+        val events = KoogTextGenerator(openRouter.executor(keys), keys).stream(request).toList()
+
+        assertEquals(listOf(TextEvent.Delta("The door"), TextEvent.Failed(GenerationError.Interrupted)), events)
+    }
+
+    @Test
     fun `no provider for the tuned parameters is its own failure`() = runTest {
         val openRouter = ScriptedOpenRouter(
             json(

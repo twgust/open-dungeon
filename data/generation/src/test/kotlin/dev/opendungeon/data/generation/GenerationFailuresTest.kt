@@ -64,6 +64,20 @@ class GenerationFailuresTest {
     }
 
     @Test
+    fun `a failure after the stream opened is explained by its cause, not by the stream's 200`() {
+        assertEquals(
+            GenerationError.Access(DataError.Network),
+            koog(IOException("reset"), status = 200).toGenerationErrorOrNull(),
+        )
+        assertEquals(
+            GenerationError.Access(DataError.UnexpectedResponse),
+            koog(SerializationException("bad"), status = 200).toGenerationErrorOrNull(),
+        )
+        assertEquals(GenerationError.Interrupted, koog(status = 200).toGenerationErrorOrNull())
+        assertNull(koog(NullPointerException(), status = 200).toGenerationErrorOrNull(), "a bug stays a bug")
+    }
+
+    @Test
     fun `a stream that stops early, or that Koog gave up on, is interrupted`() {
         assertEquals(GenerationError.Interrupted, IncompleteStreamException().toGenerationErrorOrNull())
         assertEquals(GenerationError.Interrupted, koog().toGenerationErrorOrNull())

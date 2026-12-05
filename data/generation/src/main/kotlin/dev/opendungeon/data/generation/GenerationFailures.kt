@@ -21,8 +21,10 @@ import java.io.IOException
 internal fun Throwable.toGenerationErrorOrNull(): GenerationError? {
     val chain = generateSequence(this) { it.cause }.toList()
     chain.firstNotNullOfOrNull { it as? OpenRouterFailure }?.let { return it.toGenerationError() }
+    // A failure after the event stream opened still carries the stream's committed 200. That is not
+    // OpenRouter's answer, so the failure is explained by what lies beneath it instead.
     val status = chain.filterIsInstance<KoogHttpClientException>().firstNotNullOfOrNull { e ->
-        e.statusCode?.let { it to e.errorBody.errorMessage() }
+        e.statusCode?.takeUnless { it in SUCCESS }?.let { it to e.errorBody.errorMessage() }
     }
     return when {
         status?.first == NOT_FOUND -> GenerationError.NoProvider
@@ -42,6 +44,9 @@ internal fun Throwable.toGenerationErrorOrNull(): GenerationError? {
  * typically because none honours every parameter while `require_parameters` is set.
  */
 private const val NOT_FOUND = 404
+
+/** Statuses that answered the request. One on a failure is the stream's, which had begun before it failed. */
+private val SUCCESS = 200..299
 
 /**
  * A failure inside a 200 response. Key, credit and rate problems keep their meaning; anything else, such

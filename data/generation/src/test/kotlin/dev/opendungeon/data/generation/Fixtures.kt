@@ -100,11 +100,19 @@ internal fun json(body: String, status: Int = 200): MockResponse = MockResponse.
     .body(body)
     .build()
 
-internal fun eventStream(vararg events: String): MockResponse = MockResponse.Builder()
+/** An event stream as OpenRouter sends one: chunked, each event its own chunk, ending with `[DONE]`. */
+internal fun eventStream(vararg events: String): MockResponse = streamOf(events.toList() + "[DONE]")
+
+/** An event stream that breaks off after [events]: no `[DONE]`, and no finish reason unless an event carries one. */
+internal fun brokenEventStream(vararg events: String): MockResponse = streamOf(events.toList())
+
+private fun streamOf(events: List<String>): MockResponse = MockResponse.Builder()
     .code(200)
     .addHeader("Content-Type", "text/event-stream")
-    .body(events.joinToString(separator = "") { "data: $it\n\n" } + "data: [DONE]\n\n")
+    .chunkedBody(events.joinToString(separator = "") { "data: $it\n\n" }, maxChunkSize = SSE_CHUNK)
     .build()
+
+private const val SSE_CHUNK = 64
 
 internal fun chunk(
     content: String? = null,
