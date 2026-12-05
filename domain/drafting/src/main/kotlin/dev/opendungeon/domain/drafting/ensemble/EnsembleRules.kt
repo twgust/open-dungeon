@@ -37,7 +37,4 @@ internal object EnsembleRules {
     const val SAY_TOKENS: Int = 90
     const val DO_TOKENS: Int = 110
     const val OUTCOME_TOKENS: Int = 170
-
-    /** How many of a character's own latest actions their next move is shown as done already. */
-    const val OWN_ACTIONS: Int = 3
 }

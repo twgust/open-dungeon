@@ -1,5 +1,6 @@
 package dev.opendungeon.domain.drafting.ensemble
 
+import dev.opendungeon.domain.drafting.SecondPerson
 import dev.opendungeon.domain.story.Act
 import dev.opendungeon.domain.story.Actor
 import dev.opendungeon.domain.story.Beat
@@ -8,27 +9,27 @@ import dev.opendungeon.domain.story.CharacterId
 import dev.opendungeon.domain.story.StorySetup
 
 /**
- * The story as a move is written from: one line or paragraph per beat, each saying whose move it is, so a model
- * reading a stretch of short moves always knows who said and did what. Ensemble mode's own rendering, apart from the
- * single narrator's, so either can change alone.
+ * The story as every move is written from: as the player reads it, in the second person, one beat per paragraph.
+ * A line said aloud is tagged with who says it, `Skippa: "…"`, so a stretch of short moves always reads as whose; the
+ * player's own action is turned to "you", as the page tells everything else. Nothing else is marked: the fewer
+ * conventions a model has to learn, the more of it is left for the story.
  *
- * [player] is how the player's character is named: "You" for the narrator, who tells the story to the player, and
- * their name for a character, to whom "you" would be themselves.
+ * Ensemble mode's own rendering, apart from the single narrator's, so either can change alone.
  */
-internal class EnsembleText(setup: StorySetup, private val player: Player) {
+internal class EnsembleText(setup: StorySetup) {
 
-    private val names: Map<CharacterId, String> = setup.people.associate { it.id to nameOf(it) }
+    private val names: Map<CharacterId, String> = setup.cast.associate { it.id to nameOf(it) }
 
-    /** [beat] as a line of the story. */
+    /** [beat] as a paragraph of the story. */
     fun of(beat: Beat): String {
         val cue = beat.cue
         val text = beat.text.trim()
         val by = cue?.by
         return when {
-            cue == null && beat.kind == Beat.Kind.Turn -> playerMove(Act.of(beat.mode), text)
+            cue == null && beat.kind == Beat.Kind.Turn -> player(Act.of(beat.mode), text)
             cue == null -> text
-            by == Actor.Player -> playerMove(cue.act, text)
-            by is Actor.Person && cue.act == Act.Say -> "${name(by)} says, ${quoted(text)}"
+            by == Actor.Player -> player(cue.act, text)
+            by is Actor.Person && cue.act == Act.Say -> "${name(by)}: ${quoted(text)}"
             else -> text
         }
     }
@@ -36,35 +37,26 @@ internal class EnsembleText(setup: StorySetup, private val player: Player) {
     /** What [person] is called in the story. */
     fun name(person: Actor.Person): String = names[person.id] ?: SOMEONE
 
-    /** The player's moves, as the player wrote them, in their own person, so marked rather than reworded. */
-    private fun playerMove(act: Act, text: String): String = when (act) {
-        Act.Say -> "${player.says} ${quoted(text)}"
-        Act.Do -> "${player.does} $text"
-        Act.Think -> "${player.thinks} $text"
+    private fun player(act: Act, text: String): String = when (act) {
+        Act.Say -> "$YOU: ${quoted(text)}"
+        Act.Do -> doing(text)
+        Act.Think -> "$YOU think: $text"
         Act.Story, Act.Outcome -> text
     }
 
-    /** How the player's character is named in a rendering. */
-    class Player private constructor(val says: String, val does: String, val thinks: String) {
-        companion object {
-            /** To the narrator, who tells the story to them. */
-            val You = Player(says = "You say,", does = "You, in the player's words:", thinks = "You think:")
-
-            /** To a character, by [name]. */
-            fun named(name: String) = Player(
-                says = "$name says,",
-                does = "$name, in the player's own words:",
-                thinks = "$name thinks:",
-            )
-        }
+    /** "I open the box" as "You open the box.": the player's words turned to the second person, "You" put first. */
+    private fun doing(typed: String): String {
+        val said = SecondPerson.of(typed).replaceFirstChar(Char::uppercaseChar)
+        val line = if (said.startsWith("$YOU ") || said.startsWith("Your ")) said else "$YOU ${lowered(said)}"
+        return if (line.last().isLetterOrDigit()) "$line." else line
     }
 
-    companion object {
-        private const val SOMEONE = "Someone"
+    private fun lowered(text: String): String =
+        if (text.getOrNull(1)?.isUpperCase() == true) text else text.replaceFirstChar(Char::lowercaseChar)
 
-        /** What the player's character is called to the cast: their name, else their role. */
-        fun playerName(setup: StorySetup): String = setup.protagonist?.let(::nameOf)?.takeIf { it != SOMEONE }
-            ?: "the player's character"
+    companion object {
+        private const val YOU = "You"
+        private const val SOMEONE = "Someone"
 
         /** A person by name, else by their role, else plainly someone. */
         fun nameOf(person: Character): String = person.name?.trim()?.takeIf(String::isNotEmpty)
