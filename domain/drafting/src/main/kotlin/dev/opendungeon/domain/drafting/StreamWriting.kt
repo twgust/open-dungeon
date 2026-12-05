@@ -12,8 +12,8 @@ import kotlinx.coroutines.flow.transformWhile
  * Story text as [request] writes it, streaming: what the model wrote, with only the whitespace around it trimmed.
  * Nothing is rewritten or laid out again, so what the player reads is what the prompt led to; it is only ended:
  *
- * - once it runs past [window], at its best break within it, and the request is cancelled there, so the length
- *   never rests on the model, its prompt or its token cap, which a reasoning model spends thinking;
+ * - once it runs past [window], at its best break within it, and the request is cancelled there: a safety net under
+ *   the pacing the narrator is asked for, never a token cap, which a reasoning model spends thinking;
  * - where the model was stopped at a token limit, on its last whole sentence, never mid-sentence.
  *
  * A cold flow that ends with exactly one [WritingProgress.Written] or [WritingProgress.Failed]. A model that wrote

@@ -15,6 +15,7 @@ class BeatEndTest {
         assertEquals(WordWindow(40, 55), WordWindow.of(StoryStyle.Length.Short))
         assertEquals(WordWindow(65, 85), WordWindow.of(StoryStyle.Length.Medium))
         assertEquals(WordWindow(130, 160), WordWindow.of(StoryStyle.Length.Long))
+        assertEquals(listOf(50, 75, 145), StoryStyle.Length.entries.map { WordWindow.of(it).target })
     }
 
     @Test

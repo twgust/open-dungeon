@@ -71,12 +71,13 @@ class AssembleContextTest {
     }
 
     @Test
-    fun `no length is asked for, whatever the story's length, as a beat is ended where it runs past it`() {
+    fun `every beat is paced to the story's length in the author's note, after the standing note`() {
         val long = story.copy(style = story.style.copy(length = StoryStyle.Length.Long))
 
-        assertEquals(assemble(story, 4, BeatAsk.Next(), 8_000), assemble(long, 4, BeatAsk.Next(), 8_000))
         val onTurn = user(assemble(long, 4, BeatAsk.Next(), 8_000))
-        assertTrue("[Author's note: Tense, terse, wet.]\n\n> You say," in onTurn, onTurn)
+        val note = "[Author's note: Tense, terse, wet. Each reply is one short moment of about 145 words: get to the " +
+            "dialogue or event right away.]\n\n> You say,"
+        assertTrue(note in onTurn, onTurn)
     }
 
     @Test
@@ -93,12 +94,12 @@ class AssembleContextTest {
     @Test
     fun `the last action ends the request once, and continuing ends on what a model wrote last`() {
         val onTurn = user(assemble(story, 4, BeatAsk.Next(), 8_000))
-        val ending = "[Author's note: Tense, terse, wet.]\n\n> You say, \"I need passage across before dawn.\""
+        val ending = "right away.]\n\n> You say, \"I need passage across before dawn.\""
         assertTrue(onTurn.endsWith(ending), onTurn)
         assertEquals(1, Regex("passage across").findAll(onTurn).count())
 
         val onNarration = user(assemble(story, 3, BeatAsk.Next(), 8_000))
-        assertTrue(onNarration.endsWith("wet.]\n\nMaren opens it a crack. \"We're closed.\""))
+        assertTrue(onNarration.endsWith("right away.]\n\nMaren opens it a crack. \"We're closed.\""))
     }
 
     @Test
@@ -185,7 +186,7 @@ class AssembleContextTest {
         assertEquals(1, messages.size, "no system prompt was left room")
         assertTrue(text.startsWith("Line 1 of what always holds.\nLine 2"))
         assertFalse("Line 120" in text)
-        assertTrue("[Author's note: Tense, terse, wet.]" in text)
+        assertTrue("[Author's note: Tense, terse, wet. Each reply" in text)
         assertTrue(ContextRules.tokens(text) <= 1_000)
     }
 

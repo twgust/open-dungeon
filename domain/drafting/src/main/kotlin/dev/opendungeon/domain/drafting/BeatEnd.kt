@@ -3,13 +3,19 @@ package dev.opendungeon.domain.drafting
 import dev.opendungeon.domain.story.StoryStyle
 
 /**
- * How many words a beat may end at, as the player reads it: a phone screen of the app's serif holds about
+ * How many words a beat runs to, as the player reads it: a phone screen of the app's serif holds about
  * [ContextRules.WORDS_PER_SCREEN], so Short is a third of a screen, Medium half of one and Long a whole one.
+ *
+ * The narrator is asked for [target], its middle, so it paces a whole moment to fit; a beat that still runs past [max]
+ * is ended between [min] and [max].
  */
 internal data class WordWindow(val min: Int, val max: Int) {
     init {
         require(min in 1..max) { "A beat ends somewhere between at least a word and its most" }
     }
+
+    /** What the narrator is asked for: the window's middle, to the nearest five words. */
+    val target: Int get() = (min + max + ROUNDING) / 2 / ROUNDING * ROUNDING
 
     companion object {
         fun of(length: StoryStyle.Length): WordWindow = when (length) {
@@ -17,6 +23,8 @@ internal data class WordWindow(val min: Int, val max: Int) {
             StoryStyle.Length.Medium -> WordWindow(MEDIUM_MIN, MEDIUM_MAX)
             StoryStyle.Length.Long -> WordWindow(LONG_MIN, LONG_MAX)
         }
+
+        private const val ROUNDING = 5
 
         private const val SHORT_MIN = 40
         private const val SHORT_MAX = 55

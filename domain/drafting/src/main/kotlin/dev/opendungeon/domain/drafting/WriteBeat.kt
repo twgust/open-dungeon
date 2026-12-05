@@ -60,8 +60,9 @@ public data class SentContext(val instructions: String?, val text: String, val t
 
 /**
  * One narrator writes the whole beat in one call, from what [AssembleContext] sends alone, with the player's tuning as
- * it is. The beat is ended at the story's length as it streams, never asked for a length nor capped at one: see
- * [BeatEnd]. The story's context is what it is sent, cut to what the model holds beside its answer.
+ * it is. The narrator is asked to pace the beat to the story's length, and a beat that runs past it anyway is ended
+ * as it streams, never capped by tokens: see [BeatEnd]. The story's context is what it is sent, cut to what the model
+ * holds beside its answer.
  */
 @Inject
 @ContributesBinding(AppScope::class)
