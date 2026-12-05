@@ -3,6 +3,7 @@ package dev.opendungeon.feature.play.domain
 import dev.opendungeon.domain.drafting.DraftingError
 import dev.opendungeon.domain.drafting.ensemble.EnsembleNames
 import dev.opendungeon.domain.generation.GenerationError
+import dev.opendungeon.domain.story.Act
 import dev.opendungeon.domain.story.Actor
 import dev.opendungeon.domain.story.Beat
 import dev.opendungeon.domain.story.Composer
@@ -40,7 +41,9 @@ internal fun beatsOf(shown: Story, rewriting: Boolean): List<PlayBeat> {
             open is Composer.Reason && index != last -> PlayBeat.Look.Faded
             else -> PlayBeat.Look.Plain
         }
-        PlayBeat(beat.id, beat.kind, beat.text, look, beat.mode, mover = shown.moverOf(beat))
+        val mover = shown.moverOf(beat)
+        val action = mover != null && beat.cue?.act == Act.Do
+        PlayBeat(beat.id, beat.kind, beat.text, look, beat.mode, mover = mover, action = action)
     }
 }
 

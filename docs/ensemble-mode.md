@@ -140,11 +140,14 @@ and a token cap only where reasoning is off (a cap would be spent on reasoning o
 Tuning: the story model's tuning, with reasoning `Off` where the model allows it, else the lowest effort it lists.
 
 The prompts as sent, worked on the bundled Skippa story, are in `domain/drafting/src/test/.../SkippaPromptsTest.kt`,
-which writes them out. Every request has one shape: a short system prompt saying whose moves are written and the
-rules every move keeps; then, most lasting first and most pressing last, who (a character's own whole card), the world
+which writes them out. Every request has one shape: a system prompt that opens on the one form it writes (a line, an
+action or an outcome, each its own prompt), states it, and shows two examples of it from another story; then, most
+lasting first and most pressing last, who (a character's own card, its voice only when writing a line), the world
 (essentials, the lore named lately, limits), who is here (to a character: names and looks only; to the narrator: each
-card but its secret), the story as that writer knows it (one paragraph per beat, as the player reads it, in the second
-person, spoken lines tagged `Name: "…"`), the player's note and direction, and the one thing to write now. The
+card but its secret and voice), the story as that writer knows it (one paragraph per beat, as the player reads it, in the second
+person, spoken lines tagged `Name: "…"`), the player's note and direction, and the one thing to write now, ending on the form again. The form leads and ends
+because a model with reasoning off follows what comes first and last; and actions and outcomes are never shown how
+anyone talks, since a card's voice in front of them only invites speech. The
 narrator is told each roll against the attempt as the story told it.
 
 The story's AI instructions are not sent: they are written for a narrator writing whole beats. What a story is lives

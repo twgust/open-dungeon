@@ -79,6 +79,8 @@ public data class PlayBeat(
     val mode: TurnMode = TurnMode.Do,
     /** Who of the cast says or does it, in a story the cast tells; `null` for the narrator's and the player's beats. */
     val mover: String? = null,
+    /** Whether it is something a cast member does, set as the player's own actions are. */
+    val action: Boolean = false,
 ) {
     public enum class Look {
         Plain,

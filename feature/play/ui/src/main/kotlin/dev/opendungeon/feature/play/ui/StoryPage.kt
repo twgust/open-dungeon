@@ -223,11 +223,13 @@ private val BeatStyle: TextStyle
 
 /**
  * A turn is the player's voice, a shade softer than the story around it: italic when done, said or thought, upright
- * when the player wrote the story's own words.
+ * when the player wrote the story's own words. A cast member's [action] is set as the player's own.
  */
 @Composable
-internal fun styleOf(kind: Beat.Kind, mode: TurnMode): TextStyle =
-    if (kind == Beat.Kind.Turn && mode != TurnMode.Story) BeatStyle.copy(fontStyle = FontStyle.Italic) else BeatStyle
+internal fun styleOf(kind: Beat.Kind, mode: TurnMode, action: Boolean = false): TextStyle {
+    val italic = action || (kind == Beat.Kind.Turn && mode != TurnMode.Story)
+    return if (italic) BeatStyle.copy(fontStyle = FontStyle.Italic) else BeatStyle
+}
 
 /** What a turn says on the page: a line said stands in quotes, unless the player quoted it already. */
 private fun shownText(beat: PlayBeat): String {
@@ -274,7 +276,7 @@ private fun BeatWords(beat: PlayBeat, modifier: Modifier = Modifier) {
     val colors = Paper.colors
     Text(
         text = if (beat.kind == Beat.Kind.Turn) AnnotatedString(shownText(beat)) else storyText(shownText(beat)),
-        style = styleOf(beat.kind, beat.mode),
+        style = styleOf(beat.kind, beat.mode, beat.action),
         color = when {
             beat.kind != Beat.Kind.Turn -> colors.ink
             beat.mode == TurnMode.Think -> colors.muted
@@ -319,7 +321,7 @@ private fun BeatEditor(beat: PlayBeat, composer: ComposerState?, onIntent: (Play
                 state = text,
                 label = stringResource(R.string.play_editing),
                 placeholder = stringResource(R.string.play_editing_hint),
-                style = styleOf(beat.kind, beat.mode),
+                style = styleOf(beat.kind, beat.mode, beat.action),
                 maxLength = composer?.maxLength,
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                 modifier = Modifier.fillMaxWidth().heightIn(min = 150.dp).focusRequester(focus),

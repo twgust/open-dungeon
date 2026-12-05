@@ -17,6 +17,7 @@ import dev.opendungeon.domain.story.Roll
 import dev.opendungeon.domain.story.Secret
 import dev.opendungeon.domain.story.Story
 import dev.opendungeon.domain.story.StorySetup
+import dev.opendungeon.domain.story.Voice
 
 /**
  * Ensemble mode's own prompts, every one of them: a character's line, a character's action, and the narrator's
@@ -30,7 +31,10 @@ import dev.opendungeon.domain.story.StorySetup
  *
  * - A character is sent their own whole card, secret included, and of anyone else only their name and looks: what
  *   anyone can see. Their story is only the beats they perceived.
- * - The narrator is sent every card in the scene but its secret, since how a result lands depends on bodies, places
+ * - A line, an action and an outcome each have their own system prompt, opening on the one form to write and showing
+ *   it, and the request ends on that form again: what comes first and last is what a model follows. Only a line's
+ *   request carries how anyone talks; an action's and an outcome's would only invite speech.
+ * - The narrator is sent every card in the scene but its secret and voice, since how a result lands depends on bodies, places
  *   and what holds whom, and the whole story but the player's thoughts. It is told how each attempt went: the dice
  *   decided, not it.
  */
@@ -61,7 +65,7 @@ internal object EnsemblePrompts {
         val history = recent(Perceived.by(self.id, before).map(EnsembleText(setup)::of))
         val others = listOfNotNull(setup.protagonist) + setup.cast.filter { it.id in cue.scene && it.id != self.id }
         val user = listOfNotNull(
-            CardText.entry(self),
+            CardText.entry(if (cue.act == Act.Say) self else self.copy(voice = Voice())),
             world(setup, history),
             others.takeIf { it.isNotEmpty() }?.joinToString("\n", prefix = "$HERE\n") { "- ${looks(it)}" },
             history?.let { "What $name saw and heard:\n$it" },
@@ -73,7 +77,11 @@ internal object EnsemblePrompts {
                 else -> error("A character says or does")
             },
         ).joinToString("\n\n")
-        return listOf(ChatMessage.System(characterSystem(name, playerName(setup))), ChatMessage.User(user))
+        val system = when (cue.act) {
+            Act.Say -> lineSystem(name, playerName(setup))
+            else -> actionSystem(name, playerName(setup))
+        }
+        return listOf(ChatMessage.System(system), ChatMessage.User(user))
     }
 
     private fun narrator(
@@ -89,7 +97,9 @@ internal object EnsemblePrompts {
         val here = listOfNotNull(setup.protagonist) + setup.cast.filter { it.id in cue.scene }
         val user = listOfNotNull(
             world(setup, history),
-            here.joinToString("\n\n", prefix = "$HERE\n") { CardText.entry(it.copy(secret = Secret.None)) }
+            here.joinToString("\n\n", prefix = "$HERE\n") {
+                CardText.entry(it.copy(secret = Secret.None, voice = Voice()))
+            }
                 .takeIf { here.isNotEmpty() },
             history?.let { "$SO_FAR\n$it" },
             notes(story, ask),
@@ -180,30 +190,51 @@ internal object EnsemblePrompts {
     private fun playerName(setup: StorySetup): String =
         setup.protagonist?.let(EnsembleText::nameOf) ?: "the player's character"
 
-    private fun characterSystem(name: String, player: String): String =
-        "You write $name's moves in a story told to $player in the second person: \"you\" in the story is " +
-            "$player. Write only $name, and only from what $name knows: who $name is, the world, and what $name " +
-            "saw and heard, all below. Whatever $name was not there for, $name does not know, and from where " +
-            "$name is, at $name's size, $name may not have seen or heard all of what is told. $name understands " +
-            "things only as $name would, and acts on that, mistakes included. Feelings carry on from the latest " +
-            "moment: nothing calms down unless something calmed it. Plain words. No smells, no weather, no metaphors."
+    /** Who [name] is and how they know what they know: the same for their lines and their actions. */
+    private fun knowing(name: String, player: String): String =
+        "The story is told to $player in the second person: \"you\" in the story is $player. Write only $name, " +
+            "and only from what $name knows: who $name is, the world, and what $name saw and heard, all below. " +
+            "Whatever $name was not there for, $name does not know, and from where $name is, at $name's size, " +
+            "$name may not have seen or heard all of what is told. $name understands things only as $name would, " +
+            "and acts on that, mistakes included. Feelings carry on from the latest moment: nothing calms down " +
+            "unless something calmed it. Plain words. No smells, no weather, no metaphors."
+
+    private fun lineSystem(name: String, player: String): String =
+        "You write what $name says aloud, one line at a time. ${knowing(name, player)}\n\n" +
+            "Your answer is only the words $name says, in double quotes: no name before them, no \"$name says\", " +
+            "no action, no tone of voice. What $name does is written by someone else.\n\n" +
+            "The form, from other stories:\n" +
+            "\"Put it down. Slowly.\"\n" +
+            "\"You said the bridge was out. You laughed.\""
+
+    private fun actionSystem(name: String, player: String): String =
+        "You write what $name does, one action at a time. ${knowing(name, player)}\n\n" +
+            "Your answer is one or two sentences of what $name does, in the present tense, starting with " +
+            "\"$name\". $name says nothing in them: no words in quotes, no \"says\", \"asks\" or \"calls\". What " +
+            "$name says is written by someone else. Write the attempt only, not whether it works.\n\n" +
+            "The form, from other stories:\n" +
+            "Maren snatches the lantern off its hook and runs for the stairs.\n" +
+            "Ilse shoves the cart across the doorway, wedging it under the handle."
 
     private fun say(name: String): String =
-        "$name's next line, said aloud: one line, under 30 words, as $name would really put it. Only the words " +
-            "said, in double quotes; no narration, no actions.\n\n$name:"
+        "$name's next line. Only the words $name says, in double quotes, nothing else:"
 
     private fun doing(name: String): String =
-        "What $name does next: one or two sentences, present tense, starting with \"$name\". An attempt at " +
-            "something $name wants right now that changes the scene: $name moves, takes, opens, blocks, pulls, " +
-            "hits or leaves. Not a look, a pose, a feeling or waiting, and not something $name already did here. " +
-            "No words said aloud: $name's lines are written apart. Write the attempt only, not whether it works."
+        "$name's next action: an attempt at something $name wants right now that changes the scene. $name moves, " +
+            "takes, opens, blocks, pulls, hits or leaves; not a look, a pose, a feeling or waiting, and not " +
+            "something $name already did here. Only what $name does, nothing said aloud:"
 
     private fun narratorSystem(player: String): String =
         "You tell what happens when attempts land, in a story told to $player in the second person: \"you\" is " +
-            "$player. One to three plain sentences. The results are already decided below: show each through what " +
-            "happens, never by naming it, and let failure and harm stick. Physical results only: who ends up " +
-            "where, what breaks, opens, falls or is caught. Bodies keep their size and reach. Nobody speaks. " +
-            "Never decide what $player does, says or feels. No smells, no weather, no metaphors."
+            "$player. The results are already decided below: show each through what happens, never by naming it, " +
+            "and let failure and harm stick. Physical results only: who ends up where, what breaks, opens, falls " +
+            "or is caught. Bodies keep their size and reach. Never decide what $player does, says or feels. No " +
+            "smells, no weather, no metaphors.\n\n" +
+            "Your answer is one to three plain sentences of what happens. Nobody speaks in them: no words in " +
+            "quotes, no \"says\". Everyone's lines are written by someone else.\n\n" +
+            "The form, from another story:\n" +
+            "The latch gives and the door swings into the dark. Ilse is through before it stops; Maren's sleeve " +
+            "catches on the hinge and tears."
 
     private const val HERE = "Here now:"
     private const val WORLD = "The world:"
@@ -219,5 +250,5 @@ internal object EnsemblePrompts {
     private const val INTERRUPTION =
         "- Then something from outside the scene breaks in: an arrival, a noise, an accident, grown out of what the " +
             "story has set up. It is new, and it demands a reaction."
-    private const val WHAT_HAPPENS = "What happens:"
+    private const val WHAT_HAPPENS = "What happens, in one to three sentences, with nobody speaking:"
 }

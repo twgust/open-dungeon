@@ -116,6 +116,7 @@ class EnsemblePlayTest {
         assertEquals(listOf(marenSays, ilseDoes, outcome), stored.beats.drop(1).map { it.cue })
         assertNull(session.playing.writing)
         assertEquals(listOf("Maren", "Ilse", null), session.playing.beats.drop(1).map { it.mover })
+        assertEquals(listOf(false, true, false), session.playing.beats.drop(1).map { it.action })
     }
 
     @Test

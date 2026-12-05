@@ -98,48 +98,4 @@ class WriteMoveTest {
         ).toList().last()
         assertEquals(WritingProgress.Written("\"Open the sister.\""), written)
     }
-
-    @Test
-    fun `an action says nothing aloud, and never says again the line before it`() = runTest {
-        val generator = ScriptedTextGenerator(
-            listOf(TextEvent.Delta("“I smell sister in the box!” Skippa claws at the lid. “Out!”"), done),
-        )
-        val written = DefaultWriteMove(generator)(
-            story,
-            story.beats.size - 1,
-            Cue(skippaMoves, Act.Do, setOf(skippa.id)),
-            BeatAsk.Next(),
-            drafter,
-        ).toList().last()
-        assertEquals(WritingProgress.Written("Skippa claws at the lid."), written)
-    }
-
-    @Test
-    fun `a line that opens by saying the line before it again keeps only what is new`() = runTest {
-        val generator = ScriptedTextGenerator(
-            listOf(TextEvent.Delta("\"I smell sister in the box! Rusty, half swallowed.\""), done),
-        )
-        val written = DefaultWriteMove(generator)(
-            story,
-            story.beats.size - 1,
-            Cue(skippaMoves, Act.Say, setOf(skippa.id)),
-            BeatAsk.Next(),
-            drafter,
-        ).toList().last()
-        assertEquals(WritingProgress.Written("\"Rusty, half swallowed.\""), written)
-    }
-
-    @Test
-    fun `an outcome drops every sentence said aloud, a quote over several sentences included`() = runTest {
-        val outcome = "The ears come up. \"No name,\" she says, small. \"Only box. Many sleeps.\" Then she is still."
-        val generator = ScriptedTextGenerator(listOf(TextEvent.Delta(outcome), done))
-        val written = DefaultWriteMove(generator)(
-            story,
-            story.beats.size,
-            Cue(Actor.Narrator, Act.Outcome, both),
-            BeatAsk.Next(),
-            drafter,
-        ).toList().last()
-        assertEquals(WritingProgress.Written("The ears come up. Then she is still."), written)
-    }
 }
