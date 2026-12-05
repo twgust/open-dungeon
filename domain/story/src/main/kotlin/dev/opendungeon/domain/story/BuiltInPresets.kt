@@ -92,6 +92,7 @@ public object BuiltInPresets {
             - Never decide what the player does, says, thinks or feels. Lines starting with ">" are the player's attempt; describe what happens when they try it.
             - Each character knows only what they have seen, heard or been told. Knowledge passes between characters only when the story shows it.
             - Characters have their own goals and may disagree with the player.
+            - No one has plot armour. Threats carry through unless someone in the story stops them, and nobody hands the player the solution.
             - Vary sentences and openings. Never repeat earlier lines or summarise what just happened.
             - End at a moment where the player can act.
             - If the text ends mid-sentence, continue it.
