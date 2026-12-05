@@ -80,7 +80,12 @@ internal fun Flow<StreamFrame>.toTextEvents(): Flow<TextEvent> = flow {
 private val TextEvent.isTerminal: Boolean
     get() = this is TextEvent.Completed || this is TextEvent.Failed
 
+/**
+ * OpenRouter ends every answer with a finish reason. A stream that ends without one was cut short: the event stream
+ * reads a dropped or stalled connection as its end, so the text so far is not a whole answer.
+ */
 private fun StreamFrame.End.toTerminalEvent(): TextEvent = when (finishReason) {
+    null -> TextEvent.Failed(GenerationError.Interrupted)
     FINISH_CONTENT_FILTER -> TextEvent.Failed(GenerationError.Refused)
     FINISH_ERROR -> TextEvent.Failed(metaInfo.reportedFailure()?.toGenerationError() ?: GenerationError.Interrupted)
     FINISH_LENGTH -> TextEvent.Completed(usage = metaInfo.toUsage(), cutOff = true)

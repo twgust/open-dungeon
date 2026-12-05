@@ -21,6 +21,7 @@ import ai.koog.prompt.streaming.buildStreamFrameFlow
 import ai.koog.utils.time.KoogClock
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.flow.Flow
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.intOrNull
@@ -87,9 +88,15 @@ internal class OpenRouterChatClient(
         return json.encodeToString(ChatRequestSerializer, request)
     }
 
-    override fun decodeResponse(data: String): ChatCompletionDto = json.decodeFromString(data)
+    /**
+     * Koog's JSON, also taking a `null` where a field has a default. Providers behind OpenRouter send `null` for
+     * fields they leave empty, and one such chunk must not end a stream that is otherwise fine.
+     */
+    private val responseJson = Json(json) { coerceInputValues = true }
 
-    override fun decodeStreamingResponse(data: String): ChatChunkDto = json.decodeFromString(data)
+    override fun decodeResponse(data: String): ChatCompletionDto = responseJson.decodeFromString(data)
+
+    override fun decodeStreamingResponse(data: String): ChatChunkDto = responseJson.decodeFromString(data)
 
     override fun processProviderChatResponse(response: ChatCompletionDto): List<Message.Assistant> {
         response.error?.let { throw it.toFailure() }
