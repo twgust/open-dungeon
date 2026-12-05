@@ -83,7 +83,7 @@ class SkippaPromptsTest {
                 .joinToString("\n\n") { (title, text) -> "## $title\n\n```text\n$text\n```" },
         )
 
-        assertTrue("- You kneel and peel the box open. → It works." in narrator, narrator)
+        assertTrue("- You kneel and peel the box open. (it works)" in narrator, narrator)
         assertTrue("You: \"See, it's just- OH MY GOD\"" in narrator)
         assertFalse("Biscuit" in narrator.substringAfter("Here now:").substringBefore("The story so far:"))
         assertFalse("dark comedy. Nobody here is safe" in narrator, "The narrator's AI instructions are not sent")

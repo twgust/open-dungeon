@@ -40,8 +40,8 @@ public interface WriteMove {
 
 /**
  * A move is written fast and short: reasoning off wherever the model lets it be, a token cap only then, since a
- * reasoning model would spend it thinking, and the move ended as it streams once it runs past its length. A line is
- * kept as the words said, in one pair of quotes, whatever the model put around them.
+ * reasoning model would spend it thinking, and the move ended as it streams once it runs past its length. Each move is
+ * kept as [MoveText] has it.
  */
 @Inject
 @ContributesBinding(AppScope::class)
@@ -50,8 +50,8 @@ public class DefaultWriteMove(private val generator: TextGenerator) : WriteMove 
     override fun invoke(story: Story, upTo: Int, cue: Cue, ask: BeatAsk, model: DraftingModel): Flow<WritingProgress> =
         flow {
             val request = request(story, upTo, cue, ask, model)
-            val written = generator.writing(request, window(cue.act))
-            emitAll(if (cue.act == Act.Say) written.map(::asLine) else written)
+            val before = story.beats.getOrNull(upTo - 1)?.text
+            emitAll(generator.writing(request, window(cue.act)).map { kept(it, cue.act, before) })
         }
 
     override fun request(story: Story, upTo: Int, cue: Cue, ask: BeatAsk, model: DraftingModel): TextRequest =
@@ -86,21 +86,9 @@ public class DefaultWriteMove(private val generator: TextGenerator) : WriteMove 
         else -> EnsembleRules.OUTCOME_TOKENS
     }
 
-    private fun asLine(progress: WritingProgress): WritingProgress = when (progress) {
-        is WritingProgress.Writing -> WritingProgress.Writing(spoken(progress.text))
-        is WritingProgress.Written -> progress.copy(text = spoken(progress.text))
+    private fun kept(progress: WritingProgress, act: Act, before: String?): WritingProgress = when (progress) {
+        is WritingProgress.Writing -> WritingProgress.Writing(MoveText.of(act, progress.text, before))
+        is WritingProgress.Written -> progress.copy(text = MoveText.of(act, progress.text, before))
         is WritingProgress.Failed -> progress
-    }
-
-    private companion object {
-        /** How far into a line a lead-in such as `Skippa says:` may run before its quote opens. */
-        const val LEAD_IN = 40
-
-        /** The words said, in one pair of quotes: a lead-in before the opening quote is dropped. */
-        fun spoken(text: String): String {
-            val open = text.indexOfFirst { it == '"' || it == '“' }
-            val words = if (open in 1..LEAD_IN) text.substring(open) else text
-            return EnsembleText.quoted(words)
-        }
     }
 }

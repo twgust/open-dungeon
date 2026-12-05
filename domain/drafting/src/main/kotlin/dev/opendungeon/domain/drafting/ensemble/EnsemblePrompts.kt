@@ -151,7 +151,7 @@ internal object EnsemblePrompts {
         val lines = cue.rolls.map { roll ->
             if (roll.result == Roll.Result.Interruption) return@map INTERRUPTION
             val attempt = attempts.getOrNull(next++)?.let(text::of) ?: who(roll.by, text)
-            "- $attempt → ${result(roll.result)}"
+            "- $attempt (${result(roll.result)})"
         }
         return lines.takeIf { it.isNotEmpty() }?.joinToString("\n", prefix = "$HOW_IT_WENT\n")
     }
@@ -162,9 +162,9 @@ internal object EnsemblePrompts {
     }
 
     private fun result(result: Roll.Result): String = when (result) {
-        Roll.Result.Success -> "It works."
-        Roll.Result.Partial -> "It partly works: only some of the way, or at a cost."
-        Roll.Result.Failure -> "It fails, and the failure changes something."
+        Roll.Result.Success -> "it works"
+        Roll.Result.Partial -> "it partly works: only some of the way, or at a cost"
+        Roll.Result.Failure -> "it fails, and the failure changes something"
         Roll.Result.Interruption -> error("Something breaking in is nobody's attempt")
     }
 
@@ -195,15 +195,15 @@ internal object EnsemblePrompts {
     private fun doing(name: String): String =
         "What $name does next: one or two sentences, present tense, starting with \"$name\". An attempt at " +
             "something $name wants right now that changes the scene: $name moves, takes, opens, blocks, pulls, " +
-            "hits, leaves or calls out. Not a look, a pose, a feeling or waiting, and not something $name already " +
-            "did here. Write the attempt only, not whether it works."
+            "hits or leaves. Not a look, a pose, a feeling or waiting, and not something $name already did here. " +
+            "No words said aloud: $name's lines are written apart. Write the attempt only, not whether it works."
 
     private fun narratorSystem(player: String): String =
         "You tell what happens when attempts land, in a story told to $player in the second person: \"you\" is " +
-            "$player. One to three plain sentences. The results are already decided below: tell each exactly so, " +
-            "and let failure and harm stick. Physical results only: who ends up where, what breaks, opens, falls " +
-            "or is caught. Bodies keep their size and reach. Nobody speaks. Never decide what $player does, says " +
-            "or feels. No smells, no weather, no metaphors."
+            "$player. One to three plain sentences. The results are already decided below: show each through what " +
+            "happens, never by naming it, and let failure and harm stick. Physical results only: who ends up " +
+            "where, what breaks, opens, falls or is caught. Bodies keep their size and reach. Nobody speaks. " +
+            "Never decide what $player does, says or feels. No smells, no weather, no metaphors."
 
     private const val HERE = "Here now:"
     private const val WORLD = "The world:"

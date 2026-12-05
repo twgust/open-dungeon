@@ -91,14 +91,14 @@ data class Roll(val by: Actor?, val result: Result) { enum class Result { Succes
 Inputs: the roster, the beats since the last Outcome (attempts still unresolved), the previous AI turn's slot pattern,
 the lead, and a `Random` (injected; tests pass a seeded one).
 
-1. **Unresolved attempts** are the Do beats (player's and characters') after the latest Outcome. If any exist, the turn
-   **opens with an Outcome** that resolves them.
-2. **Character slots**: a pool of a Say and a Do for each roster member. At least one Do is always drawn (when there is
-   anyone), every member gets at least one slot while room allows, and the rest is drawn at random. Total slots,
-   Outcome included, is 3 or 4 at random, never more than the pool allows; with nobody present the turn is one Outcome.
-3. **Order** is shuffled. A character's Say and Do may come in either order.
-4. **Closing Outcome**: when the turn did not open with one and holds a character Do, it ends on an Outcome half the
-   time (resolving those Dos now); otherwise they are resolved by the next turn's opening Outcome.
+1. **Budget**: every turn with anyone present holds exactly one Outcome and up to three character slots, four at
+   most. One character: a Say and a Do. Two: one of them both, the other one of the two. Three or more: three of them,
+   one slot each. At least one Do is always drawn. With nobody present the turn is one Outcome.
+2. **Order** is shuffled. A character's Say and Do may come in either order.
+3. **Unresolved attempts** are the Do beats (player's and characters') after the latest Outcome. If any exist, the
+   Outcome falls anywhere in the turn and resolves them along with the character Dos placed before it; the Dos after
+   it wait for the next turn's Outcome. The one rule: after the player's Do, a character's Say never opens the turn.
+4. **Nothing to resolve**: the turn ends on its Outcome, resolving the character Dos made in it.
 5. **Variety**: if the drawn pattern (actor and act, in order) equals the previous turn's, it is drawn again once.
 6. **Dice** for each attempt an Outcome resolves: Success 40%, Partial 35%, Failure 25%. Each Outcome also rolls an
    **Interruption** at 15% (forced for Something happens, and for an Outcome with nothing to resolve). Rolls are stored

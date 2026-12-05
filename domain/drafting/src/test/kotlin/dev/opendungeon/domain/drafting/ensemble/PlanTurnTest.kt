@@ -16,44 +16,53 @@ class PlanTurnTest {
     private val bothHere = ensembleStory().copy(unsent = Unsent(scene = setOf(skippa.id, biscuit.id)))
 
     @Test
-    fun `every turn is three or four moves, each person moving at most once each way, and someone acts`() {
+    fun `two people make three moves, one both speaking and acting, beside one outcome`() {
         for (seed in seeds) {
             val moves = DefaultPlanTurn(seeded(seed))(bothHere, BeatLead.People)
-            assertTrue(moves.size in 3..4, "seed $seed: ${moves.size} moves")
+            assertEquals(4, moves.size, "seed $seed")
+            assertEquals(1, moves.count { it.act == Act.Outcome }, "seed $seed")
             val cast = moves.filter { it.by is Actor.Person }
             assertEquals(cast.size, cast.map { it.by to it.act }.toSet().size, "seed $seed: a move twice")
             assertTrue(cast.any { it.act == Act.Do }, "seed $seed: nobody acts")
-            assertTrue(moves.count { it.act == Act.Outcome } <= 1, "seed $seed: two outcomes")
         }
     }
 
     @Test
-    fun `an attempt not yet resolved opens the turn with an outcome rolling for it`() {
-        val story = ensembleStory(move(Actor.Player, Act.Do, "I open the box."))
+    fun `one person both speaks and acts every turn, beside one outcome`() {
+        val alone = ensembleStory().copy(unsent = Unsent(scene = setOf(skippa.id)))
         for (seed in seeds) {
-            val first = DefaultPlanTurn(seeded(seed))(story, BeatLead.People).first()
-            assertEquals(Act.Outcome, first.act, "seed $seed")
-            assertEquals(Actor.Player, first.rolls.first().by)
-            assertTrue(first.rolls.first().result != Roll.Result.Interruption)
+            val moves = DefaultPlanTurn(seeded(seed))(alone, BeatLead.People)
+            assertEquals(3, moves.size, "seed $seed")
+            val acts = moves.filter { it.by is Actor.Person }.map { it.act }.toSet()
+            assertEquals(setOf(Act.Say, Act.Do), acts, "seed $seed")
+            assertEquals(1, moves.count { it.act == Act.Outcome }, "seed $seed")
         }
     }
 
     @Test
-    fun `a closing outcome resolves the attempts made before it in the same turn`() {
-        val closing = seeds.map { DefaultPlanTurn(seeded(it))(bothHere, BeatLead.People) }
-            .filter { it.last().act == Act.Outcome }
-        assertTrue(closing.isNotEmpty(), "Some turns end on an outcome")
-        closing.forEach { moves ->
+    fun `the player's attempt is resolved anywhere in the turn but behind an opening line`() {
+        val story = ensembleStory(move(Actor.Player, Act.Do, "I open the box."))
+            .copy(unsent = Unsent(scene = setOf(skippa.id, biscuit.id)))
+        val turns = seeds.map { DefaultPlanTurn(seeded(it))(story, BeatLead.People) }
+        turns.forEach { moves ->
+            assertTrue(moves.first().act != Act.Say, "a line opens the turn: $moves")
+            val at = moves.indexOfFirst { it.act == Act.Outcome }
+            val rolls = moves[at].rolls
+            assertEquals(Actor.Player, rolls.first().by)
+            assertTrue(rolls.first().result != Roll.Result.Interruption)
+            val tried = moves.take(at).filter { it.act == Act.Do }.map { it.by }
+            assertEquals(listOf(Actor.Player) + tried, rolls.mapNotNull { it.by })
+        }
+        assertEquals(setOf(0, 1, 2, 3), turns.map { moves -> moves.indexOfFirst { it.act == Act.Outcome } }.toSet())
+    }
+
+    @Test
+    fun `with nothing to resolve the turn ends on an outcome resolving the attempts made in it`() {
+        seeds.map { DefaultPlanTurn(seeded(it))(bothHere, BeatLead.People) }.forEach { moves ->
+            assertEquals(Act.Outcome, moves.last().act)
             val tried = moves.filter { it.act == Act.Do }.map { it.by }
             assertEquals(tried, moves.last().rolls.mapNotNull { it.by })
         }
-    }
-
-    @Test
-    fun `nothing resolved and nothing to resolve leaves some turns without an outcome, for the next to open on`() {
-        val open = seeds.map { DefaultPlanTurn(seeded(it))(bothHere, BeatLead.People) }
-        assertTrue(open.any { moves -> moves.none { it.act == Act.Outcome } })
-        assertTrue(open.none { it.first().act == Act.Outcome })
     }
 
     @Test
@@ -92,7 +101,10 @@ class PlanTurnTest {
     @Test
     fun `the dice land on every result over many rolls`() {
         val story = ensembleStory(move(Actor.Player, Act.Do, "I open the box."))
-        val results = seeds.flatMap { seed -> DefaultPlanTurn(seeded(seed))(story, BeatLead.People).first().rolls }
+        val results = seeds
+            .flatMap { seed ->
+                DefaultPlanTurn(seeded(seed))(story, BeatLead.People).single { it.act == Act.Outcome }.rolls
+            }
             .map { it.result }.toSet()
         assertEquals(Roll.Result.entries.toSet(), results)
     }

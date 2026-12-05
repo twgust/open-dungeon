@@ -24,11 +24,13 @@ public interface PlanTurn {
 /**
  * Plans a turn by the rules in [EnsembleRules], with [chance] deciding everything left open:
  *
- * - Attempts not yet resolved, the player's or the cast's, open the turn with an outcome that resolves them.
- * - Everyone in the scene gets at most one line and one action; at least one of them acts, everyone moves while there
- *   is room, and the rest is drawn. A turn holds three or four moves, its outcome included.
+ * - A turn holds one outcome and up to three moves by the cast: a line and an action for each in the scene while
+ *   there is room. One person there both speaks and acts; with two, one does both and the other one of them; with
+ *   more, three of them move. At least one move is an action.
  * - The order is shuffled, and drawn again once when it would repeat the last turn's.
- * - A turn that did not open on an outcome ends on one half the time; otherwise its attempts open the next turn.
+ * - Attempts not yet resolved, the player's or the cast's, are resolved by the outcome wherever it falls in the turn,
+ *   with the cast's attempts made before it; only a line never comes first while the player's attempt hangs.
+ *   With nothing to resolve, the turn ends on the outcome, resolving the attempts made in it.
  * - The dice for every attempt an outcome resolves are rolled here, so the narrator only tells them.
  */
 @Inject
@@ -40,14 +42,10 @@ public class DefaultPlanTurn(private val chance: Chance) : PlanTurn {
         val attempts = unresolved(story.beats)
         return when (lead) {
             BeatLead.DescribeScene, BeatLead.TimePasses -> listOf(outcome(scene, attempts, interruption = false))
-            BeatLead.SomethingHappens ->
-                listOf(outcome(scene, attempts, interruption = true)) + moves(scene, total() - 1, story)
+            BeatLead.SomethingHappens -> listOf(outcome(scene, attempts, interruption = true)) + moves(scene, story)
             BeatLead.People -> turn(story, scene, attempts)
         }
     }
-
-    private fun total(): Int =
-        EnsembleRules.MIN_MOVES + chance.below(EnsembleRules.MAX_MOVES - EnsembleRules.MIN_MOVES + 1)
 
     private fun turn(story: Story, scene: Set<CharacterId>, attempts: List<Actor>): List<Cue> {
         // With nobody else there, the narrator alone moves the story, and something breaks in when nothing was tried.
@@ -56,30 +54,32 @@ public class DefaultPlanTurn(private val chance: Chance) : PlanTurn {
                 outcome(scene, attempts, interruption = if (attempts.isEmpty()) true else null),
             )
         }
-        val total = total()
-        if (attempts.isNotEmpty()) {
-            return listOf(outcome(scene, attempts, interruption = null)) + moves(scene, total - 1, story)
-        }
-        val closing = chance.percent(EnsembleRules.CLOSING_OUTCOME_PERCENT)
-        val moves = moves(scene, if (closing) total - 1 else total, story)
-        if (!closing) return moves
-        val done = moves.filter { it.act == Act.Do }.map { it.by }
-        return moves + outcome(scene, done, interruption = null)
+        val moves = moves(scene, story)
+        val at = if (attempts.isEmpty()) moves.size else outcomeAt(moves, playerTried = Actor.Player in attempts)
+        val before = moves.take(at)
+        val resolved = attempts + before.filter { it.act == Act.Do }.map { it.by }
+        return before + outcome(scene, resolved, interruption = null) + moves.drop(at)
     }
 
-    /** At most [room] moves by the cast in [scene], at least one an attempt, drawn again once if they repeat. */
-    private fun moves(scene: Set<CharacterId>, room: Int, story: Story): List<Cue> {
+    /** Where the outcome falls among [moves]: anywhere, but never behind a line opening the turn the player acted in. */
+    private fun outcomeAt(moves: List<Cue>, playerTried: Boolean): Int {
+        val lineFirst = playerTried && moves.firstOrNull()?.act == Act.Say
+        return if (lineFirst) 0 else chance.below(moves.size + 1)
+    }
+
+    /** The cast's moves in [scene], beside the turn's outcome, at least one an attempt, drawn again once if they repeat. */
+    private fun moves(scene: Set<CharacterId>, story: Story): List<Cue> {
         if (scene.isEmpty()) return emptyList()
         val last = lastTurn(story.beats)
-        val first = draw(scene, room)
-        val moves = if (first.pattern() == last) draw(scene, room) else first
+        val first = draw(scene)
+        val moves = if (first.pattern() == last) draw(scene) else first
         return moves.map { (person, act) -> Cue(Actor.Person(person), act, scene) }
     }
 
-    private fun draw(scene: Set<CharacterId>, room: Int): List<Pair<CharacterId, Act>> {
+    private fun draw(scene: Set<CharacterId>): List<Pair<CharacterId, Act>> {
         val people = scene.toList()
         val pool = people.flatMap { listOf(it to Act.Say, it to Act.Do) }
-        val size = room.coerceIn(1, pool.size)
+        val size = minOf(EnsembleRules.MAX_MOVES - 1, pool.size)
         val drawn = mutableListOf(chance.pick(people) to Act.Do)
         for (person in chance.shuffled(people)) {
             if (drawn.size >= size) break
