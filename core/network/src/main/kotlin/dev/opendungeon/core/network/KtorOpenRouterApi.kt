@@ -53,6 +53,14 @@ public class KtorOpenRouterApi(
         }
     }
 
+    override suspend fun listModelsInCategory(apiKey: ApiKey, category: String): NetworkResult<ModelsPageDto> =
+        client.safeRequest {
+            method = HttpMethod.Get
+            url { path("models") }
+            bearerAuth(apiKey.value)
+            parameter("category", category)
+        }
+
     override suspend fun listEndpoints(apiKey: ApiKey, modelId: String): NetworkResult<ModelEndpointsDto> {
         val author = modelId.substringBefore('/')
         val slug = modelId.substringAfter('/', missingDelimiterValue = "")

@@ -4,6 +4,7 @@ import dev.opendungeon.core.model.AiModel
 import dev.opendungeon.core.model.ModelId
 import dev.opendungeon.core.model.ModelParameter.Known
 import dev.opendungeon.core.model.ModelPricing
+import java.math.BigDecimal
 
 private const val TEXT = "text"
 
@@ -25,6 +26,20 @@ internal fun List<AiModel>.matching(filters: ModelFilters): List<AiModel> {
 private fun AiModel.mentions(word: String): Boolean = name.lowercase().contains(word) ||
     id.value.lowercase().contains(word) ||
     description?.lowercase()?.contains(word) == true
+
+/**
+ * Cheapest output first, since output is most of what a story pays for; input price breaks ties. Free models cost
+ * nothing; models whose price is not known, routers among them, come last.
+ */
+internal val CheapestOutputFirst: Comparator<AiModel> =
+    compareBy<AiModel, BigDecimal?>(nullsLast()) { it.pricing.perToken(input = false) }
+        .thenBy(nullsLast()) { it.pricing.perToken(input = true) }
+
+private fun ModelPricing.perToken(input: Boolean): BigDecimal? = when (this) {
+    ModelPricing.Free -> BigDecimal.ZERO
+    is ModelPricing.Metered -> if (input) promptPerToken else completionPerToken
+    ModelPricing.Dynamic, ModelPricing.Unknown -> null
+}
 
 /** [ranking]'s order; models it leaves out, such as ones added since, follow in their own order. */
 internal fun List<AiModel>.rankedBy(ranking: List<ModelId>): List<AiModel> {

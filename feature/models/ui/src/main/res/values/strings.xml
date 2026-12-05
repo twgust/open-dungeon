@@ -18,6 +18,7 @@
     </plurals>
     <string name="picker_count_of">%1$d of %2$d</string>
     <string name="picker_chosen">Chosen</string>
+    <string name="filter_every_model">All models</string>
     <string name="filter_free">Free</string>
     <string name="filter_tools">Tools</string>
     <string name="filter_context">%1$s+</string>
@@ -25,13 +26,11 @@
     <string name="modality_audio">Audio</string>
     <string name="modality_file">Files</string>
     <string name="modality_video">Video</string>
-    <string name="sort_default">Default</string>
     <string name="sort_popular">Popular</string>
     <string name="sort_trending">Trending</string>
     <string name="sort_newest">Newest</string>
     <string name="sort_intelligence">Smartest</string>
     <string name="sort_cheapest">Cheapest</string>
-    <string name="sort_priciest">Priciest</string>
     <string name="sort_context">Longest context</string>
     <string name="sort_throughput">Fastest</string>
     <string name="sort_latency">Lowest latency</string>

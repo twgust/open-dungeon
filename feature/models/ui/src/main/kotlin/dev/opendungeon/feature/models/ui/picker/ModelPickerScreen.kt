@@ -104,7 +104,8 @@ fun ModelPickerScreen(
 ) {
     Box(modifier.fillMaxSize().background(Paper.colors.paper).safeDrawingPadding().imePadding()) {
         Column(Modifier.fillMaxSize()) {
-            if (state.isRefreshing || state.isSorting) BusyLine() else Spacer(Modifier.height(2.dp))
+            val busy = state.isRefreshing || state.isSorting || state.catalog == CatalogStatus.Loading
+            if (busy) BusyLine() else Spacer(Modifier.height(2.dp))
             PageHeader(title = titleOf(state.purpose), onBack = onBack) {
                 GhostTextButton(
                     text = stringResource(R.string.picker_refresh),
@@ -151,6 +152,9 @@ private fun SearchField(query: String, onIntent: (PickerIntent) -> Unit) {
 private fun Filters(state: PickerState, onIntent: (PickerIntent) -> Unit) {
     val filters = state.filters
     PillRow {
+        SmallPill(stringResource(R.string.filter_every_model), state.showsEveryModel) {
+            onIntent(PickerIntent.ToggleEveryModel)
+        }
         SmallPill(stringResource(R.string.filter_free), filters.freeOnly) { onIntent(PickerIntent.ToggleFreeOnly) }
         SmallPill(stringResource(R.string.filter_tools), filters.tools) { onIntent(PickerIntent.ToggleTools) }
         state.inputModalities.forEach { modality ->

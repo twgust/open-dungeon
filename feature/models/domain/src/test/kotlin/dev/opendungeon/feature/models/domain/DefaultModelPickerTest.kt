@@ -11,6 +11,7 @@ import dev.opendungeon.domain.openrouter.Catalog
 import dev.opendungeon.domain.openrouter.testing.FETCHED_AT
 import dev.opendungeon.domain.openrouter.testing.FakeModelCatalog
 import dev.opendungeon.domain.openrouter.testing.FakeModelSetup
+import dev.opendungeon.domain.openrouter.testing.FakeStorytellingModels
 import dev.opendungeon.domain.openrouter.testing.aiModel
 import dev.opendungeon.domain.story.Beat
 import dev.opendungeon.domain.story.BeatId
@@ -66,7 +67,8 @@ class DefaultModelPickerTest {
         setup: FakeModelSetup = FakeModelSetup(),
         now: Instant = FETCHED_AT + 1.hours,
         stories: InMemoryStories = InMemoryStories(salt),
-    ) = DefaultModelPicker(backgroundScope, catalog, setup, stories, FixedClock(now))
+        storytelling: FakeStorytellingModels = FakeStorytellingModels(),
+    ) = DefaultModelPicker(backgroundScope, catalog, setup, stories, storytelling, FixedClock(now))
 
     private val salt = Story(StoryId("salt"), StorySetup(), listOf(Beat(BeatId("b1"), Beat.Kind.Opening, "Rain.")))
 
@@ -78,11 +80,75 @@ class DefaultModelPickerTest {
         val state = picker(catalog).state.value
 
         assertEquals(CatalogStatus.Ready, state.catalog)
-        assertEquals(listOf(hermes, gemma, gemini), state.models)
+        assertEquals(listOf(gemma, hermes, gemini), state.models)
         assertEquals(3, state.total)
         assertEquals(listOf("image", "audio", "file"), state.inputModalities)
         assertEquals(0, catalog.refreshes)
     }
+
+    @Test
+    fun `opens on the storytelling models, every model one toggle away`() = runTest(UnconfinedTestDispatcher()) {
+        val storytelling = FakeStorytellingModels(pick = { setOf(gemini.id, gemma.id) })
+        val picker = picker(storytelling = storytelling)
+
+        assertFalse(picker.state.value.showsEveryModel)
+        assertEquals(listOf(gemma, gemini), picker.state.value.models)
+        assertEquals(2, picker.state.value.total)
+
+        picker.toggleEveryModel()
+        assertTrue(picker.state.value.showsEveryModel)
+        assertEquals(listOf(gemma, hermes, gemini), picker.state.value.models)
+        assertEquals(3, picker.state.value.total)
+
+        picker.toggleEveryModel()
+        assertEquals(listOf(gemma, gemini), picker.state.value.models)
+    }
+
+    @Test
+    fun `the chosen model stays listed though it is no storyteller`() = runTest(UnconfinedTestDispatcher()) {
+        val picker = picker(
+            setup = FakeModelSetup(chosen = hermes.id),
+            storytelling = FakeStorytellingModels(pick = { setOf(gemini.id) }),
+        )
+
+        assertEquals(listOf(hermes, gemini), picker.state.value.models)
+        assertEquals(hermes.id, picker.state.value.chosen)
+    }
+
+    @Test
+    fun `the list waits for the storytelling models, while every model is at hand`() =
+        runTest(UnconfinedTestDispatcher()) {
+            val storytelling = FakeStorytellingModels()
+            val picked = CompletableDeferred<Set<ModelId>>().also(storytelling.held::addLast)
+            val picker = picker(storytelling = storytelling)
+
+            assertEquals(CatalogStatus.Loading, picker.state.value.catalog)
+            picker.toggleEveryModel()
+            assertEquals(CatalogStatus.Ready, picker.state.value.catalog)
+            picker.toggleEveryModel()
+
+            picked.complete(setOf(hermes.id))
+            assertEquals(CatalogStatus.Ready, picker.state.value.catalog)
+            assertEquals(listOf(hermes), picker.state.value.models)
+        }
+
+    @Test
+    fun `cheapest output comes first, input price breaks ties, unknown prices go last`() =
+        runTest(UnconfinedTestDispatcher()) {
+            fun metered(input: String, output: String) =
+                ModelPricing.Metered(input.toBigDecimal(), output.toBigDecimal())
+            val router = aiModel("openrouter/auto", pricing = ModelPricing.Dynamic)
+            val dear = aiModel("a/dear-output", pricing = metered("0.0000001", "0.00001"))
+            val cheapOut = aiModel("a/cheap-output", pricing = metered("0.000005", "0.000001"))
+            val cheapBoth = aiModel("a/cheap-both", pricing = metered("0.0000001", "0.000001"))
+            val free = aiModel("a/free", pricing = ModelPricing.Free)
+            val catalog = FakeModelCatalog(Catalog(listOf(router, dear, cheapOut, cheapBoth, free), FETCHED_AT))
+
+            assertEquals(
+                listOf(free, cheapBoth, cheapOut, dear, router),
+                picker(catalog).state.value.models,
+            )
+        }
 
     @Test
     fun `a catalog older than a day is fetched again on opening`() = runTest(UnconfinedTestDispatcher()) {
@@ -187,7 +253,7 @@ class DefaultModelPickerTest {
             picker.sortBy(ModelSort.TopWeekly)
             assertEquals(ModelSort.TopWeekly, picker.state.value.sort)
             assertTrue(picker.state.value.isSorting)
-            assertEquals(listOf(hermes, gemma, gemini), picker.state.value.models, "the old order until ranked")
+            assertEquals(listOf(gemma, hermes, gemini), picker.state.value.models, "the old order until ranked")
 
             ranking.complete(Outcome.Success(listOf(gemini.id, hermes.id)))
             assertFalse(picker.state.value.isSorting)

@@ -5,7 +5,7 @@ import androidx.room.Insert
 import androidx.room.Query
 import androidx.room.Transaction
 
-/** OpenRouter's rankings of the stored catalog, one ordered list of ids per sort. */
+/** OpenRouter's rankings of the stored catalog, one ordered list of ids per sort or per category's shortlist. */
 @Dao
 public interface RankingDao {
 

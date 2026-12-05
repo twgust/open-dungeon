@@ -23,13 +23,11 @@ internal fun contextLabel(tokens: Int): String = stringResource(R.string.context
 @Composable
 internal fun ModelSort?.label(): String = stringResource(
     when (this) {
-        null -> R.string.sort_default
+        null -> R.string.sort_cheapest
         ModelSort.MostPopular -> R.string.sort_popular
         ModelSort.TopWeekly -> R.string.sort_trending
         ModelSort.Newest -> R.string.sort_newest
         ModelSort.Intelligence -> R.string.sort_intelligence
-        ModelSort.PriceLowToHigh -> R.string.sort_cheapest
-        ModelSort.PriceHighToLow -> R.string.sort_priciest
         ModelSort.ContextHighToLow -> R.string.sort_context
         ModelSort.Throughput -> R.string.sort_throughput
         ModelSort.Latency -> R.string.sort_latency

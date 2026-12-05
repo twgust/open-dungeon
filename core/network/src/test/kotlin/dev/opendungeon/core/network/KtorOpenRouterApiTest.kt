@@ -87,6 +87,16 @@ class KtorOpenRouterApiTest {
     }
 
     @Test
+    fun `asks for a category's shortlist on the whole catalog`() = runTest {
+        api { json("""{"data":[],"total_count":0,"links":{"next":null}}""") }
+            .listModelsInCategory(apiKey, "roleplay")
+
+        val request = requests.single()
+        assertEquals("https://openrouter.ai/api/v1/models?category=roleplay", request.url.toString())
+        assertEquals("Bearer ${apiKey.value}", request.headers[HttpHeaders.Authorization])
+    }
+
+    @Test
     fun `lists a model's providers, keeping a variant's suffix in its own segment`() = runTest {
         val result = api {
             json(fixture("model_endpoints.json"))
