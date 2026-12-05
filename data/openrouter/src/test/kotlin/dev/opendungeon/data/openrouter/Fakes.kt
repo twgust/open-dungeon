@@ -37,10 +37,14 @@ internal class FakeOpenRouterApi(
     private val endpoints: (
         modelId: String,
     ) -> NetworkResult<ModelEndpointsDto> = { error("unexpected listEndpoints") },
+    private val category: (
+        category: String,
+    ) -> NetworkResult<ModelsPageDto> = { error("unexpected listModelsInCategory") },
 ) : OpenRouterApi {
     val requestedOffsets = mutableListOf<Int>()
     val requestedSorts = mutableListOf<String?>()
     val requestedEndpoints = mutableListOf<String>()
+    val requestedCategories = mutableListOf<String>()
 
     override suspend fun listModelsForKey(
         apiKey: ApiKey,
@@ -51,6 +55,11 @@ internal class FakeOpenRouterApi(
         requestedOffsets += offset
         requestedSorts += sort
         return pages(offset)
+    }
+
+    override suspend fun listModelsInCategory(apiKey: ApiKey, category: String): NetworkResult<ModelsPageDto> {
+        requestedCategories += category
+        return category(category)
     }
 
     override suspend fun listEndpoints(apiKey: ApiKey, modelId: String): NetworkResult<ModelEndpointsDto> {

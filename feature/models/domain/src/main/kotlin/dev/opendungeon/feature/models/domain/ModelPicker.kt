@@ -10,8 +10,9 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 
 /**
- * Finding and choosing a model in the stored catalog, for one [ModelPurpose]. Searching, filtering and sorting change the list
- * at once; a sort OpenRouter has not ranked yet is fetched, and taken back if the fetch fails.
+ * Finding and choosing a model in the stored catalog, for one [ModelPurpose]. The list starts out at the models worth
+ * writing stories with, cheapest output first, and can open up to every model. Searching, filtering and sorting change
+ * the list at once; a sort OpenRouter has not ranked yet is fetched, and taken back if the fetch fails.
  */
 public interface ModelPicker {
 
@@ -21,11 +22,14 @@ public interface ModelPicker {
 
     public fun search(query: String)
 
-    /** Sorts by OpenRouter's [sort], or its default order for `null`. */
+    /** Sorts by OpenRouter's [sort], or cheapest output first for `null`. */
     public fun sortBy(sort: ModelSort?)
 
     /** Shows only models that read [modality] as input, or stops filtering by it. */
     public fun toggleInput(modality: String)
+
+    /** Opens the list up to every model in the catalog, or narrows it back to the ones worth writing stories with. */
+    public fun toggleEveryModel()
 
     public fun toggleFreeOnly()
 
@@ -71,9 +75,15 @@ public data class PickerState(
     val catalog: CatalogStatus = CatalogStatus.Loading,
     /** The models that pass the filters, in the chosen order. */
     val models: List<AiModel> = emptyList(),
-    /** How many models the whole catalog holds. */
+    /** How many models there are before filtering: every model in the catalog, or the storytelling ones. */
     val total: Int = 0,
+    /**
+     * Every model in the catalog is listed, not only the ones worth writing stories with. The model chosen for the
+     * purpose is listed either way.
+     */
+    val showsEveryModel: Boolean = false,
     val filters: ModelFilters = ModelFilters(),
+    /** OpenRouter's order, or `null` for cheapest output first. */
     val sort: ModelSort? = null,
     /** True while OpenRouter ranks the models for [sort]; the list keeps its last order meanwhile. */
     val isSorting: Boolean = false,
@@ -87,7 +97,7 @@ public data class PickerState(
 )
 
 public sealed interface CatalogStatus {
-    /** No catalog is stored yet and one is being fetched. */
+    /** No catalog is stored yet and one is being fetched, or the storytelling models in it are being picked out. */
     public data object Loading : CatalogStatus
 
     /** No catalog is stored and fetching one failed. */

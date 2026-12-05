@@ -62,6 +62,10 @@ class ViewModelsTest {
             calls += "toggleInput($modality)"
         }
 
+        override fun toggleEveryModel() {
+            calls += "toggleEveryModel"
+        }
+
         override fun toggleFreeOnly() {
             calls += "toggleFreeOnly"
         }
@@ -151,6 +155,7 @@ class ViewModelsTest {
             PickerIntent.Search("hermes"),
             PickerIntent.SortBy(ModelSort.Newest),
             PickerIntent.ToggleInput("image"),
+            PickerIntent.ToggleEveryModel,
             PickerIntent.ToggleFreeOnly,
             PickerIntent.ToggleTools,
             PickerIntent.ToggleContext(128_000),
@@ -166,6 +171,7 @@ class ViewModelsTest {
                 "search(hermes)",
                 "sortBy(Newest)",
                 "toggleInput(image)",
+                "toggleEveryModel",
                 "toggleFreeOnly",
                 "toggleTools",
                 "toggleContext(128000)",

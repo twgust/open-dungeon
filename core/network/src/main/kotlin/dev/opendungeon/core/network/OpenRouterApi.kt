@@ -31,6 +31,12 @@ public interface OpenRouterApi {
     ): NetworkResult<ModelsPageDto>
 
     /**
+     * `GET /models?category=`: OpenRouter's usage shortlist for [category], the 20 or so models most used for it over
+     * the past week. Unlike [listModelsForKey] it is not narrowed to what the key may use, and it is not paginated.
+     */
+    public suspend fun listModelsInCategory(apiKey: ApiKey, category: String): NetworkResult<ModelsPageDto>
+
+    /**
      * `GET /models/{author}/{slug}/endpoints`: every provider serving [modelId], each with its own
      * parameters, limits and prices. [modelId] is a catalog id such as `deepseek/deepseek-chat-v3.1`.
      */

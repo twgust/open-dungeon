@@ -4,6 +4,7 @@ import dev.opendungeon.core.credentials.ApiKeyStore
 import dev.opendungeon.core.model.AiModel
 import dev.opendungeon.core.model.ApiKey
 import dev.opendungeon.core.model.DataError
+import dev.opendungeon.core.model.ModelCategory
 import dev.opendungeon.core.model.ModelEndpoint
 import dev.opendungeon.core.model.ModelId
 import dev.opendungeon.core.model.ModelSort
@@ -14,7 +15,10 @@ import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.Inject
 
-/** Pages through `GET /models/user` and reads `GET /models/{author}/{slug}/endpoints` with the stored key. */
+/**
+ * Pages through `GET /models/user`, and reads `GET /models?category=` and `GET /models/{author}/{slug}/endpoints`, with
+ * the stored key.
+ */
 @Inject
 @ContributesBinding(AppScope::class)
 public class OpenRouterRemoteCatalog(private val api: OpenRouterApi, private val store: ApiKeyStore) :
@@ -22,6 +26,13 @@ public class OpenRouterRemoteCatalog(private val api: OpenRouterApi, private val
 
     override suspend fun fetchModels(sort: ModelSort?): Outcome<List<AiModel>, DataError> =
         store.withApiKey { fetchAllPages(it, sort) }
+
+    override suspend fun fetchCategory(category: ModelCategory): Outcome<List<ModelId>, DataError> =
+        store.withApiKey { apiKey ->
+            api.listModelsInCategory(apiKey, category.wireName).toDataOutcome { page ->
+                page.data.filter { it.servesChat }.map { ModelId(it.id) }
+            }
+        }
 
     override suspend fun fetchEndpoints(id: ModelId): Outcome<List<ModelEndpoint>, DataError> =
         store.withApiKey { apiKey ->

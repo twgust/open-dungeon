@@ -41,6 +41,7 @@ class ModelPickerViewModel(pickerFactory: ModelPicker.Factory) :
         is PickerIntent.Search -> picker.search(intent.query)
         is PickerIntent.SortBy -> picker.sortBy(intent.sort)
         is PickerIntent.ToggleInput -> picker.toggleInput(intent.modality)
+        PickerIntent.ToggleEveryModel -> picker.toggleEveryModel()
         PickerIntent.ToggleFreeOnly -> picker.toggleFreeOnly()
         PickerIntent.ToggleTools -> picker.toggleTools()
         is PickerIntent.ToggleContext -> picker.toggleContext(intent.tokens)

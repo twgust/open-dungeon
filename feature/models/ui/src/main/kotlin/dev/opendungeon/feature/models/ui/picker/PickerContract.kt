@@ -17,6 +17,8 @@ sealed interface PickerIntent {
 
     data class ToggleInput(val modality: String) : PickerIntent
 
+    data object ToggleEveryModel : PickerIntent
+
     data object ToggleFreeOnly : PickerIntent
 
     data object ToggleTools : PickerIntent

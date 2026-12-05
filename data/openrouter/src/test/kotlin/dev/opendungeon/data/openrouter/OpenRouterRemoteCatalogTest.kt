@@ -2,6 +2,7 @@ package dev.opendungeon.data.openrouter
 
 import dev.opendungeon.core.model.AiModel
 import dev.opendungeon.core.model.DataError
+import dev.opendungeon.core.model.ModelCategory
 import dev.opendungeon.core.model.ModelEndpoint
 import dev.opendungeon.core.model.ModelId
 import dev.opendungeon.core.model.ModelParameter
@@ -127,6 +128,28 @@ class OpenRouterRemoteCatalogTest {
 
         assertEquals(listOf<String?>("top-weekly"), api.requestedSorts)
         assertEquals(listOf("b/second", "a/first"), models.map { it.id.value })
+    }
+
+    @Test
+    fun `reads a category's shortlist in OpenRouter's order, without models that cannot chat`() = runTest {
+        val api = FakeOpenRouterApi(category = {
+            Outcome.Success(
+                ModelsPageDto(
+                    listOf(
+                        model("b/most-used"),
+                        model("a/batch:batch", endpoints = listOf("/api/v1/batches")),
+                        model("a/next"),
+                    ),
+                ),
+            )
+        })
+
+        val ids = assertIs<Outcome.Success<List<ModelId>>>(
+            OpenRouterRemoteCatalog(api, FakeApiKeyStore(VALID_KEY)).fetchCategory(ModelCategory.Roleplay),
+        ).value
+
+        assertEquals(listOf("roleplay"), api.requestedCategories)
+        assertEquals(listOf("b/most-used", "a/next"), ids.map { it.value })
     }
 
     @Test

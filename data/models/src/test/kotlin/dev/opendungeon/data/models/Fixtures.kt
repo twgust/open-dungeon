@@ -3,6 +3,7 @@ package dev.opendungeon.data.models
 import dev.opendungeon.core.model.AiModel
 import dev.opendungeon.core.model.DataError
 import dev.opendungeon.core.model.DefaultParameters
+import dev.opendungeon.core.model.ModelCategory
 import dev.opendungeon.core.model.ModelEndpoint
 import dev.opendungeon.core.model.ModelId
 import dev.opendungeon.core.model.ModelParameter
@@ -42,12 +43,19 @@ internal val METERED = ModelPricing.Metered(BigDecimal("0.0000012"), BigDecimal(
 
 internal class FakeRemoteCatalog(
     var models: (ModelSort?) -> Outcome<List<AiModel>, DataError> = { error("unexpected fetchModels") },
+    var categories: (ModelCategory) -> Outcome<List<ModelId>, DataError> = { error("unexpected fetchCategory") },
 ) : RemoteModelCatalog {
     val requestedSorts = mutableListOf<ModelSort?>()
+    val requestedCategories = mutableListOf<ModelCategory>()
 
     override suspend fun fetchModels(sort: ModelSort?): Outcome<List<AiModel>, DataError> {
         requestedSorts += sort
         return models(sort)
+    }
+
+    override suspend fun fetchCategory(category: ModelCategory): Outcome<List<ModelId>, DataError> {
+        requestedCategories += category
+        return categories(category)
     }
 
     override suspend fun fetchEndpoints(id: ModelId): Outcome<List<ModelEndpoint>, DataError> =

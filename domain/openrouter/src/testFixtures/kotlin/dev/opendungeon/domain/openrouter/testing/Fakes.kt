@@ -14,6 +14,7 @@ import dev.opendungeon.core.model.Tuning
 import dev.opendungeon.domain.openrouter.Catalog
 import dev.opendungeon.domain.openrouter.ModelCatalogRepository
 import dev.opendungeon.domain.openrouter.ModelSetupRepository
+import dev.opendungeon.domain.openrouter.StorytellingModels
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -108,6 +109,15 @@ public class FakeModelCatalog(initial: Catalog? = null) : ModelCatalogRepository
         clears++
         return clearResult.also { if (it is Outcome.Success) stored.value = null }
     }
+}
+
+/** Picks with [pick], every model of the catalog unless a test says otherwise; [held] answers decide when one lands. */
+public class FakeStorytellingModels(
+    public var pick: (Catalog) -> Set<ModelId> = { catalog -> catalog.models.mapTo(linkedSetOf(), AiModel::id) },
+) : StorytellingModels {
+    public val held: ArrayDeque<CompletableDeferred<Set<ModelId>>> = ArrayDeque()
+
+    override suspend fun among(catalog: Catalog): Set<ModelId> = held.removeFirstOrNull()?.await() ?: pick(catalog)
 }
 
 /** The chosen models and tunings in memory. Writes fail with [failure] while it is set. */

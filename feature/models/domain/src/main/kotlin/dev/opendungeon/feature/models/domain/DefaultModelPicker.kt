@@ -8,6 +8,7 @@ import dev.opendungeon.core.model.mapError
 import dev.opendungeon.domain.openrouter.Catalog
 import dev.opendungeon.domain.openrouter.ModelCatalogRepository
 import dev.opendungeon.domain.openrouter.ModelSetupRepository
+import dev.opendungeon.domain.openrouter.StorytellingModels
 import dev.opendungeon.domain.story.StoryRepository
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
@@ -27,7 +28,9 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -40,8 +43,8 @@ import kotlin.time.Instant
 internal val CatalogMaxAge = 1.days
 
 /**
- * Everything the player set lives in [local]; the list is derived from it, the stored catalog and the
- * stored choices for the purpose, so a verb's effect shows as soon as [local] changes.
+ * Everything the player set lives in [local]; the list is derived from it, the stored catalog, the storytelling models
+ * in it and the stored choices for the purpose, so a verb's effect shows as soon as [local] changes.
  */
 @Suppress("TooManyFunctions") // The verbs of ModelPicker; everything else here is private.
 internal class DefaultModelPicker(
@@ -49,6 +52,7 @@ internal class DefaultModelPicker(
     private val catalog: ModelCatalogRepository,
     private val setup: ModelSetupRepository,
     private val stories: StoryRepository,
+    private val storytelling: StorytellingModels,
     private val clock: Clock,
 ) : ModelPicker {
 
@@ -61,6 +65,7 @@ internal class DefaultModelPicker(
     private data class Local(
         val purpose: ModelPurpose = ModelPurpose.Writing,
         val filters: ModelFilters = ModelFilters(),
+        val everyModel: Boolean = false,
         val sort: ModelSort? = null,
         /** The last sort whose ranking was at hand: where a failed sort goes back to. */
         val appliedSort: ModelSort? = null,
@@ -85,10 +90,15 @@ internal class DefaultModelPicker(
             storedFor(purpose).map { purpose to it }
         }
 
+    /** The storytelling models of the stored catalog; `null` until they are first picked out. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val storytellers: Flow<Set<ModelId>?> =
+        catalog.catalog.mapLatest { stored -> stored?.let { storytelling.among(it) } }.onStart { emit(null) }
+
     override val state: StateFlow<PickerState> =
-        combine(catalog.catalog, choices, local) { stored, (purpose, choices), local ->
+        combine(catalog.catalog, choices, local, storytellers) { stored, (purpose, choices), local, storytellers ->
             // Until the choices for a new purpose arrive, the last purpose's would show under its name.
-            if (purpose == local.purpose) render(stored, choices, local) else null
+            if (purpose == local.purpose) render(stored, storytellers, choices, local) else null
         }
             .filterNotNull()
             .stateIn(scope, SharingStarted.Eagerly, PickerState())
@@ -132,6 +142,8 @@ internal class DefaultModelPicker(
         val inputs = it.filters.inputs
         it.copy(filters = it.filters.copy(inputs = if (modality in inputs) inputs - modality else inputs + modality))
     }
+
+    override fun toggleEveryModel() = local.update { it.copy(everyModel = !it.everyModel) }
 
     override fun toggleFreeOnly() = local.update { it.copy(filters = it.filters.copy(freeOnly = !it.filters.freeOnly)) }
 
@@ -217,31 +229,40 @@ internal class DefaultModelPicker(
         }
     }
 
-    private fun render(stored: Catalog?, choices: Stored, local: Local): PickerState {
+    private fun render(stored: Catalog?, storytellers: Set<ModelId>?, choices: Stored, local: Local): PickerState {
+        val pending = local.pending?.takeIf { it.purpose == local.purpose }
+        val chosen = if (pending != null) pending.id else choices.chosen
+        val all = stored?.models.orEmpty()
+        // The chosen model stays in sight even when it is not one of the storytellers.
+        val pool = when {
+            local.everyModel -> all
+            storytellers == null -> null
+            else -> all.filter { it.id in storytellers || it.id == chosen }
+        }
         val status = when {
-            stored != null -> CatalogStatus.Ready
-            local.refreshError != null -> CatalogStatus.Missing(local.refreshError)
+            stored != null && pool != null -> CatalogStatus.Ready
+            stored == null && local.refreshError != null -> CatalogStatus.Missing(local.refreshError)
             else -> CatalogStatus.Loading
         }
-        val all = stored?.models.orEmpty()
-        val order = (if (local.isSorting) local.appliedSort else local.sort)?.let(local.rankings::get)
-        val ordered = order?.let(all::rankedBy) ?: all
-        val pending = local.pending?.takeIf { it.purpose == local.purpose }
+        val shown = pool.orEmpty()
+        val ranking = (if (local.isSorting) local.appliedSort else local.sort)?.let(local.rankings::get)
+        val ordered = ranking?.let(shown::rankedBy) ?: shown.sortedWith(CheapestOutputFirst)
         return PickerState(
             purpose = local.purpose,
             catalog = status,
             models = ordered.matching(local.filters),
-            total = all.size,
+            total = shown.size,
+            showsEveryModel = local.everyModel,
             filters = local.filters,
             sort = local.sort,
             isSorting = local.isSorting,
             isRefreshing = local.isRefreshing,
-            chosen = if (pending != null) pending.id else choices.chosen,
+            chosen = chosen,
             fallback = when (local.purpose) {
                 ModelPurpose.Writing -> null
                 is ModelPurpose.Story -> Fallback.EveryStory(choices.everyStory?.let { stored?.get(it)?.name })
             },
-            inputModalities = all.inputModalities(),
+            inputModalities = shown.inputModalities(),
         )
     }
 }
@@ -252,7 +273,9 @@ public class DefaultModelPickerFactory(
     private val catalog: ModelCatalogRepository,
     private val setup: ModelSetupRepository,
     private val stories: StoryRepository,
+    private val storytelling: StorytellingModels,
     private val clock: Clock,
 ) : ModelPicker.Factory {
-    override fun create(scope: CoroutineScope): ModelPicker = DefaultModelPicker(scope, catalog, setup, stories, clock)
+    override fun create(scope: CoroutineScope): ModelPicker =
+        DefaultModelPicker(scope, catalog, setup, stories, storytelling, clock)
 }
