@@ -91,14 +91,14 @@ data class Roll(val by: Actor?, val result: Result) { enum class Result { Succes
 Inputs: the roster, the beats since the last Outcome (attempts still unresolved), the previous AI turn's slot pattern,
 the lead, and a `Random` (injected; tests pass a seeded one).
 
-1. **Unresolved attempts** are the Do beats (player's and characters') after the latest Outcome. If any exist, the turn
-   **opens with an Outcome** that resolves them.
-2. **Character slots**: a pool of a Say and a Do for each roster member. At least one Do is always drawn (when there is
-   anyone), every member gets at least one slot while room allows, and the rest is drawn at random. Total slots,
-   Outcome included, is 3 or 4 at random, never more than the pool allows; with nobody present the turn is one Outcome.
-3. **Order** is shuffled. A character's Say and Do may come in either order.
-4. **Closing Outcome**: when the turn did not open with one and holds a character Do, it ends on an Outcome half the
-   time (resolving those Dos now); otherwise they are resolved by the next turn's opening Outcome.
+1. **Budget**: every turn with anyone present holds exactly one Outcome and up to three character slots, four at
+   most. One character: a Say and a Do. Two: one of them both, the other one of the two. Three or more: three of them,
+   one slot each. At least one Do is always drawn. With nobody present the turn is one Outcome.
+2. **Order** is shuffled. A character's Say and Do may come in either order.
+3. **Unresolved attempts** are the Do beats (player's and characters') after the latest Outcome. If any exist, the
+   Outcome falls anywhere in the turn and resolves them along with the character Dos placed before it; the Dos after
+   it wait for the next turn's Outcome. The one rule: after the player's Do, a character's Say never opens the turn.
+4. **Nothing to resolve**: the turn ends on its Outcome, resolving the character Dos made in it.
 5. **Variety**: if the drawn pattern (actor and act, in order) equals the previous turn's, it is drawn again once.
 6. **Dice** for each attempt an Outcome resolves: Success 40%, Partial 35%, Failure 25%. Each Outcome also rolls an
    **Interruption** at 15% (forced for Something happens, and for an Outcome with nothing to resolve). Rolls are stored
@@ -140,11 +140,14 @@ and a token cap only where reasoning is off (a cap would be spent on reasoning o
 Tuning: the story model's tuning, with reasoning `Off` where the model allows it, else the lowest effort it lists.
 
 The prompts as sent, worked on the bundled Skippa story, are in `domain/drafting/src/test/.../SkippaPromptsTest.kt`,
-which writes them out. Every request has one shape: a short system prompt saying whose moves are written and the
-rules every move keeps; then, most lasting first and most pressing last, who (a character's own whole card), the world
+which writes them out. Every request has one shape: a system prompt that opens on the one form it writes (a line, an
+action or an outcome, each its own prompt), states it, and shows two examples of it from another story; then, most
+lasting first and most pressing last, who (a character's own card, its voice only when writing a line), the world
 (essentials, the lore named lately, limits), who is here (to a character: names and looks only; to the narrator: each
-card but its secret), the story as that writer knows it (one paragraph per beat, as the player reads it, in the second
-person, spoken lines tagged `Name: "…"`), the player's note and direction, and the one thing to write now. The
+card but its secret and voice), the story as that writer knows it (one paragraph per beat, as the player reads it, in the second
+person, spoken lines tagged `Name: "…"`), the player's note and direction, and the one thing to write now, ending on the form again. The form leads and ends
+because a model with reasoning off follows what comes first and last; and actions and outcomes are never shown how
+anyone talks, since a card's voice in front of them only invites speech. The
 narrator is told each roll against the attempt as the story told it.
 
 The story's AI instructions are not sent: they are written for a narrator writing whole beats. What a story is lives

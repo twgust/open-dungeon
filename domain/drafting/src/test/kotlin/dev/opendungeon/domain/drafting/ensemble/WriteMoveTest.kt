@@ -51,7 +51,7 @@ class WriteMoveTest {
     fun `the narrator is told the dice and tells the player's moves to them`() {
         val cue = Cue(Actor.Narrator, Act.Outcome, both, listOf(Roll(Actor.Player, Roll.Result.Partial)))
         val text = request(cue).messages.joinToString("\n") { it.text }
-        assertTrue("- You open the box. → It partly works" in text, text)
+        assertTrue("- You open the box. (it partly works" in text, text)
         assertFalse("chewed the box" in text)
     }
 

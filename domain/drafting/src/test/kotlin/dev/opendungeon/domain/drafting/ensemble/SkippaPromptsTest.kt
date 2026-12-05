@@ -83,7 +83,7 @@ class SkippaPromptsTest {
                 .joinToString("\n\n") { (title, text) -> "## $title\n\n```text\n$text\n```" },
         )
 
-        assertTrue("- You kneel and peel the box open. → It works." in narrator, narrator)
+        assertTrue("- You kneel and peel the box open. (it works)" in narrator, narrator)
         assertTrue("You: \"See, it's just- OH MY GOD\"" in narrator)
         assertFalse("Biscuit" in narrator.substringAfter("Here now:").substringBefore("The story so far:"))
         assertFalse("dark comedy. Nobody here is safe" in narrator, "The narrator's AI instructions are not sent")
@@ -92,7 +92,17 @@ class SkippaPromptsTest {
         assertTrue("- Gus: Lean, average height" in says, says)
         assertFalse("Single. Just moved" in says, "Gus's private card lines are not Skippa's to know")
         assertFalse(biscuit.name!! + ":" in says.substringAfter("Here now:"), "Biscuit is not in the scene")
-        assertTrue(says.trimEnd().endsWith("Skippa:"))
-        assertTrue(does.contains("What Skippa does next"))
+        assertTrue(says.trimEnd().endsWith("in double quotes, nothing else:"))
+        assertTrue(does.trimEnd().endsWith("Only what Skippa does, nothing said aloud:"))
+
+        val lineSystem = says.substringBefore("[User]")
+        val actionSystem = does.substringBefore("[User]")
+        assertTrue("You write what Skippa says aloud" in lineSystem, lineSystem)
+        assertTrue("You write what Skippa does" in actionSystem, actionSystem)
+        assertTrue("no words in quotes" in actionSystem, "An action is told it speaks not at all")
+        assertTrue("no words in quotes" in narrator.substringBefore("[User]"), "So is the narrator")
+        assertTrue("\nSpeech: " in says, "A line is written in the speaker's voice")
+        assertFalse("\nSpeech: " in does, "An action is not shown how anyone talks")
+        assertFalse("\nSpeech: " in narrator, "Nor is the narrator")
     }
 }

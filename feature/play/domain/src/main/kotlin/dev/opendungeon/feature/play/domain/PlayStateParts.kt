@@ -41,7 +41,9 @@ internal fun beatsOf(shown: Story, rewriting: Boolean): List<PlayBeat> {
             open is Composer.Reason && index != last -> PlayBeat.Look.Faded
             else -> PlayBeat.Look.Plain
         }
-        PlayBeat(beat.id, beat.kind, beat.text, look, beat.mode, speaker = shown.speakerOf(beat))
+        val mover = shown.moverOf(beat)
+        val action = mover != null && beat.cue?.act == Act.Do
+        PlayBeat(beat.id, beat.kind, beat.text, look, beat.mode, mover = mover, action = action)
     }
 }
 
@@ -86,9 +88,8 @@ internal fun Story.primaryOf(writing: Boolean): Primary {
     }
 }
 
-/** Who says [beat] aloud, when it is a line a cast member says in a story the cast tells. */
-private fun Story.speakerOf(beat: Beat): String? {
-    val cue = beat.cue?.takeIf { it.act == Act.Say } ?: return null
-    val by = cue.by as? Actor.Person ?: return null
+/** Who of the cast says or does [beat], in a story the cast tells. */
+private fun Story.moverOf(beat: Beat): String? {
+    val by = beat.cue?.by as? Actor.Person ?: return null
     return setup.cast.firstOrNull { it.id == by.id }?.let(EnsembleNames::of)
 }
