@@ -283,9 +283,11 @@ internal class DefaultPlaySession(
         val current = idle() ?: return@enqueue
         when (val open = current.unsent.composer) {
             null -> Unit
+            // The guide is kept before the beat is asked for, so a beat that fails, or is taken back, leaves it.
             is Composer.Guide -> {
-                val guide = open.text.trim().takeIf { canKeepGuide(current, it) } ?: return@enqueue
-                commit(before = current, after = current.copy(guide = guide).withComposer(null))
+                val guide = open.text.trim().ifEmpty { return@enqueue }
+                val guided = current.copy(guide = guide).withComposer(null)
+                if (commit(before = current, after = guided)) next(guided, BeatLead.People)
             }
             // An empty direction is a fresh take on the same beat.
             is Composer.Reason -> if (current.endsOnNarration()) again(current, open.text.trim().ifEmpty { null })

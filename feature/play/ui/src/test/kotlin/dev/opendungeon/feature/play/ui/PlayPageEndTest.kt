@@ -134,7 +134,7 @@ class PlayPageEndTest {
         val guiding = idle.copy(
             composer = ComposerState(ComposerState.Kind.Guide, text = "She lies about the coins", maxLength = 500),
             secondary = Secondary.Cancel,
-            primary = Primary.Submit(SubmitAction.AddGuide, enabled = true),
+            primary = Primary.Submit(SubmitAction.SendGuide, enabled = true),
         )
         show(guiding)
 
@@ -143,7 +143,6 @@ class PlayPageEndTest {
         compose.onNodeWithText(text(R.string.play_send)).performClick()
 
         assertEquals(listOf(PlayIntent.Cancel, PlayIntent.ChooseMode(TurnMode.Do), PlayIntent.Submit), sent)
-        compose.onNodeWithText(text(R.string.play_add_guide)).assertDoesNotExist()
     }
 
     @Test

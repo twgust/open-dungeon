@@ -15,8 +15,6 @@ internal fun Story.returning(from: Story, to: Story): Story = copy(
     unsent = unsent.copy(turn = if (unsent.turn == from.unsent.turn) to.unsent.turn else unsent.turn),
 )
 
-internal fun canKeepGuide(story: Story, guide: String): Boolean = guide.isNotEmpty() && guide != story.guide
-
 internal fun Story.withComposer(composer: Composer?): Story = copy(unsent = unsent.copy(composer = composer))
 
 /** Whether keeping [edit] would change its beat. Spaces around the text are not a change. */
