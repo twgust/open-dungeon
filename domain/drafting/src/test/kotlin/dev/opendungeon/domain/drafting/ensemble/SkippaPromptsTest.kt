@@ -135,10 +135,11 @@ class SkippaPromptsTest {
         val upTo = afterOutcome.beats.size
 
         val withFeedback = prompt(turnedDown, says, BeatAsk.Again(guide = "Skippa is wary.", reason = "Shorter."), upTo)
-        val tail = "[OOC GUIDANCE, follow it in this reply:\nThe player turned down this version of the reply:\n$line\n" +
+        val tail = "[OOC GUIDANCE, follow it in this reply:\n" +
+            "The player turned down this version of the reply:\n$line\n" +
             "Their feedback on it: Shorter.\nSkippa is wary.]"
         assertTrue(withFeedback.endsWith("\n\n$tail"), withFeedback)
-        assertEquals(1, Regex("A monster!").findAll(withFeedback).count(), "The turned-down line is shown once, at the end")
+        assertEquals(1, Regex("A monster!").findAll(withFeedback).count(), "The line turned down is shown once, last")
 
         val fresh = prompt(turnedDown, says, BeatAsk.Again(), upTo)
         assertTrue(fresh.endsWith("$line\nWrite a different one.]"), fresh)
