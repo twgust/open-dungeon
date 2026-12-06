@@ -128,14 +128,15 @@ It also renders the story for its slots with its own `EnsembleText`, not the sin
 can change without touching the other. Only the mechanical helpers are shared: token counting, the stream cut, the
 trigger match.
 
-Short prompts; no reasoning; a hard length per slot, ended as it streams by the existing `BeatEnd` cut,
+Short prompts; no reasoning; a most length per slot, ended as it streams on the last whole sentence by the
+existing `BeatEnd` cut, so the next move never sees one left mid-motion,
 and a token cap only where reasoning is off (a cap would be spent on reasoning otherwise).
 
-| Slot | Words, cut at | Tokens (reasoning off) |
+| Slot | Words | Tokens (reasoning off) |
 | --- | --- | --- |
-| Say | 4 to 30 | 90 |
-| Do | 8 to 40 | 110 |
-| Outcome | 20 to 70 | 170 |
+| Say | up to 90 | 220 |
+| Do | up to 50 | 140 |
+| Outcome | up to 70 | 170 |
 
 Tuning: the story model's tuning, with reasoning `Off` where the model allows it, else the lowest effort it lists.
 

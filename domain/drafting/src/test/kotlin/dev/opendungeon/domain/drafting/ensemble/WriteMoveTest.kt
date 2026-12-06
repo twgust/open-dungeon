@@ -98,4 +98,19 @@ class WriteMoveTest {
         ).toList().last()
         assertEquals(WritingProgress.Written("\"Open the sister.\""), written)
     }
+
+    @Test
+    fun `a move running long ends on its last whole sentence, never mid-motion`() = runTest {
+        val first = "Skippa " + List(30) { "hops" }.joinToString(" ") + "."
+        val second = "Then she " + List(30) { "climbs" }.joinToString(" ")
+        val generator = ScriptedTextGenerator(listOf(TextEvent.Delta("$first $second"), done))
+        val written = DefaultWriteMove(generator)(
+            story,
+            story.beats.size,
+            Cue(skippaMoves, Act.Do, both),
+            BeatAsk.Next(),
+            drafter,
+        ).toList().last()
+        assertEquals(WritingProgress.Written(first), written)
+    }
 }

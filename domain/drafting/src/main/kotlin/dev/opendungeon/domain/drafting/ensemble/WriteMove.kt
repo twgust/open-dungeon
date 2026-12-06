@@ -74,10 +74,14 @@ public class DefaultWriteMove(private val generator: TextGenerator) : WriteMove 
         return model.tuning.copy(reasoning = reasoning, maxTokens = if (thinks) null else tokens(act))
     }
 
+    /**
+     * A move running past its most words ends on its last whole sentence: the next move is written from it, and a
+     * move left mid-motion is one the next writer finishes instead of writing its own.
+     */
     private fun window(act: Act): WordWindow = when (act) {
-        Act.Say -> WordWindow(EnsembleRules.SAY_MIN_WORDS, EnsembleRules.SAY_MAX_WORDS)
-        Act.Do -> WordWindow(EnsembleRules.DO_MIN_WORDS, EnsembleRules.DO_MAX_WORDS)
-        else -> WordWindow(EnsembleRules.OUTCOME_MIN_WORDS, EnsembleRules.OUTCOME_MAX_WORDS)
+        Act.Say -> WordWindow(1, EnsembleRules.SAY_MAX_WORDS)
+        Act.Do -> WordWindow(1, EnsembleRules.DO_MAX_WORDS)
+        else -> WordWindow(1, EnsembleRules.OUTCOME_MAX_WORDS)
     }
 
     private fun tokens(act: Act): Int = when (act) {
