@@ -67,9 +67,14 @@ class SkippaPromptsTest {
         ),
     )
 
-    private fun prompt(story: Story, cue: Cue, ask: BeatAsk = BeatAsk.Next(cue = cue)): String {
+    private fun prompt(
+        story: Story,
+        cue: Cue,
+        ask: BeatAsk = BeatAsk.Next(cue = cue),
+        upTo: Int = story.beats.size,
+    ): String {
         val request = DefaultWriteMove(ScriptedTextGenerator(emptyList()))
-            .request(story, story.beats.size, cue, ask, drafter)
+            .request(story, upTo, cue, ask, drafter)
         return request.messages.joinToString("\n\n---\n\n") { "[${it::class.simpleName}]\n${it.text}" }
     }
 
@@ -119,9 +124,24 @@ class SkippaPromptsTest {
             assertEquals(1, Regex("adorable").findAll(sent).count())
         }
 
-        val again = BeatAsk.Again(guide = "Skippa is wary.", reason = "Shorter.")
-        val rewritten = prompt(afterOutcome, says, again)
-        assertTrue(rewritten.endsWith("[OOC GUIDANCE, follow it in this reply: Skippa is wary. Shorter.]"), rewritten)
         assertFalse("OOC GUIDANCE" in prompt(afterOutcome, says), "No guidance, no line for it")
+    }
+
+    @Test
+    fun `writing a move again shows the version turned down, with the player's feedback on it, last`() {
+        val says = Cue(her, Act.Say, scene)
+        val line = "\"A monster! Mom, there is a monster in my box!\""
+        val turnedDown = afterOutcome.copy(beats = afterOutcome.beats + beat("s5", line, says))
+        val upTo = afterOutcome.beats.size
+
+        val withFeedback = prompt(turnedDown, says, BeatAsk.Again(guide = "Skippa is wary.", reason = "Shorter."), upTo)
+        val tail = "[OOC GUIDANCE, follow it in this reply:\n" +
+            "The player turned down this version of the reply:\n$line\n" +
+            "Their feedback on it: Shorter.\nSkippa is wary.]"
+        assertTrue(withFeedback.endsWith("\n\n$tail"), withFeedback)
+        assertEquals(1, Regex("A monster!").findAll(withFeedback).count(), "The line turned down is shown once, last")
+
+        val fresh = prompt(turnedDown, says, BeatAsk.Again(), upTo)
+        assertTrue(fresh.endsWith("$line\nWrite a different one.]"), fresh)
     }
 }

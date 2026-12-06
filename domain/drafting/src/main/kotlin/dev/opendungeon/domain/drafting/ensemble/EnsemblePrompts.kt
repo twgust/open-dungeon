@@ -45,10 +45,10 @@ internal object EnsemblePrompts {
     /** The request for [cue], the move after [story]'s first [upTo] beats, as [ask] asks for it. */
     fun messages(story: Story, upTo: Int, cue: Cue, ask: BeatAsk): List<ChatMessage> {
         val before = story.beats.subList(0, upTo)
-        val rejected = (ask as? BeatAsk.Again)?.let { story.beats.getOrNull(upTo)?.text }
+        val guidance = OocGuidance.of(story, upTo, ask)
         return when (val by = cue.by) {
-            is Actor.Person -> character(story, before, cue, by, ask, rejected)
-            Actor.Narrator -> narrator(story, before, cue, ask, rejected)
+            is Actor.Person -> character(story, before, cue, by, guidance)
+            Actor.Narrator -> narrator(story, before, cue, ask, guidance)
             Actor.Player -> error("The player's moves are the player's to write")
         }
     }
@@ -58,8 +58,7 @@ internal object EnsemblePrompts {
         before: List<Beat>,
         cue: Cue,
         by: Actor.Person,
-        ask: BeatAsk,
-        rejected: String?,
+        guidance: String?,
     ): List<ChatMessage> {
         val setup = story.setup
         val self = setup.cast.firstOrNull { it.id == by.id } ?: error("Only the cast moves")
@@ -72,13 +71,12 @@ internal object EnsemblePrompts {
             others.takeIf { it.isNotEmpty() }?.joinToString("\n", prefix = "$HERE\n") { "- ${looks(it)}" },
             history?.let { "What $name saw and heard:\n$it" },
             note(story),
-            rejected?.let(::rejection),
             when (cue.act) {
                 Act.Say -> say(name)
                 Act.Do -> doing(name)
                 else -> error("A character says or does")
             },
-            OocGuidance.of(ask),
+            guidance,
         ).joinToString("\n\n")
         val system = when (cue.act) {
             Act.Say -> lineSystem(name, playerName(setup))
@@ -92,7 +90,7 @@ internal object EnsemblePrompts {
         before: List<Beat>,
         cue: Cue,
         ask: BeatAsk,
-        rejected: String?,
+        guidance: String?,
     ): List<ChatMessage> {
         val setup = story.setup
         val text = EnsembleText(setup)
@@ -106,11 +104,10 @@ internal object EnsemblePrompts {
                 .takeIf { here.isNotEmpty() },
             history?.let { "$SO_FAR\n$it" },
             note(story),
-            rejected?.let(::rejection),
             results(cue, Attempts.since(before), text),
             lead(ask.lead),
             WHAT_HAPPENS,
-            OocGuidance.of(ask),
+            guidance,
         ).joinToString("\n\n")
         return listOf(ChatMessage.System(narratorSystem(playerName(setup))), ChatMessage.User(user))
     }
@@ -147,9 +144,6 @@ internal object EnsemblePrompts {
 
     /** The player's standing note, which is not part of the story. */
     private fun note(story: Story): String? = story.style.note?.let { "$NOTE $it" }
-
-    /** The version the player turned down; what they want instead, if they said, is their guidance. */
-    private fun rejection(text: String): String = "$REJECTED\n$text\n$WRITE_ANOTHER"
 
     /**
      * How each attempt went, one line each, the attempt as the story told it and then its result, and what breaks in.
@@ -248,8 +242,6 @@ internal object EnsemblePrompts {
     private const val LIMITS = "Limits:"
     private const val SO_FAR = "The story so far:"
     private const val NOTE = "The player's note, not part of the story:"
-    private const val REJECTED = "The player turned down this version:"
-    private const val WRITE_ANOTHER = "Write a different one."
     private const val HOW_IT_WENT = "How it went, already decided:"
     private const val INTERRUPTION =
         "- Then something from outside the scene breaks in: an arrival, a noise, an accident, grown out of what the " +
