@@ -201,6 +201,30 @@ class StoryMigrationTest {
         }
     }
 
+    @Test
+    fun `every story arrives with an empty chronicle, its beats kept`() {
+        helper.createDatabase(NAME, 14).use { db ->
+            db.execSQL(
+                "INSERT INTO story (id, instructions, essentials, limit_desire, limit_violence, unsent_turn, " +
+                    "updated_at) VALUES ('s', '', '', 'close', 'felt', '', 7)",
+            )
+            db.execSQL(
+                "INSERT INTO story_beat (id, story_id, position, kind, text) VALUES ('b', 's', 0, 'opening', 'Rain.')",
+            )
+        }
+
+        helper.runMigrationsAndValidate(NAME, 15, true).use { db ->
+            db.query("SELECT COUNT(*) FROM story_passage").use { rows ->
+                rows.moveToFirst()
+                assertEquals(0, rows.getInt(0))
+            }
+            db.query("SELECT text FROM story_beat").use { rows ->
+                rows.moveToFirst()
+                assertEquals("Rain.", rows.getString(0))
+            }
+        }
+    }
+
     private companion object {
         const val NAME = "story-migration-test.db"
     }

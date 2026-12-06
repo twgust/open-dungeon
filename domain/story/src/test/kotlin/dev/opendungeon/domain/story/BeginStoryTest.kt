@@ -53,6 +53,13 @@ class BeginStoryTest {
 
         override suspend fun setModel(id: StoryId, model: ModelId?): Outcome<Unit, StorageError> = Outcome.Success(Unit)
 
+        override suspend fun editChronicle(
+            story: StoryId,
+            put: List<Passage>,
+            remove: List<PassageId>,
+            expected: List<Passage>,
+        ): Outcome<Boolean, StorageError> = Outcome.Success(false)
+
         override suspend fun nameIfUntitled(id: StoryId, title: String): Outcome<Unit, StorageError> =
             Outcome.Success(Unit)
 

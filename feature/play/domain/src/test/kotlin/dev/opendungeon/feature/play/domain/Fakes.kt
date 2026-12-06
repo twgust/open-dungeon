@@ -12,14 +12,18 @@ import dev.opendungeon.domain.drafting.SentContext
 import dev.opendungeon.domain.drafting.StoryModel
 import dev.opendungeon.domain.drafting.WriteBeat
 import dev.opendungeon.domain.drafting.WritingProgress
+import dev.opendungeon.domain.drafting.chronicle.KeepChronicle
 import dev.opendungeon.domain.openrouter.testing.aiModel
 import dev.opendungeon.domain.story.Beat
 import dev.opendungeon.domain.story.BeatId
 import dev.opendungeon.domain.story.Character
+import dev.opendungeon.domain.story.Chronicle
 import dev.opendungeon.domain.story.DraftId
 import dev.opendungeon.domain.story.IdGenerator
 import dev.opendungeon.domain.story.LoreCard
 import dev.opendungeon.domain.story.LoreId
+import dev.opendungeon.domain.story.Passage
+import dev.opendungeon.domain.story.PassageId
 import dev.opendungeon.domain.story.Story
 import dev.opendungeon.domain.story.StoryId
 import dev.opendungeon.domain.story.StoryRepository
@@ -107,8 +111,21 @@ internal class InMemoryStories(vararg stories: Story) : StoryRepository {
             return Outcome.Failure(StorageError.Full)
         }
         saved += story
-        byId.value += story.id to story.copy(model = byId.value[story.id]?.model)
+        val before = byId.value[story.id]
+        byId.value += story.id to story.copy(model = before?.model, chronicle = before?.chronicle ?: Chronicle())
         return Outcome.Success(Unit)
+    }
+
+    override suspend fun editChronicle(
+        story: StoryId,
+        put: List<Passage>,
+        remove: List<PassageId>,
+        expected: List<Passage>,
+    ): Outcome<Boolean, StorageError> {
+        val before = byId.value[story] ?: return Outcome.Success(false)
+        val after = before.chronicle.edited(put, remove, expected) ?: return Outcome.Success(false)
+        byId.value += story to before.copy(chronicle = after)
+        return Outcome.Success(true)
     }
 
     override suspend fun setModel(id: StoryId, model: ModelId?): Outcome<Unit, StorageError> {
@@ -174,4 +191,9 @@ internal class ScriptedBeats : WriteBeat {
     /** Names what it was asked for: the beat after the story's last, by the model. */
     override fun context(story: Story, ask: BeatAsk, model: DraftingModel): SentContext =
         SentContext(instructions = null, text = "${story.beats.last().text} ($ask)", tokens = 1, budget = 8_000)
+}
+
+/** A chronicle nobody keeps: play is tested apart from it. */
+internal object IdleChronicle : KeepChronicle {
+    override suspend fun invoke(story: StoryId) = awaitCancellation()
 }

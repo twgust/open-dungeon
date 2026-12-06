@@ -36,6 +36,8 @@ import dev.opendungeon.core.designsystem.component.GhostTextButton
 import dev.opendungeon.core.designsystem.component.PaperField
 import dev.opendungeon.core.designsystem.component.PaperSheet
 import dev.opendungeon.core.designsystem.component.SheetButton
+import dev.opendungeon.domain.story.Passage
+import dev.opendungeon.domain.story.PassageId
 import dev.opendungeon.domain.story.SetupRevision
 import dev.opendungeon.domain.story.StorySetup
 
@@ -43,37 +45,55 @@ import dev.opendungeon.domain.story.StorySetup
 private enum class SetupPart { Instructions, Essentials }
 
 /**
- * The story itself, on a sheet from the bottom: its AI instructions and plot essentials, to revise as it goes, and the
- * way to its people, places and lore. One part opens at a time, to its words alone; nothing changes until it is kept,
- * and from then on every beat follows the revision.
+ * The story itself, on a sheet from the bottom: its AI instructions and plot essentials, to revise as it goes, what
+ * has happened so far, and the way to its people, places and lore. One part opens at a time, to its words alone;
+ * nothing changes until it is kept, and from then on every beat follows the revision.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun StorySheet(
     setup: SetupRevision,
+    chronicle: List<Passage>,
     onKeep: (SetupRevision) -> Unit,
+    onRewrite: (PassageId, String) -> Unit,
     onPeople: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     var open by rememberSaveable { mutableStateOf<SetupPart?>(null) }
+    var soFar by rememberSaveable { mutableStateOf(false) }
     PaperSheet(onDismiss = onDismiss) {
-        when (val part = open) {
-            null -> Parts(setup, onOpen = { open = it }, onPeople = onPeople)
-            else -> PartEditor(
-                part = part,
+        val part = open
+        when {
+            part != null -> PartEditor(
+                name = stringResource(part.label()),
                 text = setup.textOf(part),
+                maxLength = part.maxLength,
                 onKeep = { text ->
                     onKeep(setup.with(part, text))
                     open = null
                 },
                 onCancel = { open = null },
             )
+            soFar && chronicle.isNotEmpty() -> SoFar(chronicle, onRewrite)
+            else -> Parts(
+                setup = setup,
+                chronicle = chronicle,
+                onOpen = { open = it },
+                onSoFar = { soFar = true },
+                onPeople = onPeople,
+            )
         }
     }
 }
 
 @Composable
-private fun Parts(setup: SetupRevision, onOpen: (SetupPart) -> Unit, onPeople: () -> Unit) {
+private fun Parts(
+    setup: SetupRevision,
+    chronicle: List<Passage>,
+    onOpen: (SetupPart) -> Unit,
+    onSoFar: () -> Unit,
+    onPeople: () -> Unit,
+) {
     Column(
         Modifier
             .fillMaxWidth()
@@ -88,7 +108,15 @@ private fun Parts(setup: SetupRevision, onOpen: (SetupPart) -> Unit, onPeople: (
             modifier = Modifier.semantics { heading() },
         )
         SetupPart.entries.forEach { part ->
-            PartRow(part, setup.textOf(part), onClick = { onOpen(part) })
+            PartRow(stringResource(part.label()), setup.textOf(part), onClick = { onOpen(part) })
+        }
+        // Nothing to show until the first exchange is read: a part appears once it holds something.
+        if (chronicle.isNotEmpty()) {
+            PartRow(
+                name = stringResource(R.string.play_so_far),
+                text = chronicle.flatMap(Passage::lines).takeLast(PREVIEW_LINES).joinToString("\n"),
+                onClick = onSoFar,
+            )
         }
         GhostTextButton(
             stringResource(R.string.play_people),
@@ -100,7 +128,7 @@ private fun Parts(setup: SetupRevision, onOpen: (SetupPart) -> Unit, onPeople: (
 
 /** A part by name over its first lines; all of it opens the part. */
 @Composable
-private fun PartRow(part: SetupPart, text: String, onClick: () -> Unit) {
+private fun PartRow(name: String, text: String, onClick: () -> Unit) {
     Column(
         Modifier
             .fillMaxWidth()
@@ -109,7 +137,7 @@ private fun PartRow(part: SetupPart, text: String, onClick: () -> Unit) {
             .padding(vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Text(stringResource(part.label()), style = Paper.type.label, color = Paper.colors.muted)
+        Text(name, style = Paper.type.label, color = Paper.colors.muted)
         if (text.isNotBlank()) {
             Text(
                 text,
@@ -124,9 +152,8 @@ private fun PartRow(part: SetupPart, text: String, onClick: () -> Unit) {
 
 /** One part's words, alone on the sheet, with Cancel and Keep. */
 @Composable
-private fun PartEditor(part: SetupPart, text: String, onKeep: (String) -> Unit, onCancel: () -> Unit) {
+internal fun PartEditor(name: String, text: String, maxLength: Int, onKeep: (String) -> Unit, onCancel: () -> Unit) {
     val field = rememberTextFieldState(text)
-    val name = stringResource(part.label())
     Column(
         Modifier.fillMaxWidth().padding(start = 28.dp, end = 28.dp, bottom = 20.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -136,7 +163,7 @@ private fun PartEditor(part: SetupPart, text: String, onKeep: (String) -> Unit, 
             state = field,
             label = name,
             style = Paper.type.body.copy(lineHeight = 1.4.em),
-            maxLength = part.maxLength,
+            maxLength = maxLength,
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
             modifier = Modifier.fillMaxWidth().heightIn(min = 160.dp, max = 420.dp),
         )
@@ -176,4 +203,4 @@ private fun SetupRevision.with(part: SetupPart, text: String): SetupRevision = w
     SetupPart.Essentials -> copy(essentials = text)
 }
 
-private const val PREVIEW_LINES = 3
+internal const val PREVIEW_LINES = 3

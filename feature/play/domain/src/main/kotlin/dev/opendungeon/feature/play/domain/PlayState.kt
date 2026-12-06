@@ -8,6 +8,7 @@ import dev.opendungeon.domain.story.Beat
 import dev.opendungeon.domain.story.BeatId
 import dev.opendungeon.domain.story.CharacterId
 import dev.opendungeon.domain.story.ContentLimits
+import dev.opendungeon.domain.story.Passage
 import dev.opendungeon.domain.story.SetupRevision
 import dev.opendungeon.domain.story.StoryId
 import dev.opendungeon.domain.story.StoryStyle
@@ -68,6 +69,8 @@ public data class PlayState(
     val cover: CoverLine = CoverLine(),
     /** What the narrator was sent for the latest beat asked for while the story is open; `null` before any. */
     val sent: SentContext? = null,
+    /** What has happened so far, by passage in story order: those with lines, as kept now. */
+    val chronicle: List<Passage> = emptyList(),
 )
 
 /** A beat as shown. [mode] says how a turn was meant, so the page can set a line said apart from a thought. */

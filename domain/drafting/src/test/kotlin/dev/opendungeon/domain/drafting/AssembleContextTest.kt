@@ -6,9 +6,12 @@ import dev.opendungeon.domain.story.BeatId
 import dev.opendungeon.domain.story.BuiltInPresets
 import dev.opendungeon.domain.story.Character
 import dev.opendungeon.domain.story.CharacterId
+import dev.opendungeon.domain.story.Chronicle
 import dev.opendungeon.domain.story.LoreCard
 import dev.opendungeon.domain.story.LoreId
 import dev.opendungeon.domain.story.LoreKind
+import dev.opendungeon.domain.story.Passage
+import dev.opendungeon.domain.story.PassageId
 import dev.opendungeon.domain.story.Property
 import dev.opendungeon.domain.story.Secret
 import dev.opendungeon.domain.story.Story
@@ -115,6 +118,40 @@ class AssembleContextTest {
 
         val roomy = user(assemble(long, 4, BeatAsk.Next(), 8_000))
         assertTrue("Recent Story:\nOld. Old." in roomy)
+    }
+
+    @Test
+    fun `the summary tells what the story sent leaves out, before it, and nothing the story sent tells`() {
+        val old = Beat(BeatId("b0"), Beat.Kind.Opening, "Old. ".repeat(1_000))
+        val long = story.copy(beats = listOf(old) + story.beats.drop(1), setup = StorySetup(), style = StoryStyle())
+
+        fun told(vararg beats: Beat, line: String) =
+            Passage(PassageId(line), listOf(line), beats.map(Beat::id), Passage.fingerprintOf(beats.toList()))
+        val chronicle = Chronicle(
+            listOf(
+                told(old, line = "Salt ruined the town."),
+                told(long.beats[1], long.beats[2], line = "Maren refused."),
+            ),
+        )
+        val summarized = long.copy(chronicle = chronicle)
+
+        val tight = user(assemble(summarized, 4, BeatAsk.Next(), 1_000))
+        assertTrue("Story Summary:\n- Salt ruined the town.\n\nRecent Story:\n> You knock" in tight, tight)
+        assertFalse("Maren refused." in tight, "its beats were sent word for word")
+
+        val roomy = user(assemble(summarized, 4, BeatAsk.Next(), 8_000))
+        assertFalse("Story Summary:" in roomy, "the whole story fits")
+    }
+
+    @Test
+    fun `lines out of date with their beats are never sent`() {
+        val old = Beat(BeatId("b0"), Beat.Kind.Opening, "Old. ".repeat(1_000))
+        val long = story.copy(beats = listOf(old) + story.beats.drop(1), setup = StorySetup(), style = StoryStyle())
+        val stale = Passage(PassageId("p"), listOf("Salt ruined the town."), listOf(old.id), "not what it reads")
+
+        val tight = user(assemble(long.copy(chronicle = Chronicle(listOf(stale))), 4, BeatAsk.Next(), 1_000))
+
+        assertFalse("Story Summary:" in tight, tight)
     }
 
     @Test

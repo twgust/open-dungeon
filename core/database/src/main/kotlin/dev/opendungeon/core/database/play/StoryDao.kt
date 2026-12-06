@@ -17,7 +17,10 @@ public interface StoryDao {
     @Query("SELECT * FROM story WHERE id = :id AND deleted_at IS NULL")
     public suspend fun get(id: String): StoredStory?
 
-    /** [get], again whenever the story, its people or its beats change; `null` while it is gone or in the trash. */
+    /**
+     * [get], again whenever the story, its people, its beats, its lore or its chronicle change; `null` while it is gone or
+     * in the trash.
+     */
     @Transaction
     @Query("SELECT * FROM story WHERE id = :id AND deleted_at IS NULL")
     public fun observe(id: String): Flow<StoredStory?>
@@ -52,6 +55,7 @@ public interface StoryDao {
         insertCharacters(stored.characters)
         upsertLore(stored.lore)
         upsertBeats(stored.beats)
+        upsertPassages(stored.passages)
         return true
     }
 
@@ -66,6 +70,7 @@ public interface StoryDao {
         insertCharacters(stored.characters)
         upsertLore(stored.lore)
         upsertBeats(stored.beats)
+        upsertPassages(stored.passages)
     }
 
     @Query("DELETE FROM story WHERE id = :id")
@@ -102,6 +107,35 @@ public interface StoryDao {
     @Update(entity = StoryEntity::class)
     public suspend fun updateProgress(progress: StoryProgress)
 
+    /**
+     * Changes a story's chronicle in one transaction: [put] upserted, [remove] deleted by id, and nothing at all unless
+     * every passage in [expected] is still stored exactly as given and the story is still stored. Returns whether it
+     * was changed.
+     */
+    @Transaction
+    public suspend fun editChronicle(
+        storyId: String,
+        put: List<PassageEntity>,
+        remove: List<String>,
+        expected: List<PassageEntity>,
+    ): Boolean {
+        if (!exists(storyId)) return false
+        if (expected.any { passage(storyId, it.id) != it }) return false
+        // One by one rather than `IN (…)`: older SQLite caps a statement at 999 arguments.
+        remove.forEach { deletePassage(storyId, it) }
+        upsertPassages(put)
+        return true
+    }
+
+    @Query("SELECT * FROM story_passage WHERE story_id = :storyId AND id = :id")
+    public suspend fun passage(storyId: String, id: String): PassageEntity?
+
+    @Upsert
+    public suspend fun upsertPassages(passages: List<PassageEntity>)
+
+    @Query("DELETE FROM story_passage WHERE story_id = :storyId AND id = :id")
+    public suspend fun deletePassage(storyId: String, id: String)
+
     @Query("UPDATE story SET title = :title WHERE id = :id")
     public suspend fun rename(id: String, title: String)
 
@@ -117,7 +151,7 @@ public interface StoryDao {
     @Query("UPDATE story SET deleted_at = NULL WHERE id = :id")
     public suspend fun restore(id: String)
 
-    /** Their people and beats go with them, by the cascade. */
+    /** Their people, beats, lore and chronicles go with them, by the cascade. */
     @Query("DELETE FROM story WHERE deleted_at IS NOT NULL")
     public suspend fun emptyTrash()
 

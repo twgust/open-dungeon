@@ -20,14 +20,15 @@ public interface AssembleContext {
 
 /**
  * The request assembled as AI Dungeon assembles it. The AI instructions are the system prompt; the rest is one text:
- * the plot essentials, the story cards whose triggers were said lately, as much of the story as fits, the author's
- * note, the last action, which the narrator carries on from, and last of all what the player asks of this beat, as
- * [OocGuidance].
+ * the plot essentials, the story cards whose triggers were said lately, the story summary, as much of the story as
+ * fits, the author's note, the last action, which the narrator carries on from, and last of all what the player asks
+ * of this beat, as [OocGuidance].
  *
  * The parts sent every beat, the last action and guidance, author's note, plot essentials and instructions, take at
  * most [ContextRules.REQUIRED_PERCENT] of the budget; past it, the lowest of them in that order is cut at its end and
  * those after it are left out. Of what is left, the cards take up to [ContextRules.CARDS_PERCENT], and the story the
- * rest, whole actions back from the newest, never skipping one to fit an older.
+ * rest, as [StoryPast] fits it: whole actions back from the newest, never skipping one to fit an older, and the lines of
+ * the story's chronicle for what is older still.
  *
  * Nothing else goes in: no title, no naming notes, no direction apart from the author's note and the beat's guidance,
  * so a story played here and in AI Dungeon reads alike.
@@ -49,28 +50,21 @@ public class DefaultAssembleContext : AssembleContext {
         )
         val dynamic = (budget - tail - required.used).coerceAtLeast(0)
         val cards = StoryCards.section(story.setup, actions, ContextRules.share(dynamic, ContextRules.CARDS_PERCENT))
-        val historyRoom = if (ContextRules.HISTORY_TAKES_SLACK) {
+        val pastRoom = if (ContextRules.HISTORY_TAKES_SLACK) {
             dynamic - (cards?.let(ContextRules::tokens) ?: 0) - SECTION_BREAKS * SEPARATOR_TOKENS
         } else {
             ContextRules.share(dynamic, ContextRules.HISTORY_PERCENT)
         }
-        val history = recentStory(actions.dropLast(1), historyRoom)
-        val text = listOfNotNull(required.essentials, cards, history, required.note, last, guidance)
+        val past = StoryPast.fit(
+            actions = actions.dropLast(1),
+            passages = story.chronicle.current(story.beats.subList(0, upTo)),
+            beats = story.beats,
+            room = pastRoom,
+            summaryShare = ContextRules.share(dynamic, ContextRules.SUMMARY_PERCENT),
+        )
+        val text = listOfNotNull(required.essentials, cards, past.summary, past.history, required.note, last, guidance)
             .joinToString("\n\n")
         return listOfNotNull(required.instructions?.let(ChatMessage::System), ChatMessage.User(text))
-    }
-
-    /** The story before the last action, whole actions back from the newest while they fit [room], oldest first. */
-    private fun recentStory(older: List<String>, room: Int): String? {
-        var left = room - ContextRules.tokens(RECENT_STORY)
-        val kept = ArrayDeque<String>()
-        for (action in older.asReversed()) {
-            val cost = ContextRules.tokens(action) + SEPARATOR_TOKENS
-            if (cost > left) break
-            left -= cost
-            kept.addFirst(action)
-        }
-        return kept.takeIf { it.isNotEmpty() }?.joinToString("\n\n", prefix = "$RECENT_STORY\n")
     }
 
     /**
@@ -130,8 +124,6 @@ public class DefaultAssembleContext : AssembleContext {
     }
 
     internal companion object {
-        const val RECENT_STORY = "Recent Story:"
-
         /**
          * The beat's length, asked of every model as pacing: a model that knows its length gets to what happens, where
          * one left to fill a page winds up to it, or retells the player's turn first. The length is never a token cap,
@@ -145,10 +137,10 @@ public class DefaultAssembleContext : AssembleContext {
         const val LIMITS = "Limits:"
 
         /** A blank line, between actions and between sections. */
-        private const val SEPARATOR_TOKENS = 1
+        const val SEPARATOR_TOKENS = 1
 
-        /** The most blank lines between sections: after the essentials, cards, story, note and last action. */
-        private const val SECTION_BREAKS = 5
+        /** The most blank lines between sections: after the essentials, cards, summary, story, note and last action. */
+        private const val SECTION_BREAKS = 6
 
         const val SOMETHING_HAPPENS =
             "Bring something new into the scene that grows out of what the story has set up: an event, an arrival or " +
