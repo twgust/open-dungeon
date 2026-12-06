@@ -63,7 +63,7 @@ class AssembleContextTest {
     }
 
     @Test
-    fun `what the player asks of one beat goes in the author's note for that beat alone`() {
+    fun `what the player asks of one beat ends the request, after the last action, as out-of-character guidance`() {
         val written = story.copy(beats = story.beats + Beat(BeatId("b5"), Beat.Kind.Narration, "She laughs."))
         val ask = BeatAsk.Again(guide = "Maren lies.", reason = "Make it shorter.", lead = BeatLead.SomethingHappens)
 

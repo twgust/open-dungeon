@@ -4,6 +4,7 @@ import dev.opendungeon.domain.drafting.BeatAsk
 import dev.opendungeon.domain.drafting.BeatLead
 import dev.opendungeon.domain.drafting.ContextRules
 import dev.opendungeon.domain.drafting.LimitsInstructions
+import dev.opendungeon.domain.drafting.OocGuidance
 import dev.opendungeon.domain.drafting.keys
 import dev.opendungeon.domain.drafting.occurrences
 import dev.opendungeon.domain.generation.ChatMessage
@@ -26,8 +27,9 @@ import dev.opendungeon.domain.story.Voice
  *
  * Every request has one shape, so a model meets nothing it must work out: a short system prompt saying whose moves
  * it writes and how; then, most lasting first and most pressing last, who that is, the world, who is here, the story
- * as they know it, the player's notes, and the one thing to write now. The story reads as the player reads it, in
- * the second person; whatever is not in a request, its writer does not know.
+ * as they know it, the player's note, the one thing to write now, and last of all what the player asks of this turn,
+ * as [OocGuidance]. The story reads as the player reads it, in the second person; whatever is not in a request, its
+ * writer does not know.
  *
  * - A character is sent their own whole card, secret included, and of anyone else only their name and looks: what
  *   anyone can see. Their story is only the beats they perceived.
@@ -69,13 +71,14 @@ internal object EnsemblePrompts {
             world(setup, history),
             others.takeIf { it.isNotEmpty() }?.joinToString("\n", prefix = "$HERE\n") { "- ${looks(it)}" },
             history?.let { "What $name saw and heard:\n$it" },
-            notes(story, ask),
-            rejected?.let { rejection(it, ask) },
+            note(story),
+            rejected?.let(::rejection),
             when (cue.act) {
                 Act.Say -> say(name)
                 Act.Do -> doing(name)
                 else -> error("A character says or does")
             },
+            OocGuidance.of(ask),
         ).joinToString("\n\n")
         val system = when (cue.act) {
             Act.Say -> lineSystem(name, playerName(setup))
@@ -102,11 +105,12 @@ internal object EnsemblePrompts {
             }
                 .takeIf { here.isNotEmpty() },
             history?.let { "$SO_FAR\n$it" },
-            notes(story, ask),
-            rejected?.let { rejection(it, ask) },
+            note(story),
+            rejected?.let(::rejection),
             results(cue, Attempts.since(before), text),
             lead(ask.lead),
             WHAT_HAPPENS,
+            OocGuidance.of(ask),
         ).joinToString("\n\n")
         return listOf(ChatMessage.System(narratorSystem(playerName(setup))), ChatMessage.User(user))
     }
@@ -141,16 +145,11 @@ internal object EnsemblePrompts {
         return kept.takeIf { it.isNotEmpty() }?.joinToString("\n\n")
     }
 
-    /** The player's standing note and their direction for this turn, which are not part of the story. */
-    private fun notes(story: Story, ask: BeatAsk): String? = listOfNotNull(
-        story.style.note?.let { "$NOTE $it" },
-        ask.guide?.let { "$DIRECTION $it" },
-    ).takeIf { it.isNotEmpty() }?.joinToString("\n")
+    /** The player's standing note, which is not part of the story. */
+    private fun note(story: Story): String? = story.style.note?.let { "$NOTE $it" }
 
-    private fun rejection(text: String, ask: BeatAsk): String {
-        val reason = (ask as? BeatAsk.Again)?.reason
-        return "$REJECTED\n$text\n${reason?.let { "$WHY $it" } ?: WRITE_ANOTHER}"
-    }
+    /** The version the player turned down; what they want instead, if they said, is their guidance. */
+    private fun rejection(text: String): String = "$REJECTED\n$text\n$WRITE_ANOTHER"
 
     /**
      * How each attempt went, one line each, the attempt as the story told it and then its result, and what breaks in.
@@ -249,9 +248,7 @@ internal object EnsemblePrompts {
     private const val LIMITS = "Limits:"
     private const val SO_FAR = "The story so far:"
     private const val NOTE = "The player's note, not part of the story:"
-    private const val DIRECTION = "The player's direction for this turn, not part of the story:"
     private const val REJECTED = "The player turned down this version:"
-    private const val WHY = "What to change, in the player's words:"
     private const val WRITE_ANOTHER = "Write a different one."
     private const val HOW_IT_WENT = "How it went, already decided:"
     private const val INTERRUPTION =
