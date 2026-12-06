@@ -22,10 +22,6 @@ public sealed interface BeatAsk {
     /** What the beat is to do: carry on, or something the player asked the narrator to bring. */
     public val lead: BeatLead
 
-    /** Everything the player asked of this beat, their direction and what they want different, or `null`. */
-    public val direction: String?
-        get() = listOfNotNull(guide, (this as? Again)?.reason).joinToString(" ").ifBlank { null }
-
     /**
      * The beat after the story's last one: the narrator's, or, in a story told by its cast, the move [cue] plans.
      */

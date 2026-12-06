@@ -40,7 +40,7 @@ public class DefaultAssembleContext : AssembleContext {
     override fun invoke(story: Story, upTo: Int, ask: BeatAsk, budget: Int): List<ChatMessage> {
         val actions = story.beats.subList(0, upTo).map(ActionText::of)
         val last = actions.last()
-        val guidance = OocGuidance.of(ask)
+        val guidance = OocGuidance.of(story, upTo, ask)
         val tail = ContextRules.tokens(last) + (guidance?.let(ContextRules::tokens) ?: 0)
         val required = Required.fit(
             room = ContextRules.share(budget, ContextRules.REQUIRED_PERCENT) - tail,
