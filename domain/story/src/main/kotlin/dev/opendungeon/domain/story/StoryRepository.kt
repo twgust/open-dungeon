@@ -9,9 +9,9 @@ import kotlin.time.Instant
 /**
  * Where stories live once they begin.
  *
- * A story's title and model are written apart from its play: [save] never writes them, and only [rename],
- * [nameIfUntitled] and [setModel] do, so a screen holding an older copy of a story can never undo a name or a
- * model chosen meanwhile.
+ * A story's title, model and chronicle are written apart from its play: [save] never writes them, and only [rename],
+ * [nameIfUntitled], [setModel] and [editChronicle] do, so a screen holding an older copy of a story can never undo a
+ * name, a model or a line kept meanwhile.
  *
  * Storage failures are expected, if rare, and come back as [StorageError]; nothing here throws them.
  */
@@ -83,6 +83,19 @@ public interface StoryRepository {
 
     /** Calls the story [title] only if it has no title yet, so a name the player gave is never replaced. */
     public suspend fun nameIfUntitled(id: StoryId, title: String): Outcome<Unit, StorageError>
+
+    /**
+     * Changes the story's chronicle in one go: [put] are written in place of the passages with their ids, or added, and
+     * [remove] are taken out. Nothing is written, and it gives `false`, unless every passage in [expected] is still
+     * stored exactly as given, so a passage the player rewrote meanwhile is never folded or replaced unseen. Nothing is
+     * written for a story no longer stored.
+     */
+    public suspend fun editChronicle(
+        story: StoryId,
+        put: List<Passage> = emptyList(),
+        remove: List<PassageId> = emptyList(),
+        expected: List<Passage> = emptyList(),
+    ): Outcome<Boolean, StorageError>
 
     /** Writes the story with [model] from now on, or, for `null`, with the model chosen for every story. */
     public suspend fun setModel(id: StoryId, model: ModelId?): Outcome<Unit, StorageError>

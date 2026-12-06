@@ -37,6 +37,11 @@ public data class Story(
      * never did, or that beat is gone. Beats up to it were written under the setup as it was then.
      */
     val revisedAfter: BeatId? = null,
+    /**
+     * What has happened so far, a line per event, as read from the beats in the background and as the player
+     * corrected it. Set apart from play like the title: saving the story never writes it, see [StoryRepository].
+     */
+    val chronicle: Chronicle = Chronicle(),
 ) {
     init {
         require(beats.isNotEmpty()) { "A story begins with its opening, so it always has a beat" }

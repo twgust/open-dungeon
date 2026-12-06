@@ -15,6 +15,12 @@ internal object ContextRules {
     /** The share of what is left that story cards may take, in percent. */
     const val CARDS_PERCENT: Int = 25
 
+    /**
+     * The most of what is left that the story summary may take, in percent: the share AI Dungeon gives its Memory Bank,
+     * which the summary stands in for here. The summary only ever tells what the story sent word for word leaves out.
+     */
+    const val SUMMARY_PERCENT: Int = 25
+
     /** The share of what is left that the story itself takes when it does not take the cards' slack, in percent. */
     const val HISTORY_PERCENT: Int = 75
 

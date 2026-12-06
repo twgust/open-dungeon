@@ -13,6 +13,7 @@ import dev.opendungeon.core.database.model.ModelTuningEntity
 import dev.opendungeon.core.database.model.RankingDao
 import dev.opendungeon.core.database.model.SetupDao
 import dev.opendungeon.core.database.play.BeatEntity
+import dev.opendungeon.core.database.play.PassageEntity
 import dev.opendungeon.core.database.play.StoryCharacterEntity
 import dev.opendungeon.core.database.play.StoryDao
 import dev.opendungeon.core.database.play.StoryEntity
@@ -49,8 +50,9 @@ import dev.opendungeon.core.database.sync.SyncMarkEntity
         SyncMarkEntity::class,
         DraftLoreEntity::class,
         PresetEntity::class,
+        PassageEntity::class,
     ],
-    version = 14,
+    version = 15,
     exportSchema = true,
     autoMigrations = [
         // 2 adds the model catalog, the chosen model and tunings: new tables only.
@@ -87,6 +89,9 @@ import dev.opendungeon.core.database.sync.SyncMarkEntity
         AutoMigration(from = 12, to = 13, spec = BaselineMigration::class),
         // 14 lets the cast tell a story: each beat's cue, each story's staging and the scene set for its next turn.
         AutoMigration(from = 13, to = 14),
+        // 15 adds each story's chronicle as a new table, so every story arrives with none, read from its beats once
+        // it is played again.
+        AutoMigration(from = 14, to = 15),
     ],
 )
 @TypeConverters(StorageConverters::class)

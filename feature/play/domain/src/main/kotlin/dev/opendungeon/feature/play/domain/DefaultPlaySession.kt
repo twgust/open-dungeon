@@ -12,12 +12,14 @@ import dev.opendungeon.domain.drafting.SentContext
 import dev.opendungeon.domain.drafting.StoryModel
 import dev.opendungeon.domain.drafting.WriteBeat
 import dev.opendungeon.domain.drafting.WritingProgress
+import dev.opendungeon.domain.drafting.chronicle.KeepChronicle
 import dev.opendungeon.domain.drafting.ensemble.PlanTurn
 import dev.opendungeon.domain.generation.GenerationError
 import dev.opendungeon.domain.story.Beat
 import dev.opendungeon.domain.story.BeatId
 import dev.opendungeon.domain.story.Character
 import dev.opendungeon.domain.story.CharacterId
+import dev.opendungeon.domain.story.Chronicle
 import dev.opendungeon.domain.story.Composer
 import dev.opendungeon.domain.story.Cue
 import dev.opendungeon.domain.story.IdGenerator
@@ -82,6 +84,7 @@ internal class DefaultPlaySession(
     private val models: ResolveStoryModels,
     private val covers: StoryCover,
     private val planTurn: PlanTurn,
+    private val keepChronicle: KeepChronicle,
     private val typingSettles: Duration = TYPING_SETTLES,
     private val moveGap: Duration = MOVE_GAP,
 ) : PlaySession {
@@ -132,8 +135,9 @@ internal class DefaultPlaySession(
     private var lead: BeatLead = BeatLead.People
 
     /**
-     * The story's people and lore cards as stored, once read. Play never writes them, so they are followed: a card
-     * edited on the people screen, or by the assistant, reaches the next beat without the story being opened again.
+     * The story's people, lore cards and chronicle as stored, once read. Play never writes them, so they are followed: a
+     * card edited on the people screen or by the assistant, or a line kept in the background, reaches the next beat
+     * without the story being opened again.
      */
     private var cards: Cards? = null
 
@@ -163,6 +167,8 @@ internal class DefaultPlaySession(
                     stored = opened
                     show(opened)
                     followAround(opened.id)
+                    // The chronicle is kept for as long as the story is open, beside play and never in its way.
+                    scope.launch { keepChronicle(opened.id) }
                 }
             }
         }
@@ -171,7 +177,7 @@ internal class DefaultPlaySession(
     /**
      * Follows what play reads but never writes, for as long as the session lives: the model that writes the story,
      * which the player may change any time; its people and lore cards as stored, which the people screen and the
-     * assistant edit; and its cover.
+     * assistant edit; its chronicle, kept in the background; and its cover.
      */
     private fun followAround(story: StoryId) {
         follow(models.writer(story), lost = null) { model ->
@@ -180,7 +186,7 @@ internal class DefaultPlaySession(
         }
         val kept = repository.observe(story)
             .filterNotNull()
-            .map { Cards(it.setup.protagonist, it.setup.cast, it.setup.lore) }
+            .map { Cards(it.setup.protagonist, it.setup.cast, it.setup.lore, it.chronicle) }
             .distinctUntilChanged()
         // Cards that can no longer be followed stay as last read.
         follow<Cards?>(kept, lost = null) { it?.let(::takeCards) }
@@ -218,9 +224,9 @@ internal class DefaultPlaySession(
         render()
     }
 
-    /** This story with the cards as stored, when they have been read. */
+    /** This story with the cards and chronicle as stored, when they have been read. */
     private fun Story.withCards(): Story = cards?.let {
-        copy(setup = setup.copy(protagonist = it.protagonist, cast = it.cast, lore = it.lore))
+        copy(setup = setup.copy(protagonist = it.protagonist, cast = it.cast, lore = it.lore), chronicle = it.chronicle)
     } ?: this
 
     override fun typeTurn(text: String) = type { current ->
@@ -786,6 +792,7 @@ internal class DefaultPlaySession(
             confirmingLeave = confirmingLeave,
             cover = cover,
             sent = sent,
+            chronicle = story.chronicle.current(story.beats).filter { it.lines.isNotEmpty() },
         )
     }
 
@@ -840,7 +847,12 @@ private class Run(val ask: BeatAsk, val from: Story, val shown: Story, val rest:
 }
 
 /** The parts of a story's setup that play reads and never writes. */
-private data class Cards(val protagonist: Character?, val cast: List<Character>, val lore: List<LoreCard>)
+private data class Cards(
+    val protagonist: Character?,
+    val cast: List<Character>,
+    val lore: List<LoreCard>,
+    val chronicle: Chronicle,
+)
 
 /** One change kept: the story [before] and [after] it. */
 private class Step(val before: Story, val after: Story)
@@ -872,7 +884,8 @@ public class DefaultPlaySessionFactory(
     private val models: ResolveStoryModels,
     private val covers: StoryCover,
     private val planTurn: PlanTurn,
+    private val keepChronicle: KeepChronicle,
 ) : PlaySession.Factory {
     override fun create(scope: CoroutineScope): PlaySession =
-        DefaultPlaySession(scope, repository, writeBeat, ids, models, covers, planTurn)
+        DefaultPlaySession(scope, repository, writeBeat, ids, models, covers, planTurn, keepChronicle)
 }

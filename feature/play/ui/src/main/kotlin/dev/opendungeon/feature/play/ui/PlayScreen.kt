@@ -205,10 +205,12 @@ private fun MenuSheet(
         null -> Unit
         Menu.Story -> StorySheet(
             setup = playing.setup,
+            chronicle = playing.chronicle,
             onKeep = { revision ->
                 onClose()
                 onIntent(PlayIntent.ReviseSetup(revision))
             },
+            onRewrite = { passage, text -> onIntent(PlayIntent.RewritePassage(passage, text)) },
             onPeople = {
                 onClose()
                 onIntent(PlayIntent.OpenPeople)

@@ -10,6 +10,7 @@ import dev.opendungeon.domain.story.Beat
 import dev.opendungeon.domain.story.BeatId
 import dev.opendungeon.domain.story.Character
 import dev.opendungeon.domain.story.CharacterId
+import dev.opendungeon.domain.story.Chronicle
 import dev.opendungeon.domain.story.Composer
 import dev.opendungeon.domain.story.ContentLimits
 import dev.opendungeon.domain.story.Feature
@@ -17,6 +18,8 @@ import dev.opendungeon.domain.story.Habit
 import dev.opendungeon.domain.story.Hearers
 import dev.opendungeon.domain.story.LoreCard
 import dev.opendungeon.domain.story.LoreId
+import dev.opendungeon.domain.story.Passage
+import dev.opendungeon.domain.story.PassageId
 import dev.opendungeon.domain.story.Property
 import dev.opendungeon.domain.story.Secret
 import dev.opendungeon.domain.story.Speaker
@@ -123,6 +126,7 @@ public class JsonArchiveCodec : ArchiveCodec {
         ),
         spent = story.spent.toPlainString(),
         revisedAfter = story.revisedAfter?.value,
+        chronicle = story.chronicle.passages.map { it.toBody() },
     )
 
     private fun StoryBody.toArchived(): ArchivedStory {
@@ -144,8 +148,32 @@ public class JsonArchiveCodec : ArchiveCodec {
             model = model?.let(::ModelId),
             spent = BigDecimal(spent),
             revisedAfter = revisedAfter?.let(::BeatId)?.takeIf { id -> beats.any { it.id == id } },
+            chronicle = Chronicle(chronicle.mapNotNull { it.toPassage() }),
         )
         return ArchivedStory(story, Instant.fromEpochMilliseconds(playedAt))
+    }
+
+    private fun Passage.toBody() = PassageBody(
+        id = id.value,
+        lines = lines,
+        beats = beats.map(BeatId::value),
+        fingerprint = fingerprint,
+        arc = arc,
+        kept = kept,
+    )
+
+    /** A passage that no longer holds together is left out, not the story: the keeper reads its beats again. */
+    private fun PassageBody.toPassage(): Passage? = try {
+        Passage(
+            id = PassageId(id),
+            lines = lines,
+            beats = beats.map(::BeatId),
+            fingerprint = fingerprint,
+            arc = arc,
+            kept = kept,
+        )
+    } catch (_: IllegalArgumentException) {
+        null
     }
 
     private fun StorySetup.toBody() = SetupBody(

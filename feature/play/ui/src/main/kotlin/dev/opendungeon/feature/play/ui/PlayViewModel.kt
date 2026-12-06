@@ -2,9 +2,13 @@ package dev.opendungeon.feature.play.ui
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import dev.opendungeon.core.model.Outcome
 import dev.opendungeon.core.mvi.MviViewModel
 import dev.opendungeon.domain.assistant.StoryAssistant
+import dev.opendungeon.domain.story.RewritePassage
+import dev.opendungeon.domain.story.StoryId
 import dev.opendungeon.feature.play.domain.Play
+import dev.opendungeon.feature.play.domain.PlayFailure
 import dev.opendungeon.feature.play.domain.PlayOutcome
 import dev.opendungeon.feature.play.domain.PlaySession
 import dev.zacsweers.metro.AppScope
@@ -14,16 +18,21 @@ import dev.zacsweers.metro.binding
 import dev.zacsweers.metrox.viewmodel.ViewModelKey
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.launch
 
 /**
  * A translator: intents go to the session as verbs, the session's state comes back as UI state, its
- * outcomes as effects. Every rule and every choice of what to show lives in the session.
+ * outcomes as effects. Every rule and every choice of what to show lives in the session, and in the use cases
+ * beside it, such as rewriting what the chronicle says.
  */
 @Inject
 @ViewModelKey
 @ContributesIntoMap(AppScope::class, binding = binding<ViewModel>())
-class PlayViewModel(sessionFactory: PlaySession.Factory, assistantFactory: StoryAssistant.Factory) :
-    MviViewModel<PlayUiState, PlayIntent, PlayEffect>(PlayUiState(Play.Opening)) {
+class PlayViewModel(
+    sessionFactory: PlaySession.Factory,
+    assistantFactory: StoryAssistant.Factory,
+    private val rewritePassage: RewritePassage,
+) : MviViewModel<PlayUiState, PlayIntent, PlayEffect>(PlayUiState(Play.Opening)) {
 
     private val session = sessionFactory.create(viewModelScope)
 
@@ -38,6 +47,7 @@ class PlayViewModel(sessionFactory: PlaySession.Factory, assistantFactory: Story
 
     override fun onIntent(intent: PlayIntent) = when (intent) {
         is PlayIntent.Open -> {
+            story = intent.story
             session.start(intent.story)
             assistant.open(intent.story)
         }
@@ -60,6 +70,7 @@ class PlayViewModel(sessionFactory: PlaySession.Factory, assistantFactory: Story
         is PlayIntent.SetStyle -> session.setStyle(intent.style)
         is PlayIntent.ReviseSetup -> session.reviseSetup(intent.revision)
         PlayIntent.RepaintCover -> session.repaintCover()
+        is PlayIntent.RewritePassage -> rewrite(intent)
         PlayIntent.Undo -> session.undo()
         PlayIntent.Redo -> session.redo()
         PlayIntent.PreviousVersion -> session.previousVersion()
@@ -78,6 +89,18 @@ class PlayViewModel(sessionFactory: PlaySession.Factory, assistantFactory: Story
         is PlayIntent.Reject -> assistant.reject(intent.proposal)
         PlayIntent.StopAssisting -> assistant.stop()
         PlayIntent.DismissAssistantNotice -> assistant.dismiss()
+    }
+
+    /** The story the screen shows, once it was opened. */
+    private var story: StoryId? = null
+
+    /** What is kept shows through the session, which follows the chronicle; only a failure is said here. */
+    private fun rewrite(intent: PlayIntent.RewritePassage) {
+        val open = story ?: return
+        viewModelScope.launch {
+            val rewritten = rewritePassage(open, intent.passage, intent.text)
+            if (rewritten is Outcome.Failure) sendEffect(PlayEffect.ShowFailure(PlayFailure.Storage(rewritten.error)))
+        }
     }
 
     private fun PlayOutcome.toEffect(): PlayEffect = when (this) {

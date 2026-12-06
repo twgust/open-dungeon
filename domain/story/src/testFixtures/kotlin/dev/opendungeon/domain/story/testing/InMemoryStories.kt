@@ -7,6 +7,8 @@ import dev.opendungeon.domain.story.Character
 import dev.opendungeon.domain.story.DraftId
 import dev.opendungeon.domain.story.LoreCard
 import dev.opendungeon.domain.story.LoreId
+import dev.opendungeon.domain.story.Passage
+import dev.opendungeon.domain.story.PassageId
 import dev.opendungeon.domain.story.Story
 import dev.opendungeon.domain.story.StoryId
 import dev.opendungeon.domain.story.StoryRepository
@@ -122,7 +124,12 @@ public class InMemoryStories(vararg stories: Story) : StoryRepository {
         val people = before.story.setup.let {
             story.setup.copy(protagonist = it.protagonist, cast = it.cast, lore = it.lore)
         }
-        val kept = story.copy(setup = people, title = before.story.title, model = before.story.model)
+        val kept = story.copy(
+            setup = people,
+            title = before.story.title,
+            model = before.story.model,
+            chronicle = before.story.chronicle,
+        )
         stored.value += story.id to Entry(kept, ++clock)
     }
 
@@ -130,6 +137,25 @@ public class InMemoryStories(vararg stories: Story) : StoryRepository {
         write("model ${id.value}: ${model?.value}") {
             stored.value[id]?.let { stored.value += id to it.copy(story = it.story.copy(model = model)) }
         }
+
+    override suspend fun editChronicle(
+        story: StoryId,
+        put: List<Passage>,
+        remove: List<PassageId>,
+        expected: List<Passage>,
+    ): Outcome<Boolean, StorageError> {
+        var edited = false
+        val outcome = write("chronicle ${story.value}: +${put.size} -${remove.size}") {
+            val entry = stored.value[story] ?: return@write
+            val after = entry.story.chronicle.edited(put, remove, expected) ?: return@write
+            stored.value += story to entry.copy(story = entry.story.copy(chronicle = after))
+            edited = true
+        }
+        return when (outcome) {
+            is Outcome.Success -> Outcome.Success(edited)
+            is Outcome.Failure -> outcome
+        }
+    }
 
     override suspend fun rename(id: StoryId, title: String): Outcome<Unit, StorageError> =
         write("rename ${id.value}: $title") {

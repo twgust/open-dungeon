@@ -10,6 +10,7 @@ import dev.opendungeon.domain.story.Beat
 import dev.opendungeon.domain.story.BeatId
 import dev.opendungeon.domain.story.Character
 import dev.opendungeon.domain.story.CharacterId
+import dev.opendungeon.domain.story.Chronicle
 import dev.opendungeon.domain.story.Composer
 import dev.opendungeon.domain.story.ContentLimits
 import dev.opendungeon.domain.story.Cue
@@ -19,6 +20,8 @@ import dev.opendungeon.domain.story.Hearers
 import dev.opendungeon.domain.story.LoreCard
 import dev.opendungeon.domain.story.LoreId
 import dev.opendungeon.domain.story.LoreKind
+import dev.opendungeon.domain.story.Passage
+import dev.opendungeon.domain.story.PassageId
 import dev.opendungeon.domain.story.Property
 import dev.opendungeon.domain.story.Roll
 import dev.opendungeon.domain.story.Secret
@@ -138,6 +141,13 @@ class JsonArchiveCodecTest {
         style = StoryStyle(StoryStyle.Length.Long, "Keep it terse", context = 32_000, staging = Staging.Ensemble),
         spent = BigDecimal("0.0030"),
         revisedAfter = answer,
+        chronicle = Chronicle(
+            listOf(
+                Passage(PassageId("p1"), listOf("Maren came back for the Gull."), listOf(opening), "f1"),
+                Passage(PassageId("p2"), listOf("Ilse shrugged it off."), listOf(turn, answer), "f2", kept = true),
+                Passage(PassageId("p3"), emptyList(), listOf(answer), "f3", arc = true),
+            ),
+        ),
     )
 
     private val archive = Archive(

@@ -64,6 +64,7 @@
     <string name="play_cover_painter">Painter</string>
     <string name="play_cover_failed">Not painted</string>
     <string name="play_story">Story</string>
+    <string name="play_so_far">So far</string>
     <string name="play_setup_limit_note">Custom limit</string>
     <string name="play_settings_title">Settings</string>
     <string name="play_context">Context</string>

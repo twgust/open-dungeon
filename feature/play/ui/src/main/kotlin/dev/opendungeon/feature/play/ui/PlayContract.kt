@@ -5,6 +5,7 @@ import dev.opendungeon.domain.assistant.ProposalId
 import dev.opendungeon.domain.drafting.BeatLead
 import dev.opendungeon.domain.story.BeatId
 import dev.opendungeon.domain.story.CharacterId
+import dev.opendungeon.domain.story.PassageId
 import dev.opendungeon.domain.story.SetupRevision
 import dev.opendungeon.domain.story.StoryId
 import dev.opendungeon.domain.story.StoryStyle
@@ -67,6 +68,9 @@ sealed interface PlayIntent {
     data class ReviseSetup(val revision: SetupRevision) : PlayIntent
 
     data object RepaintCover : PlayIntent
+
+    /** The passage [passage] of what has happened so far, as the player rewrote it: a line per event. */
+    data class RewritePassage(val passage: PassageId, val text: String) : PlayIntent
 
     /** By the Stop button or by tapping the text being written. */
     data object Stop : PlayIntent

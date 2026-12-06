@@ -1,6 +1,7 @@
 package dev.opendungeon.data.story
 
 import dev.opendungeon.core.database.play.BeatEntity
+import dev.opendungeon.core.database.play.PassageEntity
 import dev.opendungeon.core.database.play.StoredStory
 import dev.opendungeon.core.database.play.StoryCharacterEntity
 import dev.opendungeon.core.database.play.StoryEntity
@@ -14,12 +15,15 @@ import dev.opendungeon.domain.story.Beat
 import dev.opendungeon.domain.story.BeatId
 import dev.opendungeon.domain.story.Character
 import dev.opendungeon.domain.story.CharacterId
+import dev.opendungeon.domain.story.Chronicle
 import dev.opendungeon.domain.story.Composer
 import dev.opendungeon.domain.story.ContentLimits
 import dev.opendungeon.domain.story.Hearers
 import dev.opendungeon.domain.story.LoreCard
 import dev.opendungeon.domain.story.LoreId
 import dev.opendungeon.domain.story.LoreKind
+import dev.opendungeon.domain.story.Passage
+import dev.opendungeon.domain.story.PassageId
 import dev.opendungeon.domain.story.Secret
 import dev.opendungeon.domain.story.Speaker
 import dev.opendungeon.domain.story.Story
@@ -46,6 +50,7 @@ internal fun Story.toStored(updatedAt: Long): StoredStory = StoredStory(
         setup.cast.mapIndexed { index, person -> person.toEntity(id, StorySlot.CAST, position = index) },
     beats = beatEntities(),
     lore = setup.lore.mapIndexed { index, card -> card.toEntity(id, position = index) },
+    passages = chronicle.passages.map { it.toEntity(id) },
 )
 
 internal fun Story.toEntity(updatedAt: Long): StoryEntity {
@@ -218,6 +223,42 @@ internal fun StoredStory.toDomain(): Story? {
         spent = amountOf(story.spent) ?: BigDecimal.ZERO,
         // The mark goes with the beat it follows: once that beat is gone, nothing marks where the revision was.
         revisedAfter = story.revisedAfter?.let(::BeatId)?.takeIf { id -> beats.any { it.id == id } },
+        chronicle = chronicleOf(passages, beats),
+    )
+}
+
+internal fun Passage.toEntity(story: StoryId) = PassageEntity(
+    id = id.value,
+    storyId = story.value,
+    lines = lines,
+    beats = beats.map(BeatId::value),
+    fingerprint = fingerprint,
+    arc = arc,
+    kept = kept,
+)
+
+/**
+ * The passages in the order of the beats they tell, those whose first beat is gone last. One changed outside the app
+ * beyond reading is left out rather than fail the story: a passage read from its beats is read again.
+ */
+private fun chronicleOf(passages: List<PassageEntity>, beats: List<Beat>): Chronicle {
+    val at = beats.withIndex().associate { (index, beat) -> beat.id.value to index }
+    return Chronicle(
+        passages
+            .sortedWith(compareBy({ at[it.beats.firstOrNull()] ?: Int.MAX_VALUE }, PassageEntity::id))
+            .mapNotNull { it.toPassage() },
+    )
+}
+
+private fun PassageEntity.toPassage(): Passage? {
+    val told = beats.distinct().map(::BeatId).takeIf { it.isNotEmpty() } ?: return null
+    return Passage(
+        id = PassageId(id),
+        lines = lines.flatMap(Passage::linesOf),
+        beats = told,
+        fingerprint = fingerprint,
+        arc = arc,
+        kept = kept,
     )
 }
 

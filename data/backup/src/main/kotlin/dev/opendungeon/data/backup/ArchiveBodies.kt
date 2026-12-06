@@ -47,6 +47,19 @@ internal data class StoryBody(
     /** USD as a plain decimal. */
     val spent: String = "0",
     val revisedAfter: String? = null,
+    /** The story's chronicle, its passages in story order; empty in an archive from before. */
+    val chronicle: List<PassageBody> = emptyList(),
+)
+
+/** A passage of a story's chronicle: its lines, the ids of the beats it tells, and what they read when written. */
+@Serializable
+internal data class PassageBody(
+    val id: String,
+    val lines: List<String> = emptyList(),
+    val beats: List<String>,
+    val fingerprint: String,
+    val arc: Boolean = false,
+    val kept: Boolean = false,
 )
 
 @Serializable

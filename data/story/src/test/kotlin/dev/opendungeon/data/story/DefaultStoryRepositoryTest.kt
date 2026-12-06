@@ -14,6 +14,7 @@ import dev.opendungeon.domain.story.Beat
 import dev.opendungeon.domain.story.BeatId
 import dev.opendungeon.domain.story.Character
 import dev.opendungeon.domain.story.CharacterId
+import dev.opendungeon.domain.story.Chronicle
 import dev.opendungeon.domain.story.Composer
 import dev.opendungeon.domain.story.ContentLimits
 import dev.opendungeon.domain.story.Cue
@@ -24,6 +25,8 @@ import dev.opendungeon.domain.story.Hearers
 import dev.opendungeon.domain.story.LoreCard
 import dev.opendungeon.domain.story.LoreId
 import dev.opendungeon.domain.story.LoreKind
+import dev.opendungeon.domain.story.Passage
+import dev.opendungeon.domain.story.PassageId
 import dev.opendungeon.domain.story.Property
 import dev.opendungeon.domain.story.Roll
 import dev.opendungeon.domain.story.Secret
@@ -292,6 +295,43 @@ class DefaultStoryRepositoryTest {
             repository.setModel(salt.id, null)
             assertNull(repository.story(salt.id).value()?.model)
         }
+
+    @Test
+    fun `a chronicle is kept apart from play, read in the order of its beats, and changed only as expected`() =
+        runTest {
+            repository.begin(salt, from = DraftId("none"))
+            val (first, second) = salt.beats
+            val late = Passage(PassageId("late"), listOf("Then this."), listOf(second.id), "f2")
+            val early = Passage(PassageId("early"), listOf("First this."), listOf(first.id), "f1")
+
+            assertEquals(true, repository.editChronicle(salt.id, put = listOf(late, early)).value())
+            // A copy of the story from before the chronicle was kept, as play holds it.
+            repository.save(salt.copy(guide = "Maren lies."))
+            assertEquals(Chronicle(listOf(early, late)), repository.story(salt.id).value()?.chronicle)
+
+            val rewritten = early.rewritten(listOf("First, this."))
+            assertEquals(
+                false,
+                repository.editChronicle(salt.id, remove = listOf(early.id), expected = listOf(rewritten)).value(),
+            )
+            assertEquals(
+                true,
+                repository.editChronicle(salt.id, put = listOf(rewritten), expected = listOf(early)).value(),
+            )
+            assertEquals(true, repository.editChronicle(salt.id, remove = listOf(late.id)).value())
+            assertEquals(Chronicle(listOf(rewritten)), repository.story(salt.id).value()?.chronicle)
+        }
+
+    @Test
+    fun `a story brought back keeps its chronicle`() = runTest {
+        val told = salt.copy(
+            chronicle = Chronicle(listOf(Passage(PassageId("p"), listOf("It began."), listOf(salt.beats[0].id), "f"))),
+        )
+
+        repository.bring(told, Instant.fromEpochMilliseconds(5))
+
+        assertEquals(told.chronicle, repository.story(salt.id).value()?.chronicle)
+    }
 
     @Test
     fun `a trashed story is hidden until restored, and comes back exactly as it was`() = runTest {

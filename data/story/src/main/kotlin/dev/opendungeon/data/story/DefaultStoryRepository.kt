@@ -12,6 +12,8 @@ import dev.opendungeon.domain.story.Character
 import dev.opendungeon.domain.story.DraftId
 import dev.opendungeon.domain.story.LoreCard
 import dev.opendungeon.domain.story.LoreId
+import dev.opendungeon.domain.story.Passage
+import dev.opendungeon.domain.story.PassageId
 import dev.opendungeon.domain.story.Story
 import dev.opendungeon.domain.story.StoryId
 import dev.opendungeon.domain.story.StoryRepository
@@ -128,6 +130,20 @@ public class DefaultStoryRepository(private val dao: StoryDao, private val clock
 
     override suspend fun nameIfUntitled(id: StoryId, title: String): Outcome<Unit, StorageError> =
         roomStorage { dao.nameIfUntitled(id.value, title) }
+
+    override suspend fun editChronicle(
+        story: StoryId,
+        put: List<Passage>,
+        remove: List<PassageId>,
+        expected: List<Passage>,
+    ): Outcome<Boolean, StorageError> = roomStorage {
+        dao.editChronicle(
+            storyId = story.value,
+            put = put.map { it.toEntity(story) },
+            remove = remove.map(PassageId::value),
+            expected = expected.map { it.toEntity(story) },
+        )
+    }
 
     override suspend fun setModel(id: StoryId, model: ModelId?): Outcome<Unit, StorageError> =
         roomStorage { dao.setModel(id.value, model?.value) }
