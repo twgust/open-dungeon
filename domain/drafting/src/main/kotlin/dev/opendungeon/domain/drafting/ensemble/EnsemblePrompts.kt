@@ -201,30 +201,30 @@ internal object EnsemblePrompts {
 
     private fun lineSystem(name: String, player: String): String =
         "You write what $name says aloud, one line at a time. ${knowing(name, player)}\n\n" +
-            "A line is $name thinking out loud by $name's own logic, sure of it however wrong, and landing it on " +
-            "someone: a verdict, a rule, a demand with $name's reason for it, a question that corners them. Played " +
-            "straight, never a wink, and never only a reaction to what just happened. As long or short as it " +
-            "needs.\n\n" +
             "Your answer is only the words $name says, in double quotes: no name before them, no \"$name says\", " +
             "no action, no tone of voice. What $name does is written by someone else.\n\n" +
-            "The form, from other stories, in other voices:\n" +
-            "\"If the ghost wanted us gone it would have broken the good plate. It broke the ugly one. It is on " +
-            "our side.\"\n" +
-            "\"Nobody touches the cake until we know who licked the knife. I am not saying it was you. I am saying " +
-            "the knife.\""
+            "Most lines are short. The form, from other stories, in other voices:\n" +
+            "\"Don't. Don't you dare put me back in there.\"\n" +
+            "\"Ha! Your hand smells like cheese. Do it again.\"\n" +
+            "\"No no no, it's moving, why is it moving, make it stop!\"\n" +
+            "\"Fine. But the blanket is mine now.\""
 
     private fun actionSystem(name: String, player: String): String =
         "You write what $name does, one action at a time. ${knowing(name, player)}\n\n" +
             "Your answer is one or two sentences of what $name does, under 40 words, in the present tense, " +
-            "starting with \"$name\". $name says nothing in them: no words in quotes, no \"says\", \"asks\" or " +
-            "\"calls\". What $name says is written by someone else. Write the attempt only, not whether it works.\n\n" +
+            "starting with \"${capitalized(name)}\". $name says nothing in them: no words in quotes, no " +
+            "\"says\", \"asks\" or \"calls\". What $name says is written by someone else. Write the attempt " +
+            "only, not whether it works.\n\n" +
             "The form, from other stories:\n" +
             "Maren snatches the lantern off its hook and runs for the stairs.\n" +
             "Ilse shoves the cart across the doorway, wedging it under the handle."
 
+    /** [name] as it opens a sentence: "the black rabbit" starts one as "The black rabbit". */
+    private fun capitalized(name: String): String = name.replaceFirstChar(Char::uppercaseChar)
+
     private fun say(name: String): String =
-        "$name's next line: what $name makes of this, by $name's own logic, said to someone and landing on " +
-            "something they have to answer. Only the words $name says, in double quotes, nothing else:"
+        "$name's next line, true to $name and to this moment. Only the words $name says, in double quotes, " +
+            "nothing else:"
 
     private fun doing(name: String): String =
         "$name's next action: an attempt at something $name wants right now that changes the scene. $name moves, " +
