@@ -73,10 +73,7 @@ internal fun Story.primaryOf(writing: Boolean): Primary {
     if (writing) return Primary.Stop
     return when (val open = unsent.composer) {
         null -> Primary.Advance(sends = unsent.turn.isNotBlank())
-        is Composer.Guide -> Primary.Submit(
-            if (guide == null) SubmitAction.AddGuide else SubmitAction.UpdateGuide,
-            enabled = canKeepGuide(this, open.text.trim()),
-        )
+        is Composer.Guide -> Primary.Submit(SubmitAction.SendGuide, enabled = open.text.isNotBlank())
         is Composer.Reason -> Primary.Submit(
             SubmitAction.Retry,
             enabled = endsOnNarration(),

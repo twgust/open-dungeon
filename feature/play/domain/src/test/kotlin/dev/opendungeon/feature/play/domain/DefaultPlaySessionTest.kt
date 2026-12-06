@@ -344,22 +344,41 @@ class DefaultPlaySessionTest {
     // Guide
 
     @Test
-    fun `a guide is added, shown, used once by the next beat, then cleared`() = test { session, repository ->
+    fun `sending a guide writes the next beat with it at once, then clears it`() = test { session, repository ->
         session.openGuide()
-        assertEquals(Primary.Submit(SubmitAction.AddGuide, enabled = false), session.playing.primary)
+        assertEquals(Primary.Submit(SubmitAction.SendGuide, enabled = false), session.playing.primary)
         session.typeNote(" Maren lies. ")
+        assertEquals(Primary.Submit(SubmitAction.SendGuide, enabled = true), session.playing.primary)
         session.submit()
-        val guided = session.playing
-        assertEquals("Maren lies.", guided.guide)
-        assertNull(guided.composer)
-        assertEquals(Secondary.Guide(replacing = true, enabled = true), guided.secondary)
-        assertEquals("Maren lies.", repository.stored().guide)
 
-        session.advance()
         assertEquals(BeatAsk.Next(guide = "Maren lies."), beats.last.ask)
+        assertNull(session.playing.composer)
         assertNull(session.playing.guide)
         beats.last.written("Forty coins, not thirty.")
         assertNull(repository.stored().guide)
+    }
+
+    @Test
+    fun `a guide is sent with the turn typed before it`() = test { session, _ ->
+        session.typeTurn("I offer thirty coins")
+        session.openGuide()
+        session.typeNote("Maren lies.")
+        session.submit()
+
+        assertEquals(BeatAsk.Next(guide = "Maren lies."), beats.last.ask)
+        assertEquals("I offer thirty coins", beats.last.story.beats.last().text)
+    }
+
+    @Test
+    fun `taking back a guided beat brings its guide back`() = test { session, _ ->
+        session.openGuide()
+        session.typeNote("Maren lies.")
+        session.submit()
+        beats.last.written("Forty coins, not thirty.")
+
+        session.undo()
+        assertEquals("Maren lies.", session.playing.guide)
+        assertEquals(Secondary.Guide(replacing = true, enabled = true), session.playing.secondary)
     }
 
     @Test
@@ -380,7 +399,7 @@ class DefaultPlaySessionTest {
     }
 
     @Test
-    fun `editing a guide opens with its words and saves only a change`() = test(salt.copy(guide = "Maren lies.")) {
+    fun `a kept guide opens with its words and sends, changed or not`() = test(salt.copy(guide = "Maren lies.")) {
         session,
         _,
         ->
@@ -388,11 +407,11 @@ class DefaultPlaySessionTest {
         val open = session.playing
         assertEquals("Maren lies.", open.composer?.text)
         assertNull(open.guide)
-        assertEquals(Primary.Submit(SubmitAction.UpdateGuide, enabled = false), open.primary)
+        assertEquals(Primary.Submit(SubmitAction.SendGuide, enabled = true), open.primary)
 
         session.typeNote("Maren tells the truth.")
         session.submit()
-        assertEquals("Maren tells the truth.", session.playing.guide)
+        assertEquals(BeatAsk.Next(guide = "Maren tells the truth."), beats.last.ask)
     }
 
     @Test

@@ -115,8 +115,6 @@
     <string name="play_cancel">Cancel</string>
     <string name="play_send">Send</string>
     <string name="play_continue">Continue</string>
-    <string name="play_add_guide">Add guide</string>
-    <string name="play_update_guide">Update guide</string>
     <string name="play_save">Save</string>
     <string name="play_delete_beat">Delete beat</string>
     <string name="play_stop">Stop</string>

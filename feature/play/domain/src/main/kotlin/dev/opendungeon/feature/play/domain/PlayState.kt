@@ -219,8 +219,8 @@ public sealed interface Primary {
 }
 
 public enum class SubmitAction {
-    AddGuide,
-    UpdateGuide,
+    /** Sends the turn, if one was typed, with the guide. The model writes. */
+    SendGuide,
 
     /** Writes the last beat again, for the reason given. The model writes. */
     Retry,

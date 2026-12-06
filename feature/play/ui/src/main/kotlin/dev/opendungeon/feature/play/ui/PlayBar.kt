@@ -277,8 +277,7 @@ internal fun PlayBar(state: PlayState, onIntent: (PlayIntent) -> Unit) {
 }
 
 private fun SubmitAction.label(): Int = when (this) {
-    SubmitAction.AddGuide -> R.string.play_add_guide
-    SubmitAction.UpdateGuide -> R.string.play_update_guide
+    SubmitAction.SendGuide -> R.string.play_send
     SubmitAction.Retry -> R.string.play_retry
     SubmitAction.Save -> R.string.play_save
     SubmitAction.DeleteBeat -> R.string.play_delete_beat
