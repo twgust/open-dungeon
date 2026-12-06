@@ -22,12 +22,12 @@ internal object EnsembleRules {
     const val HISTORY_TOKENS: Int = 2_500
 
     /** How few and how many words each move runs to, ended as it streams past the most. */
-    const val SAY_MAX_WORDS: Int = 90
+    const val SAY_MAX_WORDS: Int = 45
     const val DO_MAX_WORDS: Int = 50
     const val OUTCOME_MAX_WORDS: Int = 70
 
     /** A token cap on each move, sent only to a model not reasoning, which would spend it thinking. */
-    const val SAY_TOKENS: Int = 220
+    const val SAY_TOKENS: Int = 120
     const val DO_TOKENS: Int = 140
     const val OUTCOME_TOKENS: Int = 170
 }

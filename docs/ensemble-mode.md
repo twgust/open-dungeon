@@ -134,7 +134,7 @@ and a token cap only where reasoning is off (a cap would be spent on reasoning o
 
 | Slot | Words | Tokens (reasoning off) |
 | --- | --- | --- |
-| Say | up to 90 | 220 |
+| Say | up to 45 | 120 |
 | Do | up to 50 | 140 |
 | Outcome | up to 70 | 170 |
 
