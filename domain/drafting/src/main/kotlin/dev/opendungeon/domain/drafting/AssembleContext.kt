@@ -21,15 +21,16 @@ public interface AssembleContext {
 /**
  * The request assembled as AI Dungeon assembles it. The AI instructions are the system prompt; the rest is one text:
  * the plot essentials, the story cards whose triggers were said lately, as much of the story as fits, the author's
- * note, then the last action, which the narrator carries on from.
+ * note, the last action, which the narrator carries on from, and last of all what the player asks of this beat, as
+ * [OocGuidance].
  *
- * The parts sent every beat, the last action, author's note, plot essentials and instructions, take at most
- * [ContextRules.REQUIRED_PERCENT] of the budget; past it, the lowest of them in that order is cut at its end and those
- * after it are left out. Of what is left, the cards take up to [ContextRules.CARDS_PERCENT], and the story the rest,
- * whole actions back from the newest, never skipping one to fit an older.
+ * The parts sent every beat, the last action and guidance, author's note, plot essentials and instructions, take at
+ * most [ContextRules.REQUIRED_PERCENT] of the budget; past it, the lowest of them in that order is cut at its end and
+ * those after it are left out. Of what is left, the cards take up to [ContextRules.CARDS_PERCENT], and the story the
+ * rest, whole actions back from the newest, never skipping one to fit an older.
  *
- * Nothing else goes in: no title, no naming notes, no direction apart from the author's note, so a story played here
- * and in AI Dungeon reads alike. What the player asks of one beat goes inside the author's note for that beat alone.
+ * Nothing else goes in: no title, no naming notes, no direction apart from the author's note and the beat's guidance,
+ * so a story played here and in AI Dungeon reads alike.
  */
 @Inject
 @ContributesBinding(AppScope::class)
@@ -38,13 +39,15 @@ public class DefaultAssembleContext : AssembleContext {
     override fun invoke(story: Story, upTo: Int, ask: BeatAsk, budget: Int): List<ChatMessage> {
         val actions = story.beats.subList(0, upTo).map(ActionText::of)
         val last = actions.last()
+        val guidance = OocGuidance.of(ask)
+        val tail = ContextRules.tokens(last) + (guidance?.let(ContextRules::tokens) ?: 0)
         val required = Required.fit(
-            room = ContextRules.share(budget, ContextRules.REQUIRED_PERCENT) - ContextRules.tokens(last),
+            room = ContextRules.share(budget, ContextRules.REQUIRED_PERCENT) - tail,
             note = authorsNote(story, ask),
             essentials = plotEssentials(story.setup),
             instructions = Narrator.instructions(story.setup.instructions),
         )
-        val dynamic = (budget - ContextRules.tokens(last) - required.used).coerceAtLeast(0)
+        val dynamic = (budget - tail - required.used).coerceAtLeast(0)
         val cards = StoryCards.section(story.setup, actions, ContextRules.share(dynamic, ContextRules.CARDS_PERCENT))
         val historyRoom = if (ContextRules.HISTORY_TAKES_SLACK) {
             dynamic - (cards?.let(ContextRules::tokens) ?: 0) - SECTION_BREAKS * SEPARATOR_TOKENS
@@ -52,7 +55,8 @@ public class DefaultAssembleContext : AssembleContext {
             ContextRules.share(dynamic, ContextRules.HISTORY_PERCENT)
         }
         val history = recentStory(actions.dropLast(1), historyRoom)
-        val text = listOfNotNull(required.essentials, cards, history, required.note, last).joinToString("\n\n")
+        val text = listOfNotNull(required.essentials, cards, history, required.note, last, guidance)
+            .joinToString("\n\n")
         return listOfNotNull(required.instructions?.let(ChatMessage::System), ChatMessage.User(text))
     }
 
@@ -79,16 +83,11 @@ public class DefaultAssembleContext : AssembleContext {
         LimitsInstructions.of(setup.limits).joinToString("\n", prefix = "$LIMITS\n") { "- $it" },
     ).joinToString("\n\n")
 
-    /**
-     * The standing note, the beat's pacing, then what the player asks of this beat alone: what it leads with, their
-     * direction and why.
-     */
+    /** The standing note, the beat's pacing, then what the beat leads with. */
     private fun authorsNote(story: Story, ask: BeatAsk): String = listOfNotNull(
         story.style.note,
         pacing(WordWindow.of(story.style.length).target),
         lead(ask.lead),
-        ask.guide,
-        (ask as? BeatAsk.Again)?.reason,
     ).joinToString(" ")
 
     private fun lead(lead: BeatLead): String? = when (lead) {
@@ -148,8 +147,8 @@ public class DefaultAssembleContext : AssembleContext {
         /** A blank line, between actions and between sections. */
         private const val SEPARATOR_TOKENS = 1
 
-        /** The most blank lines between sections: after the essentials, the cards, the story and the note. */
-        private const val SECTION_BREAKS = 4
+        /** The most blank lines between sections: after the essentials, cards, story, note and last action. */
+        private const val SECTION_BREAKS = 5
 
         const val SOMETHING_HAPPENS =
             "Bring something new into the scene that grows out of what the story has set up: an event, an arrival or " +

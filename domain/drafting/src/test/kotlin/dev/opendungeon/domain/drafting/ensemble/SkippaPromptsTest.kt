@@ -15,6 +15,7 @@ import dev.opendungeon.domain.story.Story
 import dev.opendungeon.domain.story.TurnMode
 import java.io.File
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
@@ -66,9 +67,9 @@ class SkippaPromptsTest {
         ),
     )
 
-    private fun prompt(story: Story, cue: Cue): String {
+    private fun prompt(story: Story, cue: Cue, ask: BeatAsk = BeatAsk.Next(cue = cue)): String {
         val request = DefaultWriteMove(ScriptedTextGenerator(emptyList()))
-            .request(story, story.beats.size, cue, BeatAsk.Next(cue = cue), drafter)
+            .request(story, story.beats.size, cue, ask, drafter)
         return request.messages.joinToString("\n\n---\n\n") { "[${it::class.simpleName}]\n${it.text}" }
     }
 
@@ -104,5 +105,23 @@ class SkippaPromptsTest {
         assertTrue("\nSpeech: " in says, "A line is written in the speaker's voice")
         assertFalse("\nSpeech: " in does, "An action is not shown how anyone talks")
         assertFalse("\nSpeech: " in narrator, "Nor is the narrator")
+    }
+
+    @Test
+    fun `the player's guidance is the very last thing every writer of the turn reads`() {
+        val guidance = "[OOC GUIDANCE, follow it in this reply: Skippa finds the rabbit adorable.]"
+        val says = Cue(her, Act.Say, scene)
+        val does = Cue(her, Act.Do, scene)
+
+        for ((on, cue) in listOf(story to outcome, afterOutcome to says, afterOutcome to does)) {
+            val sent = prompt(on, cue, BeatAsk.Next(guide = "Skippa finds the rabbit adorable.", cue = cue))
+            assertTrue(sent.endsWith("\n\n$guidance"), sent)
+            assertEquals(1, Regex("adorable").findAll(sent).count())
+        }
+
+        val again = BeatAsk.Again(guide = "Skippa is wary.", reason = "Shorter.")
+        val rewritten = prompt(afterOutcome, says, again)
+        assertTrue(rewritten.endsWith("[OOC GUIDANCE, follow it in this reply: Skippa is wary. Shorter.]"), rewritten)
+        assertFalse("OOC GUIDANCE" in prompt(afterOutcome, says), "No guidance, no line for it")
     }
 }
