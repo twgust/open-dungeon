@@ -54,8 +54,12 @@ private enum class SetupPart { Instructions, Essentials }
 internal fun StorySheet(
     setup: SetupRevision,
     chronicle: List<Passage>,
+    busy: Boolean,
     onKeep: (SetupRevision) -> Unit,
     onRewrite: (PassageId, String) -> Unit,
+    onAdd: (String) -> Unit,
+    onResummarize: () -> Unit,
+    onCondense: () -> Unit,
     onPeople: () -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -74,7 +78,8 @@ internal fun StorySheet(
                 },
                 onCancel = { open = null },
             )
-            soFar && chronicle.isNotEmpty() -> SoFar(chronicle, onRewrite)
+            // Once open it stays, even while a summary written again starts out empty.
+            soFar -> SoFar(chronicle, busy, SoFarActions(onRewrite, onAdd, onResummarize, onCondense))
             else -> Parts(
                 setup = setup,
                 chronicle = chronicle,
@@ -204,3 +209,11 @@ private fun SetupRevision.with(part: SetupPart, text: String): SetupRevision = w
 }
 
 internal const val PREVIEW_LINES = 3
+
+/** What the player does to the summary, from the So far page. */
+internal class SoFarActions(
+    val onRewrite: (PassageId, String) -> Unit,
+    val onAdd: (String) -> Unit,
+    val onResummarize: () -> Unit,
+    val onCondense: () -> Unit,
+)

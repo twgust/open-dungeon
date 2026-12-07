@@ -18,21 +18,23 @@ import dev.zacsweers.metro.Inject
 /** Writes a chronicle's lines with a model. How is its own affair: callers only hand it the story and get lines. */
 public interface Chronicler {
     /**
-     * The lines [exchange] adds to [story]'s chronicle, whose latest lines are [earlier], oldest first: none when
-     * nothing in it changed the story.
+     * The lines [part], one or more exchanges, adds to [story]'s chronicle, whose latest lines are [earlier], oldest
+     * first: at most [most], and none when nothing in it turned the story.
      */
     public suspend fun read(
         story: StoryId,
         setup: StorySetup,
         earlier: List<String>,
-        exchange: List<Beat>,
+        part: List<Beat>,
+        most: Int,
         model: AiModel,
     ): Outcome<List<String>, DraftingError>
 
-    /** One line in place of [lines], the oldest of [story]'s chronicle. */
+    /** One line in place of [lines], a run of [story]'s chronicle whose lines before it are [earlier]. */
     public suspend fun fold(
         story: StoryId,
         setup: StorySetup,
+        earlier: List<String>,
         lines: List<String>,
         model: AiModel,
     ): Outcome<String, DraftingError>
@@ -50,27 +52,30 @@ public class DefaultChronicler(private val generator: TextGenerator) : Chronicle
         story: StoryId,
         setup: StorySetup,
         earlier: List<String>,
-        exchange: List<Beat>,
+        part: List<Beat>,
+        most: Int,
         model: AiModel,
     ): Outcome<List<String>, DraftingError> =
-        when (val answer = answer(story, model, ChroniclePrompt.read(setup, earlier, exchange))) {
+        when (val answer = answer(story, model, ChroniclePrompt.read(setup, earlier, part, most))) {
             is Outcome.Failure -> answer
             is Outcome.Success ->
-                ChroniclePrompt.linesOf(answer.value)?.let { Outcome.Success(it) }
+                ChroniclePrompt.linesOf(answer.value, most)?.let { Outcome.Success(it) }
                     ?: Outcome.Failure(DraftingError.Unusable)
         }
 
     override suspend fun fold(
         story: StoryId,
         setup: StorySetup,
+        earlier: List<String>,
         lines: List<String>,
         model: AiModel,
-    ): Outcome<String, DraftingError> = when (val answer = answer(story, model, ChroniclePrompt.fold(setup, lines))) {
-        is Outcome.Failure -> answer
-        is Outcome.Success ->
-            ChroniclePrompt.lineOf(answer.value)?.let { Outcome.Success(it) }
-                ?: Outcome.Failure(DraftingError.Unusable)
-    }
+    ): Outcome<String, DraftingError> =
+        when (val answer = answer(story, model, ChroniclePrompt.fold(setup, earlier, lines))) {
+            is Outcome.Failure -> answer
+            is Outcome.Success ->
+                ChroniclePrompt.lineOf(answer.value)?.let { Outcome.Success(it) }
+                    ?: Outcome.Failure(DraftingError.Unusable)
+        }
 
     /** What the model answers to [messages], whole; reasoning is left out. */
     private suspend fun answer(

@@ -58,6 +58,10 @@ private data class Play(val story: String) : NavKey
 @Serializable
 private data object CoverModel : NavKey
 
+/** The model that keeps every story's summary. */
+@Serializable
+private data object SummaryModel : NavKey
+
 /** Everyone in a story, to inspect and to change. */
 @Serializable
 private data class People(val story: String) : NavKey
@@ -110,6 +114,13 @@ internal fun AppScreens(accountPicker: AccountPicker) {
                     onOpenTuning = { backStack.add(Tuning) },
                 )
             }
+            entry<SummaryModel> {
+                ModelPickerRoute(
+                    purpose = ModelPurpose.Summary,
+                    onBack = backStack::pop,
+                    onOpenTuning = { backStack.add(Tuning) },
+                )
+            }
             entry<CoverModel> { CoverPickerRoute(onBack = backStack::pop) }
             entry<Tuning> { ModelTunerRoute(onBack = backStack::pop, onTry = { backStack.add(Trial) }) }
             entry<Trial> { TryRoute(onLeave = backStack::pop) }
@@ -132,6 +143,7 @@ internal fun AppScreens(accountPicker: AccountPicker) {
                     onModels = { backStack.add(Models) },
                     onStoryModel = { backStack.add(StoryModel(key.story)) },
                     onCoverModel = { backStack.add(CoverModel) },
+                    onSummaryModel = { backStack.add(SummaryModel) },
                     onPeople = { backStack.add(People(key.story)) },
                 )
             }

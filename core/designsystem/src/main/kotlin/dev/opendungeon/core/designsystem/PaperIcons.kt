@@ -83,6 +83,16 @@ public object PaperIcons {
         lineTo(19f, 12f)
     }
 
+    /** Two chevrons closing on each other, for making something shorter. */
+    public val Condense: ImageVector = stroked("Condense") {
+        moveTo(7f, 4.5f)
+        lineTo(12f, 9.5f)
+        lineTo(17f, 4.5f)
+        moveTo(7f, 19.5f)
+        lineTo(12f, 14.5f)
+        lineTo(17f, 19.5f)
+    }
+
     public val Close: ImageVector = stroked("Close") {
         moveTo(18f, 6f)
         lineTo(6f, 18f)

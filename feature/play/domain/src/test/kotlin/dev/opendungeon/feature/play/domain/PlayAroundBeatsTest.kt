@@ -67,7 +67,6 @@ class PlayAroundBeatsTest {
                 drafter,
                 DefaultStoryCover(covers, artist),
                 DefaultPlanTurn { 0 },
-                IdleChronicle,
             )
         if (open != null) session.start(open)
         block(session, repository)

@@ -50,6 +50,19 @@ class DefaultModelSetupRepositoryTest {
     }
 
     @Test
+    fun `the summary model is kept apart from the chosen one, and taken back`() = runTest {
+        repository.choose(hermes)
+        repository.summaryModel.test {
+            assertNull(awaitItem())
+            assertEquals(Outcome.Success(Unit), repository.chooseSummary(claude))
+            assertEquals(claude, awaitItem())
+            assertEquals(Outcome.Success(Unit), repository.chooseSummary(null))
+            assertNull(awaitItem())
+        }
+        assertEquals(hermes, repository.chosenModel.first())
+    }
+
+    @Test
     fun `every tuning reads back exactly`() = runTest {
         val tunings = listOf(
             Tuning(

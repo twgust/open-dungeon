@@ -62,12 +62,18 @@ public sealed interface ModelPurpose {
 
     /** Writing [story] alone. */
     public data class Story(val story: StoryId) : ModelPurpose
+
+    /** Keeping every story's summary. */
+    public data object Summary : ModelPurpose
 }
 
 /** What a purpose falls back on while nothing is chosen for it. */
 public sealed interface Fallback {
     /** The model chosen for every story, by [name]; `null` while none is chosen or it is no longer offered. */
     public data class EveryStory(val name: String?) : Fallback
+
+    /** The model that writes the story the summary is of, whichever that is. */
+    public data object StoryModel : Fallback
 }
 
 public data class PickerState(

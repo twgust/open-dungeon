@@ -31,6 +31,7 @@ internal class FailureMessages(
             is StorageError.Failed -> storage
         }
         is PlayFailure.Unexpected -> unexpected
+        is PlayFailure.Drafting -> of(failure.error)
     }
 
     /** Why the story could not be read. */

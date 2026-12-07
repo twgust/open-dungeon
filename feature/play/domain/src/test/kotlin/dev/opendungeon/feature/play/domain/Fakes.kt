@@ -192,8 +192,3 @@ internal class ScriptedBeats : WriteBeat {
     override fun context(story: Story, ask: BeatAsk, model: DraftingModel): SentContext =
         SentContext(instructions = null, text = "${story.beats.last().text} ($ask)", tokens = 1, budget = 8_000)
 }
-
-/** A chronicle nobody keeps: play is tested apart from it. */
-internal object IdleChronicle : KeepChronicle {
-    override suspend fun invoke(story: StoryId) = awaitCancellation()
-}

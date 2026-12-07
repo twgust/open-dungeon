@@ -7,7 +7,7 @@ import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.Inject
 
 /** The player correcting what a story's chronicle says has happened. */
-public interface RewritePassage {
+public fun interface RewritePassage {
     /**
      * Rewrites the passage [passage] of [story]'s chronicle as [text], a line per event, as the player's own from now
      * on: never read again from its beats, never folded. Blank leaves it with no lines. Nothing changes when the text

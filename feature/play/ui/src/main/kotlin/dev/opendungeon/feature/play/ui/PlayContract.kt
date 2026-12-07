@@ -10,13 +10,18 @@ import dev.opendungeon.domain.story.SetupRevision
 import dev.opendungeon.domain.story.StoryId
 import dev.opendungeon.domain.story.StoryStyle
 import dev.opendungeon.domain.story.TurnMode
+import dev.opendungeon.feature.play.domain.ChronicleState
 import dev.opendungeon.feature.play.domain.LeaveAnswer
 import dev.opendungeon.feature.play.domain.Play
 import dev.opendungeon.feature.play.domain.PlayFailure
 import dev.opendungeon.feature.play.domain.Refusal
 
 /** What the play screen renders: the session's own state and the assistant's beside it, both already decided. */
-data class PlayUiState(val play: Play, val assistant: AssistantState = AssistantState())
+data class PlayUiState(
+    val play: Play,
+    val assistant: AssistantState = AssistantState(),
+    val chronicle: ChronicleState = ChronicleState(),
+)
 
 /** Everything the player does on the play screen, said as it happened. */
 sealed interface PlayIntent {
@@ -72,6 +77,15 @@ sealed interface PlayIntent {
     /** The passage [passage] of what has happened so far, as the player rewrote it: a line per event. */
     data class RewritePassage(val passage: PassageId, val text: String) : PlayIntent
 
+    /** Lines the player added after what has happened so far: a line per event. */
+    data class AddToChronicle(val text: String) : PlayIntent
+
+    /** Summarize what has happened so far again, from the start. */
+    data object Resummarize : PlayIntent
+
+    /** Make what has happened so far shorter, now. */
+    data object Condense : PlayIntent
+
     /** By the Stop button or by tapping the text being written. */
     data object Stop : PlayIntent
 
@@ -97,6 +111,9 @@ sealed interface PlayIntent {
 
     /** Choose the model that paints every story's cover. */
     data object ChooseCoverModel : PlayIntent
+
+    /** Choose the model that keeps every story's summary, or let each story's own model keep it again. */
+    data object ChooseSummaryModel : PlayIntent
 
     /** Open the story's people, to see and change who they are and what they know. */
     data object OpenPeople : PlayIntent
@@ -130,6 +147,9 @@ sealed interface PlayEffect {
     data object OpenStoryModel : PlayEffect
 
     data object OpenCoverModel : PlayEffect
+
+    /** Open the choice of the model that keeps summaries. The story stays open beneath. */
+    data object OpenSummaryModel : PlayEffect
 
     /** Open the story's people. The story stays open beneath. */
     data object OpenPeople : PlayEffect

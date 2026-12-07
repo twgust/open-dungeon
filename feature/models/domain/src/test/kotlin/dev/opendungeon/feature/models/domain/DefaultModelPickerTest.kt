@@ -379,4 +379,25 @@ class DefaultModelPickerTest {
         }
         assertEquals(null, picker.state.value.chosen)
     }
+
+    @Test
+    fun `the summary model is kept apart from the writing one, and falls back on the story's own`() =
+        runTest(UnconfinedTestDispatcher()) {
+            val setup = FakeModelSetup(chosen = hermes.id)
+            val picker = picker(setup = setup)
+            picker.pickFor(ModelPurpose.Summary)
+
+            assertEquals(Fallback.StoryModel, picker.state.value.fallback)
+            assertEquals(null, picker.state.value.chosen)
+            picker.events.test {
+                picker.choose(gemma.id)
+                assertEquals(PickerEvent.Chosen(gemma.id, tunable = false), awaitItem())
+            }
+            assertEquals(gemma.id, setup.summaryModel.first())
+            assertEquals(hermes.id, setup.chosenModel.first())
+
+            picker.useFallback()
+            assertEquals(null, setup.summaryModel.first())
+            assertEquals(null, picker.state.value.chosen)
+        }
 }

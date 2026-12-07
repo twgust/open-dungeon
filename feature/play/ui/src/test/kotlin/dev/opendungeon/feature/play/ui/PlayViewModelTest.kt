@@ -13,17 +13,19 @@ import dev.opendungeon.domain.story.BeatId
 import dev.opendungeon.domain.story.CharacterId
 import dev.opendungeon.domain.story.ContentLimits
 import dev.opendungeon.domain.story.PassageId
-import dev.opendungeon.domain.story.RewritePassage
 import dev.opendungeon.domain.story.SetupRevision
 import dev.opendungeon.domain.story.StoryId
 import dev.opendungeon.domain.story.StoryStyle
 import dev.opendungeon.domain.story.TurnMode
+import dev.opendungeon.feature.play.domain.ChronicleBook
+import dev.opendungeon.feature.play.domain.ChronicleState
 import dev.opendungeon.feature.play.domain.LeaveAnswer
 import dev.opendungeon.feature.play.domain.Play
 import dev.opendungeon.feature.play.domain.PlayFailure
 import dev.opendungeon.feature.play.domain.PlayOutcome
 import dev.opendungeon.feature.play.domain.PlaySession
 import dev.opendungeon.feature.play.domain.Refusal
+import dev.opendungeon.feature.play.domain.SummaryLine
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -154,18 +156,35 @@ class PlayViewModelTest {
     @AfterEach
     fun tearDown() = Dispatchers.resetMain()
 
-    /** Rewrites the chronicle as told, failing the next [failing] times. */
-    private val rewrites = object : RewritePassage {
+    /** Records each verb, and shows and fails as told. */
+    private val book = object : ChronicleBook {
         val calls = mutableListOf<String>()
-        var failing = 0
+        override val state = MutableStateFlow(ChronicleState())
+        val failureChannel = Channel<PlayFailure>(Channel.UNLIMITED)
+        override val failures: Flow<PlayFailure> = failureChannel.receiveAsFlow()
 
-        override suspend fun invoke(story: StoryId, passage: PassageId, text: String): Outcome<Unit, StorageError> {
-            calls += "${story.value}/${passage.value}: $text"
-            if (failing == 0) return Outcome.Success(Unit)
-            failing--
-            return Outcome.Failure(StorageError.Full)
+        override fun open(story: StoryId) {
+            calls += "open(${story.value})"
+        }
+
+        override fun rewrite(passage: PassageId, text: String) {
+            calls += "rewrite(${passage.value}, $text)"
+        }
+
+        override fun add(text: String) {
+            calls += "add($text)"
+        }
+
+        override fun resummarize() {
+            calls += "resummarize"
+        }
+
+        override fun condense() {
+            calls += "condense"
         }
     }
+
+    private val books = ChronicleBook.Factory { book }
 
     /** One of each intent the screen sends, in an order a player could. */
     private val everyIntent = listOf(
@@ -230,7 +249,7 @@ class PlayViewModelTest {
 
     @Test
     fun `each intent reaches its verb unchanged`() {
-        val viewModel = PlayViewModel(factory, assistants, rewrites)
+        val viewModel = PlayViewModel(factory, assistants, books)
         assertEquals(emptyList(), session.calls, "nothing opens until the screen does")
 
         everyIntent.forEach(viewModel::onIntent)
@@ -239,23 +258,32 @@ class PlayViewModelTest {
     }
 
     @Test
-    fun `a passage rewritten goes to the open story's chronicle, and only a failure comes back`() = runTest {
-        val viewModel = PlayViewModel(factory, assistants, rewrites)
+    fun `the chronicle's intents reach the book, and its state and failures come back`() = runTest {
+        val viewModel = PlayViewModel(factory, assistants, books)
         viewModel.effects.test {
-            viewModel.onIntent(PlayIntent.RewritePassage(PassageId("p"), "Named Slippa."))
-            viewModel.onIntent(PlayIntent.Open(StoryId("salt")))
-            viewModel.onIntent(PlayIntent.RewritePassage(PassageId("p"), "Named Slippa."))
-            rewrites.failing = 1
-            viewModel.onIntent(PlayIntent.RewritePassage(PassageId("p"), "Named Skippa."))
+            listOf(
+                PlayIntent.Open(StoryId("salt")),
+                PlayIntent.RewritePassage(PassageId("p"), "Named Slippa."),
+                PlayIntent.AddToChronicle("Slippa ran."),
+                PlayIntent.Resummarize,
+                PlayIntent.Condense,
+            ).forEach(viewModel::onIntent)
+            val busy = ChronicleState(busy = true, model = SummaryLine("Cheap", chosen = true))
+            book.state.value = busy
+            book.failureChannel.send(PlayFailure.Storage(StorageError.Full))
 
             assertEquals(PlayEffect.ShowFailure(PlayFailure.Storage(StorageError.Full)), awaitItem())
-            assertEquals(listOf("salt/p: Named Slippa.", "salt/p: Named Skippa."), rewrites.calls)
+            assertEquals(busy, viewModel.state.value.chronicle)
         }
+        assertEquals(
+            listOf("open(salt)", "rewrite(p, Named Slippa.)", "add(Slippa ran.)", "resummarize", "condense"),
+            book.calls,
+        )
     }
 
     @Test
     fun `the assistant's intents reach it, and it changes the story through play`() {
-        val viewModel = PlayViewModel(factory, assistants, rewrites)
+        val viewModel = PlayViewModel(factory, assistants, books)
         listOf(
             PlayIntent.Ask("Someone new"),
             PlayIntent.Approve(ProposalId(1)),
@@ -273,7 +301,7 @@ class PlayViewModelTest {
 
     @Test
     fun `the assistant's state reaches the screen beside play's`() {
-        val viewModel = PlayViewModel(factory, assistants, rewrites)
+        val viewModel = PlayViewModel(factory, assistants, books)
         val helping = AssistantState(model = "Tooled", working = true)
         assistant.state.value = helping
         assertEquals(PlayUiState(Play.Opening, helping), viewModel.state.value)
@@ -281,7 +309,7 @@ class PlayViewModelTest {
 
     @Test
     fun `the session's state reaches the screen unchanged`() {
-        val viewModel = PlayViewModel(factory, assistants, rewrites)
+        val viewModel = PlayViewModel(factory, assistants, books)
         assertEquals(PlayUiState(Play.Opening), viewModel.state.value)
 
         session.state.value = Play.Missing
@@ -291,7 +319,7 @@ class PlayViewModelTest {
 
     @Test
     fun `outcomes become effects carrying them`() = runTest {
-        val viewModel = PlayViewModel(factory, assistants, rewrites)
+        val viewModel = PlayViewModel(factory, assistants, books)
         val failure = PlayFailure.Storage(StorageError.Full)
 
         viewModel.effects.test {
@@ -306,7 +334,7 @@ class PlayViewModelTest {
 
     @Test
     fun `revising the setup and painting the cover anew reach their verbs`() {
-        val viewModel = PlayViewModel(factory, assistants, rewrites)
+        val viewModel = PlayViewModel(factory, assistants, books)
 
         viewModel.onIntent(PlayIntent.ReviseSetup(SetupRevision("", "Salt.", ContentLimits())))
         viewModel.onIntent(PlayIntent.RepaintCover)
@@ -316,13 +344,15 @@ class PlayViewModelTest {
 
     @Test
     fun `asking for another model opens the models, and asks the session nothing`() = runTest {
-        val viewModel = PlayViewModel(factory, assistants, rewrites)
+        val viewModel = PlayViewModel(factory, assistants, books)
 
         viewModel.effects.test {
             viewModel.onIntent(PlayIntent.ChooseModel)
             assertEquals(PlayEffect.OpenModels, awaitItem())
             viewModel.onIntent(PlayIntent.ChooseStoryModel)
             assertEquals(PlayEffect.OpenStoryModel, awaitItem())
+            viewModel.onIntent(PlayIntent.ChooseSummaryModel)
+            assertEquals(PlayEffect.OpenSummaryModel, awaitItem())
         }
         assertEquals(emptyList(), session.calls)
     }

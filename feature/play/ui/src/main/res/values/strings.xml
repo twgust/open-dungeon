@@ -65,6 +65,10 @@
     <string name="play_cover_failed">Not painted</string>
     <string name="play_story">Story</string>
     <string name="play_so_far">So far</string>
+    <string name="play_so_far_add">Add a line</string>
+    <string name="play_so_far_resummarize">Summarize again</string>
+    <string name="play_so_far_condense">Condense</string>
+    <string name="play_style_summary">Summary</string>
     <string name="play_setup_limit_note">Custom limit</string>
     <string name="play_settings_title">Settings</string>
     <string name="play_context">Context</string>

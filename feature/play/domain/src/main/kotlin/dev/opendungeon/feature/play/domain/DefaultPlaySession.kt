@@ -12,7 +12,6 @@ import dev.opendungeon.domain.drafting.SentContext
 import dev.opendungeon.domain.drafting.StoryModel
 import dev.opendungeon.domain.drafting.WriteBeat
 import dev.opendungeon.domain.drafting.WritingProgress
-import dev.opendungeon.domain.drafting.chronicle.KeepChronicle
 import dev.opendungeon.domain.drafting.ensemble.PlanTurn
 import dev.opendungeon.domain.generation.GenerationError
 import dev.opendungeon.domain.story.Beat
@@ -84,7 +83,6 @@ internal class DefaultPlaySession(
     private val models: ResolveStoryModels,
     private val covers: StoryCover,
     private val planTurn: PlanTurn,
-    private val keepChronicle: KeepChronicle,
     private val typingSettles: Duration = TYPING_SETTLES,
     private val moveGap: Duration = MOVE_GAP,
 ) : PlaySession {
@@ -167,8 +165,6 @@ internal class DefaultPlaySession(
                     stored = opened
                     show(opened)
                     followAround(opened.id)
-                    // The chronicle is kept for as long as the story is open, beside play and never in its way.
-                    scope.launch { reportingBugs(::reportBug) { keepChronicle(opened.id) } }
                 }
             }
         }
@@ -736,8 +732,6 @@ internal class DefaultPlaySession(
         }
     }
 
-    private suspend fun reportBug(cause: Exception) = report(PlayFailure.Unexpected(cause))
-
     private suspend fun report(failure: PlayFailure) {
         outcomeChannel.send(PlayOutcome.Failed(failure))
     }
@@ -886,8 +880,7 @@ public class DefaultPlaySessionFactory(
     private val models: ResolveStoryModels,
     private val covers: StoryCover,
     private val planTurn: PlanTurn,
-    private val keepChronicle: KeepChronicle,
 ) : PlaySession.Factory {
     override fun create(scope: CoroutineScope): PlaySession =
-        DefaultPlaySession(scope, repository, writeBeat, ids, models, covers, planTurn, keepChronicle)
+        DefaultPlaySession(scope, repository, writeBeat, ids, models, covers, planTurn)
 }

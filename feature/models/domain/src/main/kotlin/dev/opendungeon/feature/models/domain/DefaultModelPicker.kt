@@ -198,6 +198,7 @@ internal class DefaultModelPicker(
     private suspend fun store(pick: Pick): Outcome<Unit, DataError> = when (val purpose = pick.purpose) {
         ModelPurpose.Writing -> pick.id?.let { setup.choose(it) } ?: Outcome.Success(Unit)
         is ModelPurpose.Story -> stories.setModel(purpose.story, pick.id).mapError(DataError::Storage)
+        ModelPurpose.Summary -> setup.chooseSummary(pick.id)
     }
 
     private fun storedFor(purpose: ModelPurpose): Flow<Stored> = when (purpose) {
@@ -205,6 +206,7 @@ internal class DefaultModelPicker(
         is ModelPurpose.Story -> combine(stories.observe(purpose.story), setup.chosenModel) { story, every ->
             Stored(story?.model, everyStory = every)
         }
+        ModelPurpose.Summary -> setup.summaryModel.map { Stored(it) }
     }
 
     /** Fetches [sort]'s ranking unless it is at hand. A failure puts the last working sort back. */
@@ -261,6 +263,7 @@ internal class DefaultModelPicker(
             fallback = when (local.purpose) {
                 ModelPurpose.Writing -> null
                 is ModelPurpose.Story -> Fallback.EveryStory(choices.everyStory?.let { stored?.get(it)?.name })
+                ModelPurpose.Summary -> Fallback.StoryModel
             },
             inputModalities = shown.inputModalities(),
         )

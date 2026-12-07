@@ -35,6 +35,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -52,6 +53,7 @@ import dev.opendungeon.domain.story.Staging
 import dev.opendungeon.domain.story.StoryStyle
 import dev.opendungeon.feature.play.domain.CoverLine
 import dev.opendungeon.feature.play.domain.ModelLine
+import dev.opendungeon.feature.play.domain.SummaryLine
 
 /**
  * Everything that steers how beats are written, on one sheet from the bottom: the model, length, how much is talk,
@@ -64,11 +66,13 @@ internal fun SettingsSheet(
     style: StoryStyle,
     limits: ContentLimits,
     model: ModelLine?,
+    summary: SummaryLine?,
     cover: CoverLine,
     onRepaint: () -> Unit,
     onPainter: () -> Unit,
     onKeep: (StoryStyle, ContentLimits) -> Unit,
     onModel: () -> Unit,
+    onSummaryModel: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     val colors = Paper.colors
@@ -94,6 +98,7 @@ internal fun SettingsSheet(
             )
             CoverChoice(cover, onRepaint, onPainter)
             ModelChoice(model, onModel)
+            SummaryChoice(summary, onSummaryModel)
             Choices(R.string.play_style_staging, Staging.entries, staging, { stringResource(it.label()) }) {
                 staging = it
             }
@@ -210,6 +215,30 @@ private fun ModelChoice(model: ModelLine?, onModel: () -> Unit) {
                 }
             }
             GhostTextButton(stringResource(R.string.play_style_model_change), onClick = onModel)
+        }
+    }
+}
+
+/**
+ * The model that keeps the summary: in full ink once chosen for it, faint and slanted while it follows the story's
+ * own model.
+ */
+@Composable
+private fun SummaryChoice(summary: SummaryLine?, onChange: () -> Unit) {
+    val colors = Paper.colors
+    Column(Modifier.padding(top = 8.dp)) {
+        Text(stringResource(R.string.play_style_summary), style = Paper.type.label, color = colors.muted)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            val chosen = summary?.chosen == true
+            Text(
+                summary?.name ?: stringResource(R.string.play_style_model_none),
+                style = if (chosen) Paper.type.cardText else Paper.type.cardText.copy(fontStyle = FontStyle.Italic),
+                color = if (chosen) colors.ink else colors.muted,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            GhostTextButton(stringResource(R.string.play_style_model_change), onClick = onChange)
         }
     }
 }
