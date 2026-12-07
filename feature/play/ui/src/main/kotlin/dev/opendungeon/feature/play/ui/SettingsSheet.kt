@@ -252,7 +252,7 @@ private fun Writer(
                     Text(maker, style = Paper.type.caption, color = colors.faint, maxLines = 1)
                 }
             }
-            Icon(PaperIcons.Onward, contentDescription = null, tint = colors.faint, modifier = Modifier.size(20.dp))
+            Icon(PaperIcons.Open, contentDescription = null, tint = colors.faint, modifier = Modifier.size(20.dp))
         }
     }
 }
@@ -427,7 +427,7 @@ private fun NotePage(note: String, onKeep: (String) -> Unit, onDone: () -> Unit)
                 modifier = Modifier.weight(1f).semantics { heading() },
             )
             GhostIconButton(
-                PaperIcons.Check,
+                PaperIcons.Keep,
                 stringResource(R.string.play_style_done),
                 onClick = onDone,
                 tint = Paper.colors.ink,

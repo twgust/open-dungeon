@@ -86,7 +86,6 @@ class PlayViewModel(
         PlayIntent.ChooseModel -> sendEffect(PlayEffect.OpenModels)
         PlayIntent.ChooseStoryModel -> sendEffect(PlayEffect.OpenStoryModel)
         PlayIntent.ChooseCoverModel -> sendEffect(PlayEffect.OpenCoverModel)
-        PlayIntent.OpenPeople -> sendEffect(PlayEffect.OpenPeople)
         PlayIntent.Back -> session.back()
         is PlayIntent.AnswerLeave -> session.answerLeave(intent.answer)
         is PlayIntent.Ask -> assistant.ask(intent.text)

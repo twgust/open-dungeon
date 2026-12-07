@@ -2,6 +2,9 @@
 <resources>
     <string name="cast_back">Back</string>
     <string name="cast_people">People</string>
+    <!-- The story page's heading while the story has no title yet. -->
+    <string name="cast_story">Story</string>
+    <string name="cast_someone_new">Someone new</string>
     <string name="cast_you">YOU</string>
     <string name="cast_someone">Someone</string>
     <string name="cast_missing_title">This story is gone.</string>
@@ -11,7 +14,6 @@
     <string name="cast_name_hint">What they are called</string>
     <string name="cast_role_hint">What they are to the story: a niece, the ferryman</string>
     <string name="cast_lore">Places, things and lore</string>
-    <string name="cast_lore_add">Add a card</string>
     <string name="cast_lore_new">A new card</string>
     <string name="cast_lore_place">Place</string>
     <string name="cast_lore_thing">Thing</string>
@@ -36,8 +38,6 @@
     <string name="cast_failed">That change could not be saved. Try again.</string>
     <string name="cast_failed_full">The phone is full, so that change could not be saved.</string>
     <!-- Removing in place, each removal offered back for a few seconds. -->
-    <string name="cast_remove">Remove %1$s</string>
-    <string name="cast_remove_this">Remove this</string>
     <string name="cast_undo">Undo</string>
     <string name="cast_removed_card">%1$s taken off.</string>
     <string name="cast_undo_failed">That could not be brought back. Try again.</string>

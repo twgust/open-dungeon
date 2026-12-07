@@ -46,15 +46,15 @@ public object PaperIcons {
         lineTo(18f, 9f)
     }
 
-    /** Into what a row holds, on a page of its own. */
-    public val Onward: ImageVector = stroked("Onward") {
+    /** Ends a row that opens its own page. */
+    public val Open: ImageVector = stroked("Open") {
         moveTo(9f, 6f)
         lineTo(15f, 12f)
         lineTo(9f, 18f)
     }
 
-    /** Done with what is open, keeping it. */
-    public val Check: ImageVector = stroked("Check") {
+    /** Keeps what was just written. */
+    public val Keep: ImageVector = stroked("Keep") {
         moveTo(5f, 12.5f)
         lineTo(10f, 17.5f)
         lineTo(19f, 7f)
