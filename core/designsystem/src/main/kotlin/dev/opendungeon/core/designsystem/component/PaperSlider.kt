@@ -9,7 +9,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.SliderState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import dev.opendungeon.core.designsystem.Paper
@@ -37,12 +40,12 @@ public fun PaperSlider(
         activeTickColor = colors.hairline,
         inactiveTickColor = colors.hairline,
     )
+    val state = remember(steps, valueRange) { SliderState(value, steps, valueRange) }
+    SideEffect { state.value = value }
     Slider(
-        value = value,
+        state = state,
         onValueChange = onValueChange,
         onValueChangeFinished = onValueChangeFinished,
-        valueRange = valueRange,
-        steps = steps,
         modifier = modifier.height(TOUCH_HEIGHT),
         colors = sliderColors,
         thumb = {
@@ -58,9 +61,9 @@ public fun PaperSlider(
                     ),
             )
         },
-        track = { state ->
+        track = { sliding ->
             SliderDefaults.Track(
-                sliderState = state,
+                sliderState = sliding,
                 colors = sliderColors,
                 modifier = Modifier.height(TRACK),
                 drawStopIndicator = null,
