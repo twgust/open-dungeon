@@ -1,7 +1,6 @@
 package dev.opendungeon.feature.cast.ui
 
 import androidx.annotation.StringRes
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -28,7 +27,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextDecoration
@@ -44,35 +42,6 @@ import dev.opendungeon.domain.story.CardText
 import dev.opendungeon.domain.story.LoreCard
 import dev.opendungeon.domain.story.LoreKind
 import dev.opendungeon.feature.cast.domain.Removed
-
-/** One card on the people list: its name, what it is and its description, with the bin that takes it off. */
-@Composable
-internal fun LoreEntry(card: LoreCard, onClick: () -> Unit, onTakeOff: () -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        LoreSummary(card, Modifier.weight(1f))
-        RemoveButton(card.name, onRemove = onTakeOff)
-    }
-}
-
-@Composable
-private fun LoreSummary(card: LoreCard, modifier: Modifier = Modifier) {
-    val colors = Paper.colors
-    Column(modifier.padding(vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-        Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(
-                card.name,
-                style = Paper.type.cardName,
-                color = colors.ink,
-                modifier = Modifier.weight(1f, fill = false),
-            )
-            Text(stringResource(card.kind.label).uppercase(), style = Paper.type.label, color = colors.muted)
-        }
-        card.description?.let { Text(it, style = Paper.type.cardText, color = colors.lead, maxLines = 2) }
-    }
-}
 
 /** Writing a lore card, or a new one when [card] is `null`: what it is, its name, and the rest in its own words. */
 @OptIn(ExperimentalMaterial3Api::class)

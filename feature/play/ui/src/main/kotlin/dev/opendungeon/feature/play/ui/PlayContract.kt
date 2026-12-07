@@ -98,9 +98,6 @@ sealed interface PlayIntent {
     /** Choose the model that paints every story's cover. */
     data object ChooseCoverModel : PlayIntent
 
-    /** Open the story's people, to see and change who they are and what they know. */
-    data object OpenPeople : PlayIntent
-
     data object Back : PlayIntent
 
     data class AnswerLeave(val answer: LeaveAnswer) : PlayIntent
@@ -130,9 +127,6 @@ sealed interface PlayEffect {
     data object OpenStoryModel : PlayEffect
 
     data object OpenCoverModel : PlayEffect
-
-    /** Open the story's people. The story stays open beneath. */
-    data object OpenPeople : PlayEffect
 
     /** Something the player did could not be kept; the screen already shows it taken back. */
     data class ShowFailure(val failure: PlayFailure) : PlayEffect
