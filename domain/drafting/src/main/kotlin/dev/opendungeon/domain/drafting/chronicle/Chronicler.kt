@@ -19,7 +19,8 @@ import dev.zacsweers.metro.Inject
 public interface Chronicler {
     /**
      * The lines [part], one or more exchanges, adds to [story]'s chronicle, whose latest lines are [earlier], oldest
-     * first: at most [most], and none when nothing in it turned the story.
+     * first: at most [most], and none when nothing in it turned the story. [marked] when the player asked for it, having
+     * just seen something significant happen.
      */
     public suspend fun read(
         story: StoryId,
@@ -27,6 +28,7 @@ public interface Chronicler {
         earlier: List<String>,
         part: List<Beat>,
         most: Int,
+        marked: Boolean,
         model: AiModel,
     ): Outcome<List<String>, DraftingError>
 
@@ -54,9 +56,10 @@ public class DefaultChronicler(private val generator: TextGenerator) : Chronicle
         earlier: List<String>,
         part: List<Beat>,
         most: Int,
+        marked: Boolean,
         model: AiModel,
     ): Outcome<List<String>, DraftingError> =
-        when (val answer = answer(story, model, ChroniclePrompt.read(setup, earlier, part, most))) {
+        when (val answer = answer(story, model, ChroniclePrompt.read(setup, earlier, part, most, marked))) {
             is Outcome.Failure -> answer
             is Outcome.Success ->
                 ChroniclePrompt.linesOf(answer.value, most)?.let { Outcome.Success(it) }

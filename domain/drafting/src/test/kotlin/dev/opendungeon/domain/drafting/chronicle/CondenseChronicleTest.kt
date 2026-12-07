@@ -38,7 +38,7 @@ class CondenseChronicleTest {
 
     private fun condense(
         stories: InMemoryStories,
-        chronicler: Chronicler = KeepChronicleTest.FakeChronicler(),
+        chronicler: Chronicler = FakeChronicler(),
         models: ResolveSummaryModel =
             ResolveSummaryModel { flowOf(SummaryModel(aiModel("acme/cheap"), chosen = true)) },
     ) = DefaultCondenseChronicle(stories, models, chronicler, ids)
@@ -103,7 +103,7 @@ class CondenseChronicleTest {
     fun `a fold that fails stops it, keeping what was folded before`() = runTest {
         val stories = stories()
         var folds = 0
-        val chronicler = object : Chronicler by KeepChronicleTest.FakeChronicler() {
+        val chronicler = object : Chronicler by FakeChronicler() {
             override suspend fun fold(
                 story: StoryId,
                 setup: StorySetup,

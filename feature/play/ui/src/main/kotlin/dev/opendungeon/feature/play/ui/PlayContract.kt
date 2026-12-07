@@ -88,6 +88,9 @@ sealed interface PlayIntent {
     /** Lines the player added after what has happened so far: a line per event. */
     data class AddToChronicle(val text: String) : PlayIntent
 
+    /** Something significant just happened: read it into what has happened so far. */
+    data object Capture : PlayIntent
+
     /** Summarize what has happened so far again, from the start. */
     data object Resummarize : PlayIntent
 

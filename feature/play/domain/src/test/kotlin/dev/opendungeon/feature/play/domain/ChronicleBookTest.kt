@@ -4,19 +4,21 @@ import app.cash.turbine.test
 import dev.opendungeon.core.model.Outcome
 import dev.opendungeon.core.model.StorageError
 import dev.opendungeon.domain.drafting.DraftingError
+import dev.opendungeon.domain.drafting.chronicle.CaptureEvent
 import dev.opendungeon.domain.drafting.chronicle.ChronicleError
 import dev.opendungeon.domain.drafting.chronicle.CondenseChronicle
 import dev.opendungeon.domain.drafting.chronicle.KeepChronicle
 import dev.opendungeon.domain.drafting.chronicle.ResolveSummaryModel
+import dev.opendungeon.domain.drafting.chronicle.ResummarizeChronicle
 import dev.opendungeon.domain.drafting.chronicle.SummaryModel
 import dev.opendungeon.domain.openrouter.testing.aiModel
 import dev.opendungeon.domain.story.AddToChronicle
 import dev.opendungeon.domain.story.PassageId
-import dev.opendungeon.domain.story.ResummarizeChronicle
 import dev.opendungeon.domain.story.RewritePassage
 import dev.opendungeon.domain.story.StoryId
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.TestScope
@@ -32,16 +34,12 @@ import kotlin.test.assertTrue
 class ChronicleBookTest {
 
     private val calls = mutableListOf<String>()
-    private val working = MutableStateFlow(false)
     private var condensed: CompletableDeferred<Outcome<Unit, ChronicleError>> =
         CompletableDeferred(Outcome.Success(Unit))
 
-    /** Says it works for as long as [working] says, until cancelled. */
-    private val keeper = object : KeepChronicle {
-        override suspend fun invoke(story: StoryId, working: (Boolean) -> Unit) {
-            calls += "keep ${story.value}"
-            this@ChronicleBookTest.working.collect(working)
-        }
+    private val keeper = KeepChronicle { story ->
+        calls += "keep ${story.value}"
+        awaitCancellation()
     }
 
     private fun book(
@@ -59,6 +57,10 @@ class ChronicleBookTest {
         AddToChronicle { story, text ->
             calls += "add ${story.value} $text"
             Outcome.Failure(StorageError.Full)
+        },
+        CaptureEvent { story ->
+            calls += "capture ${story.value}"
+            Outcome.Success(true)
         },
         ResummarizeChronicle { story ->
             calls += "resummarize ${story.value}"
@@ -91,21 +93,14 @@ class ChronicleBookTest {
         }
 
     @Test
-    fun `while the keeper works, summarizing again and condensing wait`() = runTest(UnconfinedTestDispatcher()) {
+    fun `capturing and summarizing again reach their use cases`() = runTest(UnconfinedTestDispatcher()) {
         val book = book(this)
         book.open(salt.id)
-        working.value = true
-        book.resummarize()
-        book.condense()
-
-        assertTrue(book.state.value.busy)
-        assertEquals(listOf("keep salt"), calls)
-
-        working.value = false
+        book.capture()
         book.resummarize()
 
+        assertEquals(listOf("keep salt", "capture salt", "resummarize salt"), calls)
         assertFalse(book.state.value.busy)
-        assertEquals(listOf("keep salt", "resummarize salt"), calls)
     }
 
     @Test
@@ -117,6 +112,8 @@ class ChronicleBookTest {
             book.condense()
             assertTrue(book.state.value.busy)
             book.condense()
+            book.capture()
+            book.resummarize()
 
             condensed.complete(Outcome.Failure(ChronicleError.Drafting(DraftingError.Unusable)))
 
@@ -130,7 +127,6 @@ class ChronicleBookTest {
     fun `lines are rewritten and added at any time, a failure said`() = runTest(UnconfinedTestDispatcher()) {
         val book = book(this)
         book.open(salt.id)
-        working.value = true
         book.failures.test {
             book.rewrite(PassageId("p"), "Mine.")
             book.add("More.")
@@ -141,14 +137,8 @@ class ChronicleBookTest {
     }
 
     @Test
-    fun `a keeper that throws is reported, and stops being busy`() = runTest(UnconfinedTestDispatcher()) {
-        val failing = object : KeepChronicle {
-            override suspend fun invoke(story: StoryId, working: (Boolean) -> Unit) {
-                working(true)
-                error("A chronicle bug")
-            }
-        }
-        val book = book(this, keep = failing)
+    fun `a keeper that throws is reported, and play goes on`() = runTest(UnconfinedTestDispatcher()) {
+        val book = book(this, keep = KeepChronicle { error("A chronicle bug") })
         book.failures.test {
             book.open(salt.id)
 

@@ -34,6 +34,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -52,8 +53,9 @@ import dev.opendungeon.domain.story.PassageId
  * added; tapping one opens its lines on their own page, to correct, add to or clear. Lines folded from many passages
  * are set in italics, as the story's older past.
  *
- * Under the lines, always at hand: add a line, summarize again from the start, and condense. While the summary is
- * being written the circle turns, and asking for more waits until it stops.
+ * Under the lines, always at hand: add a line of one's own, have the model keep what just happened, summarize again
+ * from the start, and condense. Nothing is summarized unless asked for here. While the model writes the circle turns,
+ * and asking for more waits until it stops.
  */
 @Composable
 internal fun SoFarPage(chronicle: List<Passage>, busy: Boolean, actions: SoFarActions, onBack: () -> Unit) {
@@ -112,6 +114,14 @@ private fun Actions(chronicle: List<Passage>, busy: Boolean, actions: SoFarActio
         horizontalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterHorizontally),
     ) {
         SoFarAct(PaperIcons.Plus, stringResource(R.string.play_so_far_add), onClick = onAdd)
+        // The main thing done here, set in ink: the model reads what just happened into a line.
+        SoFarAct(
+            PaperIcons.Wand,
+            stringResource(R.string.play_so_far_capture),
+            enabled = !busy,
+            primary = true,
+            onClick = actions.onCapture,
+        )
         SoFarAct(
             PaperIcons.Retry,
             stringResource(R.string.play_so_far_resummarize),
@@ -152,6 +162,7 @@ private fun SoFarAct(
     description: String,
     enabled: Boolean = true,
     turning: Boolean = false,
+    primary: Boolean = false,
     onClick: () -> Unit,
 ) {
     val colors = Paper.colors
@@ -159,7 +170,8 @@ private fun SoFarAct(
         Modifier
             .size(52.dp)
             .clip(CircleShape)
-            .border(1.dp, colors.hairline, CircleShape)
+            .background(if (primary) colors.ink else Color.Transparent)
+            .border(1.dp, if (primary) colors.ink else colors.hairline, CircleShape)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .semantics { contentDescription = description },
         contentAlignment = Alignment.Center,
@@ -177,7 +189,7 @@ private fun SoFarAct(
         Icon(
             icon,
             contentDescription = null,
-            tint = colors.ink,
+            tint = if (primary) colors.paper else colors.ink,
             modifier = Modifier
                 .size(22.dp)
                 .rotate(angle)

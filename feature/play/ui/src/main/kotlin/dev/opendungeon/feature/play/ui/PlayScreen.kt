@@ -161,6 +161,7 @@ internal fun PlayScreen(
                 actions = SoFarActions(
                     onRewrite = { passage, text -> onIntent(PlayIntent.RewritePassage(passage, text)) },
                     onAdd = { text -> onIntent(PlayIntent.AddToChronicle(text)) },
+                    onCapture = { onIntent(PlayIntent.Capture) },
                     onResummarize = { onIntent(PlayIntent.Resummarize) },
                     onCondense = { onIntent(PlayIntent.Condense) },
                 ),
