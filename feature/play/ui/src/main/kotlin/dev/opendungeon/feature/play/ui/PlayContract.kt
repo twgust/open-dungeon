@@ -115,9 +115,6 @@ sealed interface PlayIntent {
     /** Choose the model that keeps every story's summary, or let each story's own model keep it again. */
     data object ChooseSummaryModel : PlayIntent
 
-    /** Open the story's people, to see and change who they are and what they know. */
-    data object OpenPeople : PlayIntent
-
     data object Back : PlayIntent
 
     data class AnswerLeave(val answer: LeaveAnswer) : PlayIntent
@@ -150,9 +147,6 @@ sealed interface PlayEffect {
 
     /** Open the choice of the model that keeps summaries. The story stays open beneath. */
     data object OpenSummaryModel : PlayEffect
-
-    /** Open the story's people. The story stays open beneath. */
-    data object OpenPeople : PlayEffect
 
     /** Something the player did could not be kept; the screen already shows it taken back. */
     data class ShowFailure(val failure: PlayFailure) : PlayEffect

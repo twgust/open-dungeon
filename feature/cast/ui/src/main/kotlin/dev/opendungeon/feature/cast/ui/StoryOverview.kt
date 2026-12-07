@@ -3,7 +3,6 @@ package dev.opendungeon.feature.cast.ui
 import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,12 +15,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -34,19 +31,21 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.opendungeon.core.designsystem.Paper
 import dev.opendungeon.core.designsystem.PaperIcons
+import dev.opendungeon.core.designsystem.component.AddRow
 import dev.opendungeon.core.designsystem.component.GhostIconButton
-import dev.opendungeon.core.designsystem.component.OwnPill
+import dev.opendungeon.core.designsystem.component.InitialMark
+import dev.opendungeon.core.designsystem.component.PageRow
 import dev.opendungeon.core.designsystem.component.PaperField
 import dev.opendungeon.core.designsystem.component.PaperNotices
 import dev.opendungeon.core.designsystem.component.PaperSheet
@@ -57,14 +56,18 @@ import dev.opendungeon.domain.story.CharacterId
 import dev.opendungeon.domain.story.LoreCard
 import dev.opendungeon.domain.story.StoryId
 import dev.opendungeon.feature.cast.domain.PersonRow
-import dev.opendungeon.feature.cast.domain.Removed
 import dev.zacsweers.metrox.viewmodel.metroViewModel
 
+/**
+ * The story on one page: [parts], the story's own words that play owns, over everyone in it and its places, things
+ * and lore. Every row opens on its own page or sheet; a person opens through [onPerson]. Back leaves through [onBack].
+ */
 @Composable
-fun PeopleRoute(
+fun StoryOverviewRoute(
     story: StoryId,
+    parts: @Composable () -> Unit,
     onPerson: (CharacterId) -> Unit,
-    onLeave: () -> Unit,
+    onBack: () -> Unit,
     viewModel: PeopleViewModel = metroViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -76,7 +79,7 @@ fun PeopleRoute(
     CollectEffects(viewModel.effects) { effect ->
         when (effect) {
             is PeopleEffect.OpenPerson -> onPerson(effect.person)
-            PeopleEffect.Leave -> onLeave()
+            PeopleEffect.Leave -> onBack()
             is PeopleEffect.ShowFailure -> {
                 notices.currentSnackbarData?.dismiss()
                 notices.showSnackbar(if (effect.error == StorageError.Full) full else failed)
@@ -87,16 +90,18 @@ fun PeopleRoute(
             }
         }
     }
-    PeopleScreen(state, notices, viewModel::onIntent)
+    StoryOverviewScreen(state, parts, notices, viewModel::onIntent)
 }
 
 /**
- * Stateless: everyone in the story, the player's character first, then a way to bring someone new in; then the
- * story's places, things and lore, each card opening to write it.
+ * Stateless: the story's title over [parts], then everyone in the story, the player's character first, and its
+ * places, things and lore, a line each. A person opens on their own page, a card on its sheet; the last row of each
+ * list brings in one more.
  */
 @Composable
-internal fun PeopleScreen(
+internal fun StoryOverviewScreen(
     state: PeopleUiState,
+    parts: @Composable () -> Unit,
     notices: SnackbarHostState,
     onIntent: (PeopleIntent) -> Unit,
     modifier: Modifier = Modifier,
@@ -120,53 +125,27 @@ internal fun PeopleScreen(
             when {
                 state.missing -> Gone(stringResource(R.string.cast_missing_title))
                 sheet != null -> LazyColumn(
-                    contentPadding = PaddingValues(start = 28.dp, end = 28.dp, bottom = 40.dp),
+                    contentPadding = PaddingValues(start = 28.dp, end = 20.dp, bottom = 40.dp),
                 ) {
                     item {
-                        Column(Modifier.padding(bottom = 18.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text(
-                                stringResource(R.string.cast_people),
-                                style = Paper.type.cardName.copy(fontSize = 34.sp, lineHeight = 1.1.em),
-                                color = colors.ink,
-                                modifier = Modifier.semantics { heading() },
-                            )
-                            sheet.title?.let { Text(it, style = Paper.type.button, color = colors.muted) }
-                        }
-                    }
-                    items(sheet.people, key = { it.id.value }) { person ->
-                        PersonEntry(person, onClick = { onIntent(PeopleIntent.OpenPerson(person.id)) })
-                        HorizontalDivider(color = colors.divider)
-                    }
-                    item {
-                        OwnPill(
-                            stringResource(R.string.cast_add_person),
-                            onClick = { adding = true },
-                            modifier = Modifier.padding(top = 20.dp),
-                        )
-                    }
-                    item {
                         Text(
-                            stringResource(R.string.cast_lore),
-                            style = Paper.type.cardName.copy(fontSize = 26.sp, lineHeight = 1.1.em),
+                            sheet.title ?: stringResource(R.string.cast_story),
+                            style = Paper.type.cardName.copy(fontSize = 34.sp, lineHeight = 1.1.em),
                             color = colors.ink,
-                            modifier = Modifier.padding(top = 40.dp, bottom = 6.dp).semantics { heading() },
+                            modifier = Modifier.padding(end = 8.dp, bottom = 10.dp).semantics { heading() },
                         )
                     }
+                    item { parts() }
+                    item { SectionLabel(R.string.cast_people) }
+                    items(sheet.people, key = { it.id.value }) { person ->
+                        PersonLine(person, onClick = { onIntent(PeopleIntent.OpenPerson(person.id)) })
+                    }
+                    item { AddRow(stringResource(R.string.cast_someone_new), onClick = { adding = true }) }
+                    item { SectionLabel(R.string.cast_lore) }
                     items(sheet.lore, key = { "lore-" + it.id.value }) { lore ->
-                        LoreEntry(
-                            lore,
-                            onClick = { card = lore.id.value },
-                            onTakeOff = { onIntent(PeopleIntent.TakeOff(lore.id)) },
-                        )
-                        HorizontalDivider(color = colors.divider)
+                        LoreLine(lore, onClick = { card = lore.id.value })
                     }
-                    item {
-                        OwnPill(
-                            stringResource(R.string.cast_lore_add),
-                            onClick = { card = NEW_CARD },
-                            modifier = Modifier.padding(top = 20.dp),
-                        )
-                    }
+                    item { AddRow(stringResource(R.string.cast_lore_new), onClick = { card = NEW_CARD }) }
                 }
             }
         }
@@ -187,6 +166,19 @@ internal fun PeopleScreen(
             onDismiss = { adding = false },
         )
     }
+}
+
+/** The small capitals over one list of the page. */
+@Composable
+private fun SectionLabel(
+    @StringRes name: Int,
+) {
+    Text(
+        stringResource(name),
+        style = Paper.type.label,
+        color = Paper.colors.muted,
+        modifier = Modifier.padding(top = 26.dp, bottom = 2.dp).semantics { heading() },
+    )
 }
 
 /** A name, a role or both for someone new; adding needs one of them. */
@@ -245,29 +237,57 @@ private fun Field(
     }
 }
 
+/** Someone in the story by name, and what they are to it, on one line: the rest waits on their page. */
 @Composable
-private fun PersonEntry(person: PersonRow, onClick: () -> Unit) {
+private fun PersonLine(person: PersonRow, onClick: () -> Unit) {
+    val name = person.name ?: person.role ?: stringResource(R.string.cast_someone)
+    Line(
+        name = name,
+        mark = person.you.takeIf { it }?.let { stringResource(R.string.cast_you) },
+        under = person.role?.takeIf { person.name != null },
+        onClick = onClick,
+    )
+}
+
+/** A card by name and what it is, its description's start under it: the rest waits on its sheet. */
+@Composable
+private fun LoreLine(card: LoreCard, onClick: () -> Unit) {
+    Line(
+        name = card.name,
+        mark = stringResource(card.kind.label).uppercase(),
+        under = card.description,
+        onClick = onClick,
+    )
+}
+
+/** One row of the page's lists: a name's initial, the name with its [mark], and one line [under] it. */
+@Composable
+private fun Line(name: String, mark: String?, under: String?, onClick: () -> Unit) {
     val colors = Paper.colors
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .clickable(role = Role.Button, onClick = onClick)
-            .padding(vertical = 14.dp),
-        verticalArrangement = Arrangement.spacedBy(3.dp),
-    ) {
-        Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(
-                person.name ?: person.role ?: stringResource(R.string.cast_someone),
-                style = Paper.type.cardName,
-                color = colors.ink,
-                modifier = Modifier.weight(1f, fill = false),
-            )
-            if (person.you) Text(stringResource(R.string.cast_you), style = Paper.type.label, color = colors.muted)
+    PageRow(onClick = onClick) {
+        InitialMark(name)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    name,
+                    style = Paper.type.pill,
+                    color = colors.ink,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+                mark?.let { Text(it, style = Paper.type.label, color = colors.muted) }
+            }
+            under?.let {
+                Text(
+                    it,
+                    style = Paper.type.caption,
+                    color = colors.faint,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
-        person.role?.takeIf { person.name != null }?.let {
-            Text(it, style = Paper.type.cardText, color = colors.lead)
-        }
-        person.summary?.let { Text(it, style = Paper.type.caption, color = colors.muted) }
     }
 }
 

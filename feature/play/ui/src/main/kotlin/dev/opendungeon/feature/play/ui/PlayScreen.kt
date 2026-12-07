@@ -86,7 +86,7 @@ fun PlayRoute(
     onStoryModel: () -> Unit,
     onCoverModel: () -> Unit,
     onSummaryModel: () -> Unit,
-    onPeople: () -> Unit,
+    storyOverview: StoryOverview,
     viewModel: PlayViewModel = metroViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -108,7 +108,6 @@ fun PlayRoute(
             PlayEffect.OpenStoryModel -> onStoryModel()
             PlayEffect.OpenCoverModel -> onCoverModel()
             PlayEffect.OpenSummaryModel -> onSummaryModel()
-            PlayEffect.OpenPeople -> onPeople()
             // A new hint restarts the wait, even when it says the same thing again.
             is PlayEffect.ShowRefusal -> hint = Hint(effect.reason, serial = (hint?.serial ?: 0) + 1)
             // A bug is shown whole, to be reported; a failure that was expected is a passing notice.
@@ -128,6 +127,7 @@ fun PlayRoute(
         hint = hint?.reason,
         notices = notices,
         failures = failures,
+        storyOverview = storyOverview,
         onIntent = viewModel::onIntent,
     )
 }
@@ -143,14 +143,52 @@ internal fun PlayScreen(
     hint: Refusal?,
     notices: SnackbarHostState,
     failures: FailureMessages,
+    storyOverview: StoryOverview,
     onIntent: (PlayIntent) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     BackHandler { onIntent(PlayIntent.Back) }
     var menu by rememberSaveable { mutableStateOf<Menu?>(null) }
     val playing = (state.play as? Play.Playing)?.state
+    Box(modifier.fillMaxSize()) {
+        PlayPage(story, state, hint, notices, failures, onIntent, onMenu = { menu = it })
+        // The story is a page of its own over play, not a sheet: everything it is fits on it.
+        if (playing != null && menu == Menu.Story) {
+            StoryLayer(
+                setup = playing.setup,
+                chronicle = playing.chronicle,
+                busy = state.chronicle.busy,
+                overview = storyOverview,
+                onKeep = { revision -> onIntent(PlayIntent.ReviseSetup(revision)) },
+                actions = SoFarActions(
+                    onRewrite = { passage, text -> onIntent(PlayIntent.RewritePassage(passage, text)) },
+                    onAdd = { text -> onIntent(PlayIntent.AddToChronicle(text)) },
+                    onResummarize = { onIntent(PlayIntent.Resummarize) },
+                    onCondense = { onIntent(PlayIntent.Condense) },
+                ),
+                onClose = { menu = null },
+            )
+        }
+    }
+    if (playing != null) {
+        MenuSheet(menu, playing, state.assistant, state.chronicle, failures, onIntent, onClose = { menu = null })
+    }
+}
+
+/** The play page itself: the header with its menu over the story, or what keeps the story from showing. */
+@Composable
+private fun PlayPage(
+    story: StoryId,
+    state: PlayUiState,
+    hint: Refusal?,
+    notices: SnackbarHostState,
+    failures: FailureMessages,
+    onIntent: (PlayIntent) -> Unit,
+    onMenu: (Menu) -> Unit,
+) {
+    val playing = (state.play as? Play.Playing)?.state
     Box(
-        modifier = modifier
+        modifier = Modifier
             .fillMaxSize()
             .background(Paper.colors.paper)
             .safeDrawingPadding()
@@ -161,7 +199,7 @@ internal fun PlayScreen(
                 // Back closes an open edit, guide or rewrite first, as system back does.
                 onBack = { onIntent(if (playing?.composer != null) PlayIntent.Cancel else PlayIntent.Back) },
                 menu = menuOf(playing),
-                onMenu = { menu = it },
+                onMenu = onMenu,
             )
             when (val play = state.play) {
                 // Reading a story takes a moment; an empty page is calmer than a flash of a spinner.
@@ -175,9 +213,6 @@ internal fun PlayScreen(
             }
         }
         PaperNotices(notices, Modifier.align(Alignment.BottomCenter))
-    }
-    if (playing != null) {
-        MenuSheet(menu, playing, state.assistant, state.chronicle, failures, onIntent, onClose = { menu = null })
     }
 }
 
@@ -201,7 +236,7 @@ private fun menuOf(playing: PlayState?): List<Menu> = when {
     else -> Menu.entries.filter { it != Menu.Context }
 } + listOfNotNull(Menu.Context.takeIf { playing?.sent != null })
 
-/** The sheet for what was picked from the menu, if any. */
+/** The sheet for what was picked from the menu, if any; the story opens as a page instead. */
 @Composable
 private fun MenuSheet(
     open: Menu?,
@@ -213,25 +248,7 @@ private fun MenuSheet(
     onClose: () -> Unit,
 ) {
     when (open) {
-        null -> Unit
-        Menu.Story -> StorySheet(
-            setup = playing.setup,
-            chronicle = playing.chronicle,
-            busy = chronicle.busy,
-            onKeep = { revision ->
-                onClose()
-                onIntent(PlayIntent.ReviseSetup(revision))
-            },
-            onRewrite = { passage, text -> onIntent(PlayIntent.RewritePassage(passage, text)) },
-            onAdd = { text -> onIntent(PlayIntent.AddToChronicle(text)) },
-            onResummarize = { onIntent(PlayIntent.Resummarize) },
-            onCondense = { onIntent(PlayIntent.Condense) },
-            onPeople = {
-                onClose()
-                onIntent(PlayIntent.OpenPeople)
-            },
-            onDismiss = onClose,
-        )
+        null, Menu.Story -> Unit
         Menu.Assistant -> AssistantSheet(assistant, failures, onIntent, onDismiss = onClose)
         Menu.Context -> playing.sent?.let { ContextSheet(it, onDismiss = onClose) }
         Menu.Settings -> SettingsSheet(

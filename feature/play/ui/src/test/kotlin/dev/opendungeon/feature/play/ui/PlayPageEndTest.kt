@@ -1,6 +1,7 @@
 package dev.opendungeon.feature.play.ui
 
 import android.content.Context
+import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -11,12 +12,15 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.test.core.app.ApplicationProvider
 import dev.opendungeon.core.designsystem.PaperTheme
 import dev.opendungeon.domain.drafting.BeatLead
 import dev.opendungeon.domain.story.Beat
 import dev.opendungeon.domain.story.BeatId
+import dev.opendungeon.domain.story.ContentLimits
+import dev.opendungeon.domain.story.SetupRevision
 import dev.opendungeon.domain.story.StoryId
 import dev.opendungeon.domain.story.TurnMode
 import dev.opendungeon.feature.play.domain.ComposerState
@@ -82,6 +86,7 @@ class PlayPageEndTest {
                     hint = hint,
                     notices = SnackbarHostState(),
                     failures = failureMessages(),
+                    storyOverview = { parts, _ -> Column { parts() } },
                     onIntent = { sent += it },
                 )
             }
@@ -196,7 +201,7 @@ class PlayPageEndTest {
     }
 
     @Test
-    fun `the story, its people and the assistant wait behind one icon at the top`() {
+    fun `the story, the assistant and the settings wait behind one icon at the top`() {
         show(idle)
         compose.onNodeWithText(text(R.string.play_story)).assertDoesNotExist()
 
@@ -204,9 +209,28 @@ class PlayPageEndTest {
         compose.onNodeWithText(text(R.string.play_assistant)).assertIsDisplayed()
         compose.onNodeWithText(text(R.string.play_settings_title)).assertIsDisplayed()
         compose.onNodeWithText(text(R.string.play_story)).performClick()
-        compose.onNodeWithText(text(R.string.play_people)).performClick()
 
-        assertEquals(listOf<PlayIntent>(PlayIntent.OpenPeople), sent)
+        compose.onNodeWithText(text(R.string.play_setup_instructions)).assertIsDisplayed()
+        compose.onNodeWithText(text(R.string.play_setup_essentials)).assertIsDisplayed()
+    }
+
+    @Test
+    fun `a story part opens on its own page, and only Keep revises the story`() {
+        show(idle.copy(setup = SetupRevision("Pacing follows the situation.", "", ContentLimits())))
+        compose.onNodeWithContentDescription(text(R.string.play_settings)).performClick()
+        compose.onNodeWithText(text(R.string.play_story)).performClick()
+
+        compose.onNodeWithText(text(R.string.play_setup_instructions)).performClick()
+        compose.onNodeWithContentDescription(text(R.string.play_setup_keep)).assertIsNotEnabled()
+        compose.onNodeWithContentDescription(text(R.string.play_setup_instructions)).performTextReplacement("Slow.")
+        compose.onNodeWithContentDescription(text(R.string.play_setup_keep)).performClick()
+
+        assertEquals(
+            listOf<PlayIntent>(
+                PlayIntent.ReviseSetup(SetupRevision("Slow.", "", ContentLimits())),
+            ),
+            sent,
+        )
     }
 
     @Test

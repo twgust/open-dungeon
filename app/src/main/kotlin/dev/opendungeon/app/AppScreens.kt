@@ -11,8 +11,8 @@ import androidx.navigation3.ui.NavDisplay
 import dev.opendungeon.core.auth.AccountPicker
 import dev.opendungeon.domain.story.CharacterId
 import dev.opendungeon.domain.story.StoryId
-import dev.opendungeon.feature.cast.ui.PeopleRoute
 import dev.opendungeon.feature.cast.ui.PersonRoute
+import dev.opendungeon.feature.cast.ui.StoryOverviewRoute
 import dev.opendungeon.feature.connect.ui.ConnectRoute
 import dev.opendungeon.feature.library.ui.LibraryRoute
 import dev.opendungeon.feature.models.domain.ModelPurpose
@@ -61,10 +61,6 @@ private data object CoverModel : NavKey
 /** The model that keeps every story's summary. */
 @Serializable
 private data object SummaryModel : NavKey
-
-/** Everyone in a story, to inspect and to change. */
-@Serializable
-private data class People(val story: String) : NavKey
 
 /** One person of a story, on their own page. */
 @Serializable
@@ -144,14 +140,15 @@ internal fun AppScreens(accountPicker: AccountPicker) {
                     onStoryModel = { backStack.add(StoryModel(key.story)) },
                     onCoverModel = { backStack.add(CoverModel) },
                     onSummaryModel = { backStack.add(SummaryModel) },
-                    onPeople = { backStack.add(People(key.story)) },
-                )
-            }
-            entry<People> { key ->
-                PeopleRoute(
-                    story = StoryId(key.story),
-                    onPerson = { person -> backStack.add(Person(key.story, person.value)) },
-                    onLeave = backStack::pop,
+                    // The story page lays play's own parts over everyone in the story; a person opens on their page.
+                    storyOverview = { parts, onClose ->
+                        StoryOverviewRoute(
+                            story = StoryId(key.story),
+                            parts = parts,
+                            onPerson = { person -> backStack.add(Person(key.story, person.value)) },
+                            onBack = onClose,
+                        )
+                    },
                 )
             }
             entry<Person> { key ->

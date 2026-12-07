@@ -1,19 +1,23 @@
 package dev.opendungeon.feature.play.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -34,101 +38,93 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.em
-import androidx.compose.ui.unit.sp
 import dev.opendungeon.core.designsystem.Paper
 import dev.opendungeon.core.designsystem.PaperIcons
 import dev.opendungeon.domain.story.Passage
 import dev.opendungeon.domain.story.PassageId
 
 /**
- * What has happened so far, a line per event, oldest first, opened at the newest: where the story stands is what is
- * read first. Each passage is the lines one stretch of the story added; tapping one opens its lines in place, alone,
- * to correct, add to or clear. Lines folded from many passages are set in italics, as the story's older past.
+ * What has happened so far, on a page of its own over the story: a line per event, oldest first, opened at the
+ * newest, since where the story stands is what is read first. Each passage is the lines one stretch of the story
+ * added; tapping one opens its lines on their own page, to correct, add to or clear. Lines folded from many passages
+ * are set in italics, as the story's older past.
  *
  * Under the lines, always at hand: add a line, summarize again from the start, and condense. While the summary is
  * being written the circle turns, and asking for more waits until it stops.
  */
 @Composable
-internal fun SoFar(chronicle: List<Passage>, busy: Boolean, actions: SoFarActions) {
+internal fun SoFarPage(chronicle: List<Passage>, busy: Boolean, actions: SoFarActions, onBack: () -> Unit) {
     var editing by rememberSaveable { mutableStateOf<String?>(null) }
     var adding by rememberSaveable { mutableStateOf(false) }
     val open = chronicle.firstOrNull { it.id.value == editing }
-    when {
-        open != null -> PartEditor(
-            name = stringResource(R.string.play_so_far),
-            text = open.lines.joinToString("\n"),
-            maxLength = MAX_PASSAGE_LENGTH,
-            onKeep = { text ->
-                actions.onRewrite(open.id, text)
-                editing = null
-            },
-            onCancel = { editing = null },
-        )
-        adding -> PartEditor(
-            name = stringResource(R.string.play_so_far),
-            text = "",
-            maxLength = MAX_PASSAGE_LENGTH,
-            onKeep = { text ->
-                actions.onAdd(text)
-                adding = false
-            },
-            onCancel = { adding = false },
-        )
-        else -> Lines(chronicle, busy, actions, onOpen = { editing = it.value }, onAdd = { adding = true })
+    BackHandler(onBack = onBack)
+    val name = stringResource(R.string.play_so_far)
+    Box(Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize().background(Paper.colors.paper).safeDrawingPadding()) {
+            PageTop(name, onBack)
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+                    .verticalScroll(rememberScrollState(initial = Int.MAX_VALUE))
+                    .padding(start = 28.dp, end = 28.dp, bottom = 28.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                chronicle.forEach { passage ->
+                    PassageLines(passage, onClick = { editing = passage.id.value })
+                }
+            }
+            Actions(chronicle, busy, actions, onAdd = { adding = true })
+        }
+        when {
+            open != null -> PartPage(
+                name = name,
+                text = open.lines.joinToString("\n"),
+                maxLength = MAX_PASSAGE_LENGTH,
+                onKeep = { text ->
+                    actions.onRewrite(open.id, text)
+                    editing = null
+                },
+                onBack = { editing = null },
+            )
+            adding -> PartPage(
+                name = name,
+                text = "",
+                maxLength = MAX_PASSAGE_LENGTH,
+                onKeep = { text ->
+                    actions.onAdd(text)
+                    adding = false
+                },
+                onBack = { adding = false },
+            )
+        }
     }
 }
 
+/** Add, summarize again and condense, bottom centre. */
 @Composable
-private fun Lines(
-    chronicle: List<Passage>,
-    busy: Boolean,
-    actions: SoFarActions,
-    onOpen: (PassageId) -> Unit,
-    onAdd: () -> Unit,
-) {
-    Column(Modifier.fillMaxWidth().padding(bottom = 20.dp)) {
-        Column(
-            Modifier
-                .weight(1f, fill = false)
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState(initial = Int.MAX_VALUE))
-                .padding(horizontal = 28.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            Text(
-                stringResource(R.string.play_so_far),
-                style = Paper.type.cardName.copy(fontSize = 30.sp, lineHeight = 1.1.em),
-                color = Paper.colors.ink,
-                modifier = Modifier.padding(bottom = 6.dp).semantics { heading() },
-            )
-            chronicle.forEach { passage ->
-                PassageLines(passage, onClick = { onOpen(passage.id) })
-            }
-        }
-        Row(
-            Modifier.fillMaxWidth().padding(top = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterHorizontally),
-        ) {
-            SoFarAct(PaperIcons.Plus, stringResource(R.string.play_so_far_add), onClick = onAdd)
-            SoFarAct(
-                PaperIcons.Retry,
-                stringResource(R.string.play_so_far_resummarize),
-                enabled = !busy,
-                turning = busy,
-                onClick = actions.onResummarize,
-            )
-            SoFarAct(
-                PaperIcons.Condense,
-                stringResource(R.string.play_so_far_condense),
-                enabled = !busy && chronicle.isNotEmpty(),
-                onClick = actions.onCondense,
-            )
-        }
+private fun Actions(chronicle: List<Passage>, busy: Boolean, actions: SoFarActions, onAdd: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 20.dp),
+        horizontalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterHorizontally),
+    ) {
+        SoFarAct(PaperIcons.Plus, stringResource(R.string.play_so_far_add), onClick = onAdd)
+        SoFarAct(
+            PaperIcons.Retry,
+            stringResource(R.string.play_so_far_resummarize),
+            enabled = !busy,
+            turning = busy,
+            onClick = actions.onResummarize,
+        )
+        SoFarAct(
+            PaperIcons.Condense,
+            stringResource(R.string.play_so_far_condense),
+            enabled = !busy && chronicle.isNotEmpty(),
+            onClick = actions.onCondense,
+        )
     }
 }
 
