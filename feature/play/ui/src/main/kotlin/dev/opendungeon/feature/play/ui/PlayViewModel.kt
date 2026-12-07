@@ -19,6 +19,7 @@ import dev.zacsweers.metrox.viewmodel.ViewModelKey
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
+import kotlin.coroutines.cancellation.CancellationException
 
 /**
  * A translator: intents go to the session as verbs, the session's state comes back as UI state, its
@@ -94,12 +95,23 @@ class PlayViewModel(
     /** The story the screen shows, once it was opened. */
     private var story: StoryId? = null
 
-    /** What is kept shows through the session, which follows the chronicle; only a failure is said here. */
+    /**
+     * What is kept shows through the session, which follows the chronicle; only a failure is said here, a bug among
+     * them, never left to take the app down.
+     */
+    @Suppress("TooGenericExceptionCaught")
     private fun rewrite(intent: PlayIntent.RewritePassage) {
         val open = story ?: return
         viewModelScope.launch {
-            val rewritten = rewritePassage(open, intent.passage, intent.text)
-            if (rewritten is Outcome.Failure) sendEffect(PlayEffect.ShowFailure(PlayFailure.Storage(rewritten.error)))
+            val failure = try {
+                val rewritten = rewritePassage(open, intent.passage, intent.text)
+                (rewritten as? Outcome.Failure)?.let { PlayFailure.Storage(it.error) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                PlayFailure.Unexpected(e)
+            }
+            failure?.let { sendEffect(PlayEffect.ShowFailure(it)) }
         }
     }
 

@@ -82,6 +82,12 @@ class ChroniclePromptTest {
     }
 
     @Test
+    fun `a fold's answer that is only quotes around spaces is no answer, not a crash`() {
+        assertNull(ChroniclePrompt.lineOf("\"  \""))
+        assertEquals("Gus left.", ChroniclePrompt.lineOf("\"  \"\n\"Gus left.\""))
+    }
+
+    @Test
     fun `what was thought reads as the narrator reads it`() {
         val text = user(ChroniclePrompt.read(setup, emptyList(), listOf(turn("t", "she trusts me", TurnMode.Think))))
 

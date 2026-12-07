@@ -55,16 +55,18 @@ internal object ChroniclePrompt {
         if (rows.isEmpty()) return null
         val marked = rows.filter { MARKER.containsMatchIn(it) }
         val lines = (marked.ifEmpty { rows })
-            .map { it.replace(MARKER, "").trim().trim(*WRAPPING) }
+            .map(::unwrapped)
             .filterNot { it.isEmpty() || NOTHING.matches(it) }
         return Passage.linesOf(lines.take(MAX_LINES).joinToString("\n"))
     }
 
     /** The line an answer to [fold] holds; `null` when it holds none. */
     fun lineOf(answer: String): String? = answer.lineSequence()
-        .map { it.trim().replace(MARKER, "").trim().trim(*WRAPPING) }
-        .firstOrNull(String::isNotEmpty)
-        ?.let { Passage.linesOf(it).single() }
+        // A line is cut to length by the same rule as any other, so it always makes a passage.
+        .firstNotNullOfOrNull { row -> Passage.linesOf(unwrapped(row)).firstOrNull() }
+
+    /** [row] without its list marker or the quotes and emphasis a model wraps it in, trimmed again after each. */
+    private fun unwrapped(row: String): String = row.trim().replace(MARKER, "").trim().trim(*WRAPPING).trim()
 
     /** The most lines one exchange adds: an exchange that needs more is long enough to be cut down. */
     const val MAX_LINES: Int = 3
