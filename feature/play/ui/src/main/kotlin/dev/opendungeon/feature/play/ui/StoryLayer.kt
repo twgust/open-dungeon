@@ -93,12 +93,7 @@ internal fun StoryLayer(
 
 /** The story's own parts, each by name over its first lines; So far once there is something to tell. */
 @Composable
-private fun Parts(
-    setup: SetupRevision,
-    chronicle: List<Passage>,
-    onOpen: (SetupPart) -> Unit,
-    onSoFar: () -> Unit,
-) {
+private fun Parts(setup: SetupRevision, chronicle: List<Passage>, onOpen: (SetupPart) -> Unit, onSoFar: () -> Unit) {
     Column(Modifier.fillMaxWidth()) {
         SetupPart.entries.forEach { part ->
             PartRow(stringResource(part.label()), setup.textOf(part), onClick = { onOpen(part) })
