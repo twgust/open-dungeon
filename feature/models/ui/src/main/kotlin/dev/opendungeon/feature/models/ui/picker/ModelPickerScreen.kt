@@ -211,6 +211,7 @@ private fun titleOf(purpose: ModelPurpose): String = stringResource(
     when (purpose) {
         ModelPurpose.Writing -> R.string.picker_title
         is ModelPurpose.Story -> R.string.picker_title_story
+        ModelPurpose.Summary -> R.string.picker_title_summary
     },
 )
 
@@ -247,16 +248,19 @@ private fun FallbackRow(fallback: Fallback, isChosen: Boolean, onClick: () -> Un
     val (title, detail) = when (fallback) {
         is Fallback.EveryStory -> stringResource(R.string.picker_fallback_every_story) to
             (fallback.name ?: stringResource(R.string.picker_fallback_none))
+        Fallback.StoryModel -> stringResource(R.string.picker_fallback_story) to null
     }
     ChoiceRow(isChosen, onClick) {
         Text(title, style = Paper.type.cardText, color = Paper.colors.ink)
-        Text(
-            detail,
-            style = Paper.type.caption,
-            color = Paper.colors.muted,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
+        if (detail != null) {
+            Text(
+                detail,
+                style = Paper.type.caption,
+                color = Paper.colors.muted,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
     }
 }
 

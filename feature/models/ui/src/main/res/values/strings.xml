@@ -8,6 +8,8 @@
     <string name="picker_title_story">Model for this story</string>
     <string name="picker_fallback_every_story">The model for every story</string>
     <string name="picker_fallback_none">None chosen yet</string>
+    <string name="picker_title_summary">Summary model</string>
+    <string name="picker_fallback_story">The story\'s own model</string>
     <string name="picker_search">Search</string>
     <string name="picker_refresh">Refresh</string>
     <string name="picker_retry">Retry</string>

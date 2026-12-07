@@ -7,32 +7,38 @@ import dev.opendungeon.domain.story.Passage
 import dev.opendungeon.domain.story.StorySetup
 
 /**
- * What a model is asked to keep a story's chronicle: the lines an exchange adds, and one line that folds many.
+ * What a model is asked to keep a story's chronicle: the lines a stretch of the story adds, and one line that folds
+ * many.
  *
- * Lines are events, not prose: the fewer words, the more a narrator reading them keeps of the chain of causes. A line
- * carries its own cause, so the chain still reads once the beats between are gone.
+ * Lines are turning points, not a diary: outcomes and what they established, never the steps that led there. The
+ * fewer and shorter they are, the more a narrator reading them keeps of the chain of causes. A line carries its own
+ * cause and names its people, so it still reads once the lines around it are folded away.
  */
 internal object ChroniclePrompt {
 
-    /** The lines [exchange] adds to a chronicle whose latest lines are [earlier], oldest first. */
-    fun read(setup: StorySetup, earlier: List<String>, exchange: List<Beat>): List<ChatMessage> = listOf(
-        ChatMessage.System(READ),
+    /**
+     * The lines [part], one or more exchanges, adds to a chronicle whose latest lines are [earlier], oldest first: at
+     * most [most].
+     */
+    fun read(setup: StorySetup, earlier: List<String>, part: List<Beat>, most: Int): List<ChatMessage> = listOf(
+        ChatMessage.System(readSystem(most)),
         ChatMessage.User(
             listOfNotNull(
                 people(setup),
                 if (earlier.isEmpty()) NOTHING_YET else earlier.joinToString("\n", prefix = "$SO_FAR\n") { "- $it" },
-                exchange.joinToString("\n\n", prefix = "$NEXT_PART\n", transform = ActionText::of),
+                part.joinToString("\n\n", prefix = "$NEXT_PART\n", transform = ActionText::of),
                 READ_ASK,
             ).joinToString("\n\n"),
         ),
     )
 
-    /** One line in place of [lines], the oldest of a chronicle grown long. */
-    fun fold(setup: StorySetup, lines: List<String>): List<ChatMessage> = listOf(
+    /** One line in place of [lines], a run of a chronicle whose lines before it are [earlier]. */
+    fun fold(setup: StorySetup, earlier: List<String>, lines: List<String>): List<ChatMessage> = listOf(
         ChatMessage.System(FOLD),
         ChatMessage.User(
             listOfNotNull(
                 people(setup),
+                earlier.takeIf { it.isNotEmpty() }?.joinToString("\n", prefix = "$BEFORE\n") { "- $it" },
                 lines.joinToString("\n", prefix = "$TO_FOLD\n") { "- $it" },
                 FOLD_ASK,
             ).joinToString("\n\n"),
@@ -49,15 +55,15 @@ internal object ChroniclePrompt {
         ).joinToString("\n").ifEmpty { null }
     }
 
-    /** The lines an answer to [read] holds, at most [MAX_LINES]; `null` when it holds no answer at all. */
-    fun linesOf(answer: String): List<String>? {
+    /** The lines an answer to [read] holds, at most [most]; `null` when it holds no answer at all. */
+    fun linesOf(answer: String, most: Int): List<String>? {
         val rows = answer.lineSequence().map(String::trim).filter(String::isNotEmpty).toList()
         if (rows.isEmpty()) return null
         val marked = rows.filter { MARKER.containsMatchIn(it) }
         val lines = (marked.ifEmpty { rows })
             .map(::unwrapped)
             .filterNot { it.isEmpty() || NOTHING.matches(it) }
-        return Passage.linesOf(lines.take(MAX_LINES).joinToString("\n"))
+        return Passage.linesOf(lines.take(most).joinToString("\n"))
     }
 
     /** The line an answer to [fold] holds; `null` when it holds none. */
@@ -68,8 +74,8 @@ internal object ChroniclePrompt {
     /** [row] without its list marker or the quotes and emphasis a model wraps it in, trimmed again after each. */
     private fun unwrapped(row: String): String = row.trim().replace(MARKER, "").trim().trim(*WRAPPING).trim()
 
-    /** The most lines one exchange adds: an exchange that needs more is long enough to be cut down. */
-    const val MAX_LINES: Int = 3
+    /** The system text for a read of at most [most] lines. */
+    private fun readSystem(most: Int): String = READ.replace(MOST, if (most == 1) ONE_LINE else "at most $most lines")
 
     private const val YOU = "The player's character, \"you\":"
     private const val OTHERS = "Others:"
@@ -77,7 +83,10 @@ internal object ChroniclePrompt {
     private const val NOTHING_YET = "The summary so far: nothing yet."
     private const val NEXT_PART = "The next part of the story:"
     private const val READ_ASK = "Write the lines this part adds."
+    private const val BEFORE = "The summary before them:"
     private const val TO_FOLD = "The lines to condense, oldest first:"
+    private const val MOST = "{most}"
+    private const val ONE_LINE = "at most one line"
     private const val FOLD_ASK = "Condense them into one line."
 
     /** A list marker a model starts a line with: a dash, a bullet or a number. */
@@ -90,25 +99,27 @@ internal object ChroniclePrompt {
 
     private val READ =
         """
-        You keep the summary of an interactive story: its key events, one short line each, oldest first. A writer picking the story up reads it to see where things stand and what led there.
+        You keep the summary of an interactive story: its turning points, one short line each, oldest first. A writer picking the story up reads it to know where things stand, what led there, and what still holds.
 
-        You are given the summary so far and the next part of the story. Write the lines that part adds.
-        - Only what changes the story: what someone did or decided, what happened to whom, what was found, learned, lost, given, named or promised, who came or went. Leave out description, mood, small talk and whatever changes nothing.
-        - One event a line, in the past tense, in as few words as keep its meaning.
-        - When an event follows from another, give the reason in the same line, after a colon: "Gus took Slippa to the store: no time for two hybrids."
-        - Name people by name. Lines starting "> " are the player's character's own doing: call them by their name, or "you" if they have none.
+        You are given the summary so far and the next part of the story. Write the lines that part adds, if any.
+        - Only turning points: outcomes and established facts that change what can come next. What someone decided or achieved; what was gained, lost, learned or revealed; who joined, left, died, promised or betrayed; where people went. Not the steps taken to get there. Never description, mood or small talk.
+        - Combine what belongs together into one line.
+        - Each line stands on its own: name people and places, never "he" or "it" from another line.
+        - When an outcome follows from another, give the cause in the same line, after a colon: "Gus took Slippa to the store: no time for two hybrids."
+        - Past tense, in as few words as keep the meaning.
+        - Lines starting "> " are the player's character's own doing: name them, or say "you" if they have none.
         - Only what this part shows happened. Never guess, explain, judge or look ahead.
         - Never repeat what the summary already says.
 
-        Usually one or two lines, never more than three, none when nothing changed. Answer with the lines alone, each starting with "- ", or with "-" alone when the part adds nothing.
+        Write {most}. Many parts add none. Answer with the lines alone, each starting with "- ", or with "-" alone when the part adds no turning point.
         """.trimIndent()
 
     private val FOLD =
         """
-        You keep the summary of an interactive story: its key events, one short line each, oldest first. Its oldest lines have grown many.
+        You keep the summary of an interactive story: its turning points, one short line each, oldest first. To keep it short, a run of its older lines is condensed into one.
 
-        Condense the lines you are given into one line that keeps what still matters for the story: who did what, what came of it, and what still holds. Leave out what no longer matters. Keep the causes: "because", "so", "after".
+        Condense the lines you are given into one line that keeps what still holds and what led there: outcomes and established facts, the most important first. Drop the steps, the details and whatever later lines made moot. Keep the causes: "because", "so", "after". The line stands on its own: name people and places. Never repeat what the summary before them says.
 
-        One line of at most fifty words, in the past tense, naming people as the lines do. Answer with the line alone.
+        One line of at most forty words, in the past tense. Answer with the line alone.
         """.trimIndent()
 }

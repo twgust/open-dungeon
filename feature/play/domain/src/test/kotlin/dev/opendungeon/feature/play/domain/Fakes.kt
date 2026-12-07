@@ -195,11 +195,6 @@ internal class ScriptedBeats : WriteBeat {
         SentContext(instructions = null, text = "${story.beats.last().text} ($ask)", tokens = 1, budget = 8_000)
 }
 
-/** A chronicle nobody keeps: play is tested apart from it. */
-internal object IdleChronicle : KeepChronicle {
-    override suspend fun invoke(story: StoryId) = awaitCancellation()
-}
-
 /** Keeps every tuning it is given, in [kept]; fails with [failure] while it is set. */
 internal class KeptTunings : TuneModel {
     val kept = mutableListOf<Pair<ModelId, Tuning>>()

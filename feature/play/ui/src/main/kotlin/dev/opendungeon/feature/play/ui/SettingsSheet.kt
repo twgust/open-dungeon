@@ -50,6 +50,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -71,6 +72,7 @@ import dev.opendungeon.feature.play.domain.CoverLine
 import dev.opendungeon.feature.play.domain.ModelLine
 import dev.opendungeon.feature.play.domain.Sampler
 import dev.opendungeon.feature.play.domain.SamplerLine
+import dev.opendungeon.feature.play.domain.SummaryLine
 import java.math.BigDecimal
 import java.math.RoundingMode
 import kotlin.math.roundToInt
@@ -86,6 +88,7 @@ internal fun SettingsSheet(
     style: StoryStyle,
     limits: ContentLimits,
     model: ModelLine?,
+    summary: SummaryLine?,
     cover: CoverLine,
     onStyle: (StoryStyle) -> Unit,
     onLimits: (ContentLimits) -> Unit,
@@ -93,6 +96,7 @@ internal fun SettingsSheet(
     onRepaint: () -> Unit,
     onPainter: () -> Unit,
     onModel: () -> Unit,
+    onSummaryModel: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     var writingNote by rememberSaveable { mutableStateOf(false) }
@@ -109,6 +113,7 @@ internal fun SettingsSheet(
                 style = style,
                 limits = limits,
                 model = model,
+                summary = summary,
                 cover = cover,
                 onStyle = onStyle,
                 onLimits = onLimits,
@@ -116,6 +121,7 @@ internal fun SettingsSheet(
                 onRepaint = onRepaint,
                 onPainter = onPainter,
                 onModel = onModel,
+                onSummaryModel = onSummaryModel,
                 onNote = { writingNote = true },
             )
         }
@@ -127,6 +133,7 @@ private fun Knobs(
     style: StoryStyle,
     limits: ContentLimits,
     model: ModelLine?,
+    summary: SummaryLine?,
     cover: CoverLine,
     onStyle: (StoryStyle) -> Unit,
     onLimits: (ContentLimits) -> Unit,
@@ -134,6 +141,7 @@ private fun Knobs(
     onRepaint: () -> Unit,
     onPainter: () -> Unit,
     onModel: () -> Unit,
+    onSummaryModel: () -> Unit,
     onNote: () -> Unit,
 ) {
     Column(
@@ -149,6 +157,7 @@ private fun Knobs(
             modifier = Modifier.semantics { heading() },
         )
         Writer(model, cover, onRepaint, onPainter, onModel, Modifier.padding(top = 16.dp))
+        Knob(R.string.play_style_summary) { Summarizer(summary, onSummaryModel) }
         Knob(R.string.play_style_staging) {
             TextRadioRow(
                 options = Staging.entries.map { stringResource(it.label()) },
@@ -254,6 +263,38 @@ private fun Writer(
             }
             Icon(PaperIcons.Open, contentDescription = null, tint = colors.faint, modifier = Modifier.size(20.dp))
         }
+    }
+}
+
+/**
+ * The model that keeps the summary, opening the choice of it: in full ink once chosen for it, faint and slanted while
+ * it follows the story's own model.
+ */
+@Composable
+private fun Summarizer(summary: SummaryLine?, onChange: () -> Unit) {
+    val colors = Paper.colors
+    val chosen = summary?.chosen == true
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .clickable(
+                role = Role.Button,
+                onClickLabel = stringResource(R.string.play_style_summary),
+                onClick = onChange,
+            ),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            summary?.name ?: stringResource(R.string.play_style_model_none),
+            style = if (chosen) Paper.type.pill else Paper.type.pill.copy(fontStyle = FontStyle.Italic),
+            color = if (chosen) colors.ink else colors.faint,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        Icon(PaperIcons.Open, contentDescription = null, tint = colors.faint, modifier = Modifier.size(20.dp))
     }
 }
 

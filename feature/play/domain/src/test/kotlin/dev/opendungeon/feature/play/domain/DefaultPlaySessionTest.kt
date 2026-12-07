@@ -59,7 +59,6 @@ class DefaultPlaySessionTest {
                 drafter,
                 DefaultStoryCover(covers, artist),
                 DefaultPlanTurn { 0 },
-                IdleChronicle,
             )
         if (open != null) session.start(open)
         block(session, repository)
@@ -598,7 +597,6 @@ class DefaultPlaySessionTest {
             drafter,
             DefaultStoryCover(covers, artist),
             DefaultPlanTurn { 0 },
-            IdleChronicle,
         )
         session.start(salt.id)
         session.typeTurn("I wait.")

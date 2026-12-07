@@ -58,6 +58,10 @@ private data class Play(val story: String) : NavKey
 @Serializable
 private data object CoverModel : NavKey
 
+/** The model that keeps every story's summary. */
+@Serializable
+private data object SummaryModel : NavKey
+
 /** One person of a story, on their own page. */
 @Serializable
 private data class Person(val story: String, val person: String) : NavKey
@@ -106,6 +110,13 @@ internal fun AppScreens(accountPicker: AccountPicker) {
                     onOpenTuning = { backStack.add(Tuning) },
                 )
             }
+            entry<SummaryModel> {
+                ModelPickerRoute(
+                    purpose = ModelPurpose.Summary,
+                    onBack = backStack::pop,
+                    onOpenTuning = { backStack.add(Tuning) },
+                )
+            }
             entry<CoverModel> { CoverPickerRoute(onBack = backStack::pop) }
             entry<Tuning> { ModelTunerRoute(onBack = backStack::pop, onTry = { backStack.add(Trial) }) }
             entry<Trial> { TryRoute(onLeave = backStack::pop) }
@@ -128,6 +139,7 @@ internal fun AppScreens(accountPicker: AccountPicker) {
                     onModels = { backStack.add(Models) },
                     onStoryModel = { backStack.add(StoryModel(key.story)) },
                     onCoverModel = { backStack.add(CoverModel) },
+                    onSummaryModel = { backStack.add(SummaryModel) },
                     // The story page lays play's own parts over everyone in the story; a person opens on their page.
                     storyOverview = { parts, onClose ->
                         StoryOverviewRoute(

@@ -64,6 +64,7 @@ import dev.opendungeon.core.designsystem.component.SheetButton
 import dev.opendungeon.core.ui.CollectEffects
 import dev.opendungeon.domain.assistant.AssistantState
 import dev.opendungeon.domain.story.StoryId
+import dev.opendungeon.feature.play.domain.ChronicleState
 import dev.opendungeon.feature.play.domain.ComposerState
 import dev.opendungeon.feature.play.domain.LeaveAnswer
 import dev.opendungeon.feature.play.domain.Play
@@ -82,6 +83,7 @@ fun PlayRoute(
     onModels: () -> Unit,
     onStoryModel: () -> Unit,
     onCoverModel: () -> Unit,
+    onSummaryModel: () -> Unit,
     storyOverview: StoryOverview,
     viewModel: PlayViewModel = metroViewModel(),
 ) {
@@ -103,12 +105,13 @@ fun PlayRoute(
             PlayEffect.OpenModels -> onModels()
             PlayEffect.OpenStoryModel -> onStoryModel()
             PlayEffect.OpenCoverModel -> onCoverModel()
+            PlayEffect.OpenSummaryModel -> onSummaryModel()
             // A new hint restarts the wait, even when it says the same thing again.
             is PlayEffect.ShowRefusal -> hint = Hint(effect.reason, serial = (hint?.serial ?: 0) + 1)
             // A bug is shown whole, to be reported; a failure that was expected is a passing notice.
             is PlayEffect.ShowFailure -> when (val failure = effect.failure) {
                 is PlayFailure.Unexpected -> unexpected = failure.cause
-                is PlayFailure.Storage -> {
+                is PlayFailure.Storage, is PlayFailure.Drafting -> {
                     notices.currentSnackbarData?.dismiss()
                     notices.showSnackbar(failures.of(failure))
                 }
@@ -152,15 +155,21 @@ internal fun PlayScreen(
             StoryLayer(
                 setup = playing.setup,
                 chronicle = playing.chronicle,
+                busy = state.chronicle.busy,
                 overview = storyOverview,
                 onKeep = { revision -> onIntent(PlayIntent.ReviseSetup(revision)) },
-                onRewrite = { passage, text -> onIntent(PlayIntent.RewritePassage(passage, text)) },
+                actions = SoFarActions(
+                    onRewrite = { passage, text -> onIntent(PlayIntent.RewritePassage(passage, text)) },
+                    onAdd = { text -> onIntent(PlayIntent.AddToChronicle(text)) },
+                    onResummarize = { onIntent(PlayIntent.Resummarize) },
+                    onCondense = { onIntent(PlayIntent.Condense) },
+                ),
                 onClose = { menu = null },
             )
         }
     }
     if (playing != null) {
-        MenuSheet(menu, playing, state.assistant, failures, onIntent, onClose = { menu = null })
+        MenuSheet(menu, playing, state.assistant, state.chronicle, failures, onIntent, onClose = { menu = null })
     }
 }
 
@@ -231,6 +240,7 @@ private fun MenuSheet(
     open: Menu?,
     playing: PlayState,
     assistant: AssistantState,
+    chronicle: ChronicleState,
     failures: FailureMessages,
     onIntent: (PlayIntent) -> Unit,
     onClose: () -> Unit,
@@ -243,6 +253,7 @@ private fun MenuSheet(
             style = playing.style,
             limits = playing.setup.limits,
             model = playing.model,
+            summary = chronicle.model,
             cover = playing.cover,
             onStyle = { onIntent(PlayIntent.SetStyle(it)) },
             onLimits = { onIntent(PlayIntent.SetLimits(it)) },
@@ -255,6 +266,10 @@ private fun MenuSheet(
             onModel = {
                 onClose()
                 onIntent(PlayIntent.ChooseStoryModel)
+            },
+            onSummaryModel = {
+                onClose()
+                onIntent(PlayIntent.ChooseSummaryModel)
             },
             onDismiss = onClose,
         )

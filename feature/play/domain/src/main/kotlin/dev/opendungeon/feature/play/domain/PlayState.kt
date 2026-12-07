@@ -267,6 +267,9 @@ public sealed interface PlayFailure {
     /** The story could not be written. Typed text stays on screen and is saved with the next change. */
     public data class Storage(val error: StorageError) : PlayFailure
 
+    /** A model could not write what was asked of it, such as condensing the chronicle. Nothing else changed. */
+    public data class Drafting(val error: DraftingError) : PlayFailure
+
     /** A rule failed in a way no rule should. The verb changed nothing; [cause] is kept for diagnosis. */
     public data class Unexpected(val cause: Exception) : PlayFailure
 }

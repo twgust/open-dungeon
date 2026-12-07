@@ -49,6 +49,14 @@ import dev.opendungeon.domain.story.StorySetup
  */
 typealias StoryOverview = @Composable (parts: @Composable () -> Unit, onClose: () -> Unit) -> Unit
 
+/** What the player does to the summary, from the So far page. */
+internal class SoFarActions(
+    val onRewrite: (PassageId, String) -> Unit,
+    val onAdd: (String) -> Unit,
+    val onResummarize: () -> Unit,
+    val onCondense: () -> Unit,
+)
+
 /** The parts of a story under way that can be revised here, each one text. */
 private enum class SetupPart { Instructions, Essentials }
 
@@ -61,9 +69,10 @@ private enum class SetupPart { Instructions, Essentials }
 internal fun StoryLayer(
     setup: SetupRevision,
     chronicle: List<Passage>,
+    busy: Boolean,
     overview: StoryOverview,
     onKeep: (SetupRevision) -> Unit,
-    onRewrite: (PassageId, String) -> Unit,
+    actions: SoFarActions,
     onClose: () -> Unit,
 ) {
     var open by rememberSaveable { mutableStateOf<SetupPart?>(null) }
@@ -86,7 +95,8 @@ internal fun StoryLayer(
                 },
                 onBack = { open = null },
             )
-            soFar && chronicle.isNotEmpty() -> SoFarPage(chronicle, onRewrite, onBack = { soFar = false })
+            // Once open it stays, even while a summary written again starts out empty.
+            soFar -> SoFarPage(chronicle, busy, actions, onBack = { soFar = false })
         }
     }
 }
