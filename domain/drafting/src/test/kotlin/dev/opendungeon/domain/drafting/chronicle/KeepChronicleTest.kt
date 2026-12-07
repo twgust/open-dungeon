@@ -57,6 +57,8 @@ class KeepChronicleTest {
         job.cancel()
     }
 
+    private fun fingerprintOf(vararg beats: Beat) = Passage.fingerprintOf(beats.toList())
+
     private fun InMemoryStories.lines(): List<String> =
         stored(id)!!.let { it.chronicle.current(it.beats) }.flatMap(Passage::lines)
 
@@ -118,6 +120,45 @@ class KeepChronicleTest {
         }
     }
 
+    @Test
+    fun `a read decided on an older chronicle never tells a beat twice`() = runTest(UnconfinedTestDispatcher()) {
+        val stories = InMemoryStories(played)
+        val (t1, n1) = played.beats.subList(1, 3)
+        val meanwhile =
+            Passage(PassageId("meanwhile"), listOf("Meanwhile."), listOf(t1.id, n1.id), fingerprintOf(t1, n1))
+        // While t1's exchange is being read, the chronicle gains lines for it: the read was decided without them.
+        val chronicler = FakeChronicler(during = { exchange ->
+            if (exchange.first() == t1) stories.editChronicle(id, put = listOf(meanwhile))
+        })
+        val job = launch { DefaultKeepChronicle(stories, Writer, chronicler, CountingIds())(id) }
+
+        val stored = stories.stored(id)!!.chronicle.passages
+        assertEquals(listOf("o", "t1", "n1"), stored.flatMap(Passage::beats).map { it.value })
+        assertEquals(listOf("Read o.", "Meanwhile."), stories.lines())
+        job.cancel()
+    }
+
+    @Test
+    fun `passages already telling a beat twice are set right before anything folds`() {
+        val beats = listOf(opening("o")) + (1..30).flatMap { listOf(turn("t$it"), narration("n$it")) } + turn("end")
+        // Every exchange told twice over, as an older version could leave it.
+        val twice = beats.dropLast(1).drop(1).chunked(2).flatMap { (turn, answer) ->
+            listOf("a", "b").map { copy ->
+                Passage(
+                    PassageId("${turn.id.value}$copy"),
+                    listOf("Line ${turn.id.value}$copy.", "More ${turn.id.value}$copy."),
+                    listOf(turn.id, answer.id),
+                    fingerprintOf(turn, answer),
+                )
+            }
+        }
+        keep(story(*beats.toTypedArray(), chronicle = Chronicle(twice)), FakeChronicler(linesEach = 2)) { stories, _ ->
+            val told = stories.stored(id)!!.chronicle.passages.flatMap(Passage::beats)
+            assertEquals(told.distinct(), told)
+            assertTrue(stories.stored(id)!!.chronicle.passages.any(Passage::arc), "folded")
+        }
+    }
+
     private object Writer : ResolveStoryModels {
         override fun writer(story: StoryId): Flow<StoryModel?> =
             flowOf(StoryModel(DraftingModel(aiModel("acme/storyteller"), Tuning(temperature = 1.2)), own = false))
@@ -130,7 +171,11 @@ class KeepChronicleTest {
     }
 
     /** Reads each exchange as "Read <beat ids>.", [linesEach] times over, failing those that start at [failing]. */
-    class FakeChronicler(var failing: Set<String> = emptySet(), private val linesEach: Int = 1) : Chronicler {
+    class FakeChronicler(
+        var failing: Set<String> = emptySet(),
+        private val linesEach: Int = 1,
+        private val during: suspend (exchange: List<Beat>) -> Unit = {},
+    ) : Chronicler {
         val earlier = mutableListOf<List<String>>()
         var reads = 0
         var folds = 0
@@ -144,6 +189,7 @@ class KeepChronicleTest {
         ): Outcome<List<String>, DraftingError> {
             reads++
             this.earlier += earlier
+            during(exchange)
             if (exchange.first().id.value in failing) return Outcome.Failure(DraftingError.Unusable)
             val line = exchange.joinToString(" ", prefix = "Read ", postfix = ".") { it.id.value }
             return Outcome.Success(List(linesEach) { if (it == 0) line else "$line ($it)" })

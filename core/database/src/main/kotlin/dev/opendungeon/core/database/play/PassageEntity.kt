@@ -36,3 +36,6 @@ public data class PassageEntity(
     /** Whether the player wrote its lines as they stand. */
     val kept: Boolean,
 )
+
+/** A change to a story's chronicle: [put] written in place of the passages with their ids, or added; [remove] deleted. */
+public data class PassageEdit(val put: List<PassageEntity>, val remove: List<String>)

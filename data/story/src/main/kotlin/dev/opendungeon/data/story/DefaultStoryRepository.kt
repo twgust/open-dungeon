@@ -2,6 +2,8 @@ package dev.opendungeon.data.story
 
 import dev.opendungeon.core.database.orWhenUnreadable
 import dev.opendungeon.core.database.play.BeatEntity
+import dev.opendungeon.core.database.play.PassageEdit
+import dev.opendungeon.core.database.play.PassageEntity
 import dev.opendungeon.core.database.play.StoryDao
 import dev.opendungeon.core.database.roomStorage
 import dev.opendungeon.core.model.ModelId
@@ -9,6 +11,7 @@ import dev.opendungeon.core.model.Outcome
 import dev.opendungeon.core.model.StorageError
 import dev.opendungeon.core.model.map
 import dev.opendungeon.domain.story.Character
+import dev.opendungeon.domain.story.Chronicle
 import dev.opendungeon.domain.story.DraftId
 import dev.opendungeon.domain.story.LoreCard
 import dev.opendungeon.domain.story.LoreId
@@ -137,12 +140,12 @@ public class DefaultStoryRepository(private val dao: StoryDao, private val clock
         remove: List<PassageId>,
         expected: List<Passage>,
     ): Outcome<Boolean, StorageError> = roomStorage {
-        dao.editChronicle(
-            storyId = story.value,
-            put = put.map { it.toEntity(story) },
-            remove = remove.map(PassageId::value),
-            expected = expected.map { it.toEntity(story) },
-        )
+        // Decided by the chronicle's own rules, on the passages as stored when it is written.
+        dao.editChronicle(story.value) { stored ->
+            Chronicle(stored.mapNotNull(PassageEntity::toPassage)).edited(put, remove, expected)?.let {
+                PassageEdit(put = put.map { it.toEntity(story) }, remove = remove.map(PassageId::value))
+            }
+        }
     }
 
     override suspend fun setModel(id: StoryId, model: ModelId?): Outcome<Unit, StorageError> =

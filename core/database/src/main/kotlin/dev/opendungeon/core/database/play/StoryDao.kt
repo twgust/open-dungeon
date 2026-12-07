@@ -108,27 +108,22 @@ public interface StoryDao {
     public suspend fun updateProgress(progress: StoryProgress)
 
     /**
-     * Changes a story's chronicle in one transaction: [put] upserted, [remove] deleted by id, and nothing at all unless
-     * every passage in [expected] is still stored exactly as given and the story is still stored. Returns whether it
-     * was changed.
+     * Changes a story's chronicle with [edit], reading and writing in one transaction so it always decides on the
+     * passages as stored: [edit] is given them and answers what to write, or `null` to write nothing. Nothing is
+     * written for a story no longer stored. Returns whether it was changed.
      */
     @Transaction
-    public suspend fun editChronicle(
-        storyId: String,
-        put: List<PassageEntity>,
-        remove: List<String>,
-        expected: List<PassageEntity>,
-    ): Boolean {
+    public suspend fun editChronicle(storyId: String, edit: (List<PassageEntity>) -> PassageEdit?): Boolean {
         if (!exists(storyId)) return false
-        if (expected.any { passage(storyId, it.id) != it }) return false
+        val change = edit(passages(storyId)) ?: return false
         // One by one rather than `IN (…)`: older SQLite caps a statement at 999 arguments.
-        remove.forEach { deletePassage(storyId, it) }
-        upsertPassages(put)
+        change.remove.forEach { deletePassage(storyId, it) }
+        upsertPassages(change.put)
         return true
     }
 
-    @Query("SELECT * FROM story_passage WHERE story_id = :storyId AND id = :id")
-    public suspend fun passage(storyId: String, id: String): PassageEntity?
+    @Query("SELECT * FROM story_passage WHERE story_id = :storyId")
+    public suspend fun passages(storyId: String): List<PassageEntity>
 
     @Upsert
     public suspend fun upsertPassages(passages: List<PassageEntity>)

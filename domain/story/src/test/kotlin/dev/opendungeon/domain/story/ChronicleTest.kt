@@ -49,6 +49,42 @@ class ChronicleTest {
     }
 
     @Test
+    fun `a beat told twice is told by one passage, the player's own first, then an arc, then the longest`() {
+        val short = passage("a", answer)
+        val long = passage("z", turn, answer)
+        val arc = Passage(PassageId("y"), listOf("Arc."), listOf(turn.id, answer.id), long.fingerprint, arc = true)
+        val own = passage("x", answer, kept = true)
+
+        assertEquals(listOf(long), Chronicle(listOf(short, long)).current(beats))
+        assertEquals(listOf(short), Chronicle(listOf(short, long)).outdated(beats))
+        assertEquals(listOf(arc), Chronicle(listOf(long, arc)).current(beats))
+        assertEquals(listOf(own), Chronicle(listOf(arc, own)).current(beats))
+        val (p1, p2) = listOf(passage("p1", opening), passage("p2", opening))
+        assertEquals(listOf(p1), Chronicle(listOf(p2, p1)).current(beats))
+    }
+
+    @Test
+    fun `the player's own passages are never set aside, even where they tell the same beat`() {
+        val first = passage("a", answer, kept = true)
+        val second = passage("b", turn, answer, kept = true)
+
+        assertEquals(listOf(second, first), Chronicle(listOf(first, second)).current(beats))
+    }
+
+    @Test
+    fun `an edit never tells a beat twice, but a passage rewritten over the same beats is kept`() {
+        val read = passage("p", turn, answer)
+        val chronicle = Chronicle(listOf(read))
+
+        assertNull(chronicle.edited(listOf(passage("q", answer)), emptyList(), emptyList()))
+        assertNull(Chronicle().edited(listOf(passage("q", turn), passage("r", turn, answer)), emptyList(), emptyList()))
+        val rewritten = read.rewritten(listOf("You opened it."))
+        assertEquals(Chronicle(listOf(rewritten)), chronicle.edited(listOf(rewritten), emptyList(), listOf(read)))
+        val arc = Passage(PassageId("arc"), listOf("Arc."), read.beats, read.fingerprint, arc = true)
+        assertEquals(Chronicle(listOf(arc)), chronicle.edited(listOf(arc), listOf(read.id), listOf(read)))
+    }
+
+    @Test
     fun `an edit changes nothing unless what it expects is still there as it was`() {
         val read = passage("p", opening)
         val chronicle = Chronicle(listOf(read))
