@@ -42,8 +42,8 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.opendungeon.core.designsystem.Paper
 import dev.opendungeon.core.designsystem.PaperIcons
-import dev.opendungeon.core.designsystem.component.GhostIconButton
 import dev.opendungeon.core.designsystem.component.AddRow
+import dev.opendungeon.core.designsystem.component.GhostIconButton
 import dev.opendungeon.core.designsystem.component.InitialMark
 import dev.opendungeon.core.designsystem.component.PageRow
 import dev.opendungeon.core.designsystem.component.PaperField
@@ -170,7 +170,9 @@ internal fun StoryOverviewScreen(
 
 /** The small capitals over one list of the page. */
 @Composable
-private fun SectionLabel(@StringRes name: Int) {
+private fun SectionLabel(
+    @StringRes name: Int,
+) {
     Text(
         stringResource(name),
         style = Paper.type.label,
