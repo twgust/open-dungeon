@@ -59,7 +59,6 @@ class EditBeatsTest {
                 DefaultStoryCover(covers, artist),
                 DefaultPlanTurn { 0 },
                 IdleChronicle,
-                KeptTunings(),
             )
         if (open != null) session.start(open)
         block(session, repository)

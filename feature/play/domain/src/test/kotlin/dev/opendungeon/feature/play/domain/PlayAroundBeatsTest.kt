@@ -1,10 +1,8 @@
 package dev.opendungeon.feature.play.domain
 
-import app.cash.turbine.test
 import dev.opendungeon.core.model.DataError
 import dev.opendungeon.core.model.DefaultParameters
 import dev.opendungeon.core.model.Outcome
-import dev.opendungeon.core.model.StorageError
 import dev.opendungeon.core.model.Tuning
 import dev.opendungeon.domain.assistant.EditResult
 import dev.opendungeon.domain.cover.Cover
@@ -48,9 +46,6 @@ import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Instant
 
-/** A model that takes temperature and top-k, but not top-p. */
-private val sampled = aiModel("acme/sampled", parameters = listOf("temperature", "top_k"))
-
 /**
  * Play around the beats: the model that writes, what writing costs, revising the setup, and whom a line was said to.
  */
@@ -61,7 +56,6 @@ class PlayAroundBeatsTest {
     private val drafter = FakeDrafter()
     private val covers = InMemoryCovers()
     private val artist = FakeCoverArtist()
-    private val tuner = KeptTunings()
 
     private fun test(
         story: Story = salt,
@@ -79,7 +73,6 @@ class PlayAroundBeatsTest {
                 DefaultStoryCover(covers, artist),
                 DefaultPlanTurn { 0 },
                 IdleChronicle,
-                tuner,
             )
         if (open != null) session.start(open)
         block(session, repository)
@@ -125,60 +118,6 @@ class PlayAroundBeatsTest {
     fun `a name without a maker is shown whole`() = test { session, _ ->
         assertEquals(storyteller.model.name, session.playing.model?.name)
         assertNull(session.playing.model?.maker)
-    }
-
-    @Test
-    fun `tuning keeps the writer's tuning rounded to what the sampler takes`() = test { session, _ ->
-        drafter.model.value = StoryModel(DraftingModel(sampled, Tuning(topP = 0.9)), own = true)
-
-        session.tune(Sampler.Temperature, 1.234)
-        session.tune(Sampler.TopK, 199.6)
-
-        assertEquals(
-            listOf(sampled.id to Tuning(temperature = 1.23, topP = 0.9), sampled.id to Tuning(topP = 0.9, topK = 200)),
-            tuner.kept,
-        )
-    }
-
-    @Test
-    fun `a sampler let go beside where it sits unset is unset again`() = test { session, _ ->
-        drafter.model.value = StoryModel(DraftingModel(sampled, Tuning(temperature = 1.5, topK = 40)), own = false)
-
-        session.tune(Sampler.Temperature, 1.02)
-        session.tune(Sampler.TopK, 0.0)
-
-        assertEquals(listOf(Tuning(topK = 40), Tuning(temperature = 1.5)), tuner.kept.map { it.second })
-    }
-
-    @Test
-    fun `a sampler the writer does not take, or a value already kept, changes nothing`() = test { session, _ ->
-        drafter.model.value = StoryModel(DraftingModel(sampled, Tuning(temperature = 0.8)), own = false)
-
-        session.tune(Sampler.TopP, 0.5)
-        session.tune(Sampler.Temperature, 0.8)
-
-        assertEquals(emptyList(), tuner.kept)
-    }
-
-    @Test
-    fun `nothing is tuned while a model writes`() = test { session, _ ->
-        drafter.model.value = StoryModel(DraftingModel(sampled, Tuning.Untouched), own = false)
-        session.advance()
-
-        session.tune(Sampler.Temperature, 0.4)
-
-        assertEquals(emptyList(), tuner.kept)
-    }
-
-    @Test
-    fun `a tuning that cannot be kept says so`() = test { session, _ ->
-        drafter.model.value = StoryModel(DraftingModel(sampled, Tuning.Untouched), own = false)
-        tuner.failure = DataError.Storage(StorageError.Full)
-
-        session.outcomes.test {
-            session.tune(Sampler.Temperature, 0.4)
-            assertEquals(PlayOutcome.Failed(PlayFailure.Storage(StorageError.Full)), awaitItem())
-        }
     }
 
     @Test

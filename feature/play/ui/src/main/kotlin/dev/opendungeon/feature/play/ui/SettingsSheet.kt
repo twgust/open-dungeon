@@ -190,7 +190,10 @@ private fun Knobs(
 
 /** A knob's name in small capitals, over the knob. */
 @Composable
-private fun Knob(@StringRes name: Int, content: @Composable () -> Unit) {
+private fun Knob(
+    @StringRes name: Int,
+    content: @Composable () -> Unit,
+) {
     Column(Modifier.padding(top = 20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         KnobName(name, value = null)
         content()
@@ -199,7 +202,11 @@ private fun Knob(@StringRes name: Int, content: @Composable () -> Unit) {
 
 /** A knob's name, and at the far end the value it is at when the knob itself does not show it in words. */
 @Composable
-private fun KnobName(@StringRes name: Int, value: String?, modifier: Modifier = Modifier) {
+private fun KnobName(
+    @StringRes name: Int,
+    value: String?,
+    modifier: Modifier = Modifier,
+) {
     Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text(stringResource(name), style = Paper.type.label, color = Paper.colors.muted, modifier = Modifier.weight(1f))
         if (value != null) Text(value, style = Paper.type.own, color = Paper.colors.lead)

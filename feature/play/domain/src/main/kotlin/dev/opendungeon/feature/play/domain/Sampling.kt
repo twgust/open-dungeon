@@ -1,9 +1,13 @@
 package dev.opendungeon.feature.play.domain
 
 import dev.opendungeon.core.model.AiModel
+import dev.opendungeon.core.model.DataError
 import dev.opendungeon.core.model.ModelParameter.Known
+import dev.opendungeon.core.model.Outcome
 import dev.opendungeon.core.model.Tuning
 import dev.opendungeon.core.model.TuningRanges
+import dev.opendungeon.domain.drafting.DraftingModel
+import dev.opendungeon.domain.drafting.TuneModel
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -48,8 +52,26 @@ internal fun samplersOf(model: AiModel, tuning: Tuning): List<SamplerLine> = Sam
 internal fun SamplerLine.tuned(tuning: Tuning, value: Double): Tuning {
     val spec = specs.getValue(sampler)
     val span = range.endInclusive - range.start
-    val kept = value.coerceIn(range).let { if (whole) it.roundToInt().toDouble() else (it * STEPS).roundToInt() / STEPS }
+    val within = value.coerceIn(range)
+    val kept = if (whole) within.roundToInt().toDouble() else (within * STEPS).roundToInt() / STEPS
     return spec.write(tuning, kept.takeUnless { abs(it - start) <= span * SNAP_TO_UNSET })
+}
+
+/**
+ * Keeps [writer]'s tuning with [sampler] let go at [value]: nothing for a sampler it does not take or a value it
+ * already has, else the failure when it could not be kept.
+ */
+internal suspend fun TuneModel.tune(writer: DraftingModel, sampler: Sampler, value: Double): PlayFailure? {
+    val line = samplersOf(writer.model, writer.tuning).find { it.sampler == sampler } ?: return null
+    val tuning = line.tuned(writer.tuning, value).takeIf { it != writer.tuning } ?: return null
+    return when (val kept = this(writer.model.id, tuning)) {
+        is Outcome.Success -> null
+        // Tunings are only ever stored on the device, so any other failure is one no rule expects.
+        is Outcome.Failure -> when (val error = kept.error) {
+            is DataError.Storage -> PlayFailure.Storage(error.error)
+            else -> PlayFailure.Unexpected(IllegalStateException("A tuning failed to keep: $error"))
+        }
+    }
 }
 
 /** How close to unset counts as unset, as a share of the range. */

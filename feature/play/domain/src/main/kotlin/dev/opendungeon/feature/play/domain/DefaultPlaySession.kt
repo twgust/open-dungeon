@@ -1,6 +1,5 @@
 package dev.opendungeon.feature.play.domain
 
-import dev.opendungeon.core.model.DataError
 import dev.opendungeon.core.model.Outcome
 import dev.opendungeon.core.model.StorageError
 import dev.opendungeon.domain.assistant.EditResult
@@ -11,7 +10,6 @@ import dev.opendungeon.domain.drafting.DraftingModel
 import dev.opendungeon.domain.drafting.ResolveStoryModels
 import dev.opendungeon.domain.drafting.SentContext
 import dev.opendungeon.domain.drafting.StoryModel
-import dev.opendungeon.domain.drafting.TuneModel
 import dev.opendungeon.domain.drafting.WriteBeat
 import dev.opendungeon.domain.drafting.WritingProgress
 import dev.opendungeon.domain.drafting.chronicle.KeepChronicle
@@ -88,7 +86,6 @@ internal class DefaultPlaySession(
     private val covers: StoryCover,
     private val planTurn: PlanTurn,
     private val keepChronicle: KeepChronicle,
-    private val tuneModel: TuneModel,
     private val typingSettles: Duration = TYPING_SETTLES,
     private val moveGap: Duration = MOVE_GAP,
 ) : PlaySession {
@@ -353,29 +350,15 @@ internal class DefaultPlaySession(
         }
     }
 
-    override fun reviseSetup(revision: SetupRevision) = enqueue {
-        val current = idle() ?: return@enqueue
-        val after = current.revised(revision).takeIf { it != current } ?: return@enqueue
-        commit(before = current, after = after)
-    }
+    override fun reviseSetup(revision: SetupRevision) = revise { revision }
 
-    override fun setLimits(limits: ContentLimits) = enqueue {
-        val current = idle() ?: return@enqueue
-        val revision = SetupRevision.of(current.setup).copy(limits = limits)
-        val after = current.revised(revision).takeIf { it != current } ?: return@enqueue
-        commit(before = current, after = after)
-    }
+    override fun setLimits(limits: ContentLimits) = revise { it.copy(limits = limits) }
 
-    override fun tune(sampler: Sampler, value: Double) = enqueue {
-        idle() ?: return@enqueue
-        val writer = drafting?.drafting ?: return@enqueue
-        val line = samplersOf(writer.model, writer.tuning).find { it.sampler == sampler } ?: return@enqueue
-        val tuning = line.tuned(writer.tuning, value).takeIf { it != writer.tuning } ?: return@enqueue
-        // The writer is followed, so a kept tuning comes back through it and shows from there.
-        when (val kept = tuneModel(writer.model.id, tuning)) {
-            is Outcome.Success -> Unit
-            is Outcome.Failure -> report(kept.error.asPlayFailure())
-        }
+    /** Revises the setup as [change] makes it from how it stands, when nothing is written. */
+    private fun revise(change: (SetupRevision) -> SetupRevision) = enqueue {
+        val current = idle() ?: return@enqueue
+        val after = current.revised(change(SetupRevision.of(current.setup))).takeIf { it != current } ?: return@enqueue
+        commit(before = current, after = after)
     }
 
     override suspend fun reviseSetup(before: SetupRevision, after: SetupRevision): EditResult = answer {
@@ -848,12 +831,6 @@ private fun modelLineOf(writer: StoryModel): ModelLine {
 /** How the catalog sets a maker before a model's name: "DeepSeek: DeepSeek V3". */
 private const val MAKER_SEPARATOR = ": "
 
-/** Tunings are only ever stored on the device, so any other failure is one no rule expects. */
-private fun DataError.asPlayFailure(): PlayFailure = when (this) {
-    is DataError.Storage -> PlayFailure.Storage(error)
-    else -> PlayFailure.Unexpected(IllegalStateException("A tuning failed to keep: $this"))
-}
-
 /** The line above the bar: what is being written, else what the last change left, while it still holds. */
 private fun statusOf(story: Story, run: Run?, aftermath: Aftermath?): Status? {
     if (run != null) return Status.Writing(again = run.ask is BeatAsk.Again)
@@ -931,8 +908,7 @@ public class DefaultPlaySessionFactory(
     private val covers: StoryCover,
     private val planTurn: PlanTurn,
     private val keepChronicle: KeepChronicle,
-    private val tuneModel: TuneModel,
 ) : PlaySession.Factory {
     override fun create(scope: CoroutineScope): PlaySession =
-        DefaultPlaySession(scope, repository, writeBeat, ids, models, covers, planTurn, keepChronicle, tuneModel)
+        DefaultPlaySession(scope, repository, writeBeat, ids, models, covers, planTurn, keepChronicle)
 }

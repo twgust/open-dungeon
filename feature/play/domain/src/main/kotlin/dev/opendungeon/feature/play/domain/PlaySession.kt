@@ -106,13 +106,6 @@ public interface PlaySession : StoryEdits {
     /** Writes every beat from now on within [limits], the rest of the setup as it is. Ignored while a model writes. */
     public fun setLimits(limits: ContentLimits)
 
-    /**
-     * Tunes the model that writes the story: [sampler] at [value], for every story the model writes. Let go near
-     * where it sits unset, it is unset again and the provider chooses. Ignored for a sampler the model does not take,
-     * and while a model writes.
-     */
-    public fun tune(sampler: Sampler, value: Double)
-
     /** Paints the story's cover anew, in place of the one it has. Ignored while one is painted. */
     public fun repaintCover()
 

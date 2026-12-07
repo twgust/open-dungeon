@@ -51,7 +51,6 @@ class ChroniclePlayTest {
             DefaultStoryCover(InMemoryCovers(), FakeCoverArtist()),
             DefaultPlanTurn { 0 },
             chronicle,
-            KeptTunings(),
         )
         session.start(story.id)
         block(session, repository)
