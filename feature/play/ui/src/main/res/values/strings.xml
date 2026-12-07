@@ -135,6 +135,10 @@
     <string name="play_failure_storage_full">Storage full. Your last change wasn’t kept.</string>
     <string name="play_failure_storage">Couldn’t save. Your last change wasn’t kept.</string>
     <string name="play_failure_unexpected">Something went wrong. Nothing changed.</string>
+    <string name="play_unexpected_title">Something broke</string>
+    <string name="play_unexpected_note">A bug stopped this. Your story is as it was. Copy the details to report it.</string>
+    <string name="play_unexpected_copy">Copy details</string>
+    <string name="play_unexpected_close">OK</string>
 
     <string name="play_cause_no_model">Choose a model first.</string>
     <string name="play_cause_unusable">Unusable reply.</string>

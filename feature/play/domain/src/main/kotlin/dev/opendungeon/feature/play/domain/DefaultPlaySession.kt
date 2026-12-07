@@ -168,7 +168,7 @@ internal class DefaultPlaySession(
                     show(opened)
                     followAround(opened.id)
                     // The chronicle is kept for as long as the story is open, beside play and never in its way.
-                    scope.launch { keepChronicle(opened.id) }
+                    scope.launch { reportingBugs(::reportBug) { keepChronicle(opened.id) } }
                 }
             }
         }
@@ -735,6 +735,8 @@ internal class DefaultPlaySession(
             report(PlayFailure.Unexpected(e))
         }
     }
+
+    private suspend fun reportBug(cause: Exception) = report(PlayFailure.Unexpected(cause))
 
     private suspend fun report(failure: PlayFailure) {
         outcomeChannel.send(PlayOutcome.Failed(failure))

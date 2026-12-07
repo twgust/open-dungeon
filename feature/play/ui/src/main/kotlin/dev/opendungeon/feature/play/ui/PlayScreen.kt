@@ -69,6 +69,7 @@ import dev.opendungeon.domain.story.StoryStyle
 import dev.opendungeon.feature.play.domain.ComposerState
 import dev.opendungeon.feature.play.domain.LeaveAnswer
 import dev.opendungeon.feature.play.domain.Play
+import dev.opendungeon.feature.play.domain.PlayFailure
 import dev.opendungeon.feature.play.domain.PlayState
 import dev.opendungeon.feature.play.domain.Primary
 import dev.opendungeon.feature.play.domain.Refusal
@@ -90,6 +91,7 @@ fun PlayRoute(
     val notices = remember { SnackbarHostState() }
     val failures = failureMessages()
     var hint by remember { mutableStateOf<Hint?>(null) }
+    var unexpected by remember { mutableStateOf<Throwable?>(null) }
     LaunchedEffect(viewModel, story) { viewModel.onIntent(PlayIntent.Open(story)) }
     LaunchedEffect(hint) {
         if (hint != null) {
@@ -106,12 +108,17 @@ fun PlayRoute(
             PlayEffect.OpenPeople -> onPeople()
             // A new hint restarts the wait, even when it says the same thing again.
             is PlayEffect.ShowRefusal -> hint = Hint(effect.reason, serial = (hint?.serial ?: 0) + 1)
-            is PlayEffect.ShowFailure -> {
-                notices.currentSnackbarData?.dismiss()
-                notices.showSnackbar(failures.of(effect.failure))
+            // A bug is shown whole, to be reported; a failure that was expected is a passing notice.
+            is PlayEffect.ShowFailure -> when (val failure = effect.failure) {
+                is PlayFailure.Unexpected -> unexpected = failure.cause
+                is PlayFailure.Storage -> {
+                    notices.currentSnackbarData?.dismiss()
+                    notices.showSnackbar(failures.of(failure))
+                }
             }
         }
     }
+    unexpected?.let { cause -> UnexpectedDialog(cause, onDismiss = { unexpected = null }) }
     PlayScreen(
         story = story,
         state = state,
