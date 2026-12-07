@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="play_back">Back</string>
-    <string name="play_people">People, places and lore</string>
 
     <string name="play_you">YOU</string>
     <string name="play_you_hint">What do you do?</string>
