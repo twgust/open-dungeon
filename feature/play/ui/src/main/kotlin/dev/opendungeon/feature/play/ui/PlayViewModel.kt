@@ -11,6 +11,7 @@ import dev.opendungeon.feature.play.domain.Play
 import dev.opendungeon.feature.play.domain.PlayFailure
 import dev.opendungeon.feature.play.domain.PlayOutcome
 import dev.opendungeon.feature.play.domain.PlaySession
+import dev.opendungeon.feature.play.domain.TuneStory
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesIntoMap
 import dev.zacsweers.metro.Inject
@@ -24,7 +25,7 @@ import kotlin.coroutines.cancellation.CancellationException
 /**
  * A translator: intents go to the session as verbs, the session's state comes back as UI state, its
  * outcomes as effects. Every rule and every choice of what to show lives in the session, and in the use cases
- * beside it, such as rewriting what the chronicle says.
+ * beside it, such as rewriting what the chronicle says and tuning the model that writes.
  */
 @Inject
 @ViewModelKey
@@ -33,6 +34,7 @@ class PlayViewModel(
     sessionFactory: PlaySession.Factory,
     assistantFactory: StoryAssistant.Factory,
     private val rewritePassage: RewritePassage,
+    private val tuneStory: TuneStory,
 ) : MviViewModel<PlayUiState, PlayIntent, PlayEffect>(PlayUiState(Play.Opening)) {
 
     private val session = sessionFactory.create(viewModelScope)
@@ -70,6 +72,8 @@ class PlayViewModel(
         PlayIntent.Stop -> session.stop()
         is PlayIntent.SetStyle -> session.setStyle(intent.style)
         is PlayIntent.ReviseSetup -> session.reviseSetup(intent.revision)
+        is PlayIntent.SetLimits -> session.setLimits(intent.limits)
+        is PlayIntent.Tune -> tune(intent)
         PlayIntent.RepaintCover -> session.repaintCover()
         is PlayIntent.RewritePassage -> rewrite(intent)
         PlayIntent.Undo -> session.undo()
@@ -94,17 +98,25 @@ class PlayViewModel(
     /** The story the screen shows, once it was opened. */
     private var story: StoryId? = null
 
+    /** What is kept shows through the session, which follows the chronicle. */
+    private fun rewrite(intent: PlayIntent.RewritePassage) = besideSession { open ->
+        val rewritten = rewritePassage(open, intent.passage, intent.text)
+        (rewritten as? Outcome.Failure)?.let { PlayFailure.Storage(it.error) }
+    }
+
+    /** What is kept shows through the session, which follows the model that writes. */
+    private fun tune(intent: PlayIntent.Tune) = besideSession { open -> tuneStory(open, intent.sampler, intent.value) }
+
     /**
-     * What is kept shows through the session, which follows the chronicle; only a failure is said here, a bug among
-     * them, never left to take the app down.
+     * Runs [use], a use case beside the session, on the open story; only a failure is said here, a bug among them,
+     * never left to take the app down.
      */
     @Suppress("TooGenericExceptionCaught")
-    private fun rewrite(intent: PlayIntent.RewritePassage) {
+    private fun besideSession(use: suspend (StoryId) -> PlayFailure?) {
         val open = story ?: return
         viewModelScope.launch {
             val failure = try {
-                val rewritten = rewritePassage(open, intent.passage, intent.text)
-                (rewritten as? Outcome.Failure)?.let { PlayFailure.Storage(it.error) }
+                use(open)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {

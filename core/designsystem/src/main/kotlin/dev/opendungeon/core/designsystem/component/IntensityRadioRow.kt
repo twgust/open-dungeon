@@ -63,24 +63,11 @@ public fun IntensityRadioRow(
     require(picked in levels.indices) { "picked $picked is not one of ${levels.size} levels" }
     val colors = Paper.colors
     Column(modifier = modifier, horizontalAlignment = Alignment.CenterHorizontally) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(ROW_HEIGHT)
-                .clip(CircleShape)
-                .border(1.dp, colors.hairline, CircleShape)
-                .selectableGroup()
-                .semantics { collectionInfo = CollectionInfo(rowCount = 1, columnCount = levels.size) },
-        ) {
-            levels.forEachIndexed { index, name ->
-                if (index > 0) Seam(touchesPick = picked == index || picked == index - 1)
-                Option(
-                    glyph = glyph,
-                    index = index,
-                    name = name,
-                    selected = index == picked,
-                    onClick = { onPick(index) },
-                )
+        RadioCapsule(levels, picked, onPick) { index, tint ->
+            Row(horizontalArrangement = Arrangement.spacedBy(1.dp)) {
+                repeat(index + 1) {
+                    Icon(glyph, contentDescription = null, tint = tint, modifier = Modifier.size(GLYPH_SIZE))
+                }
             }
         }
         // The options already carry their names, so this line is for the eye only.
@@ -94,6 +81,49 @@ public fun IntensityRadioRow(
                     .padding(top = 8.dp)
                     .clearAndSetSemantics {},
             )
+        }
+    }
+}
+
+/**
+ * One setting with a few named options, picked like radio buttons in a single capsule, each option's name on it.
+ * For options that are not a scale; [IntensityRadioRow] is for those that are.
+ */
+@Composable
+public fun TextRadioRow(options: List<String>, picked: Int, onPick: (Int) -> Unit, modifier: Modifier = Modifier) {
+    require(picked in options.indices) { "picked $picked is not one of ${options.size} options" }
+    RadioCapsule(options, picked, onPick, modifier) { index, tint ->
+        Text(options[index], style = Paper.type.button, color = tint, maxLines = 1)
+    }
+}
+
+/** The capsule both rows share: [names] say each option to screen readers, [content] draws it in [Color]. */
+@Composable
+private fun RadioCapsule(
+    names: List<String>,
+    picked: Int,
+    onPick: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+    content: @Composable (index: Int, tint: Color) -> Unit,
+) {
+    val colors = Paper.colors
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(ROW_HEIGHT)
+            .clip(CircleShape)
+            .border(1.dp, colors.hairline, CircleShape)
+            .selectableGroup()
+            .semantics { collectionInfo = CollectionInfo(rowCount = 1, columnCount = names.size) },
+    ) {
+        names.forEachIndexed { index, name ->
+            if (index > 0) Seam(touchesPick = picked == index || picked == index - 1)
+            Option(
+                index = index,
+                name = name,
+                selected = index == picked,
+                onClick = { onPick(index) },
+            ) { tint -> content(index, tint) }
         }
     }
 }
@@ -116,7 +146,13 @@ private fun Seam(touchesPick: Boolean) {
 }
 
 @Composable
-private fun RowScope.Option(glyph: ImageVector, index: Int, name: String, selected: Boolean, onClick: () -> Unit) {
+private fun RowScope.Option(
+    index: Int,
+    name: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    content: @Composable (tint: Color) -> Unit,
+) {
     val colors = Paper.colors
     val interactions = remember { MutableInteractionSource() }
     val pressed by interactions.collectIsPressedAsState()
@@ -151,11 +187,7 @@ private fun RowScope.Option(glyph: ImageVector, index: Int, name: String, select
             }.background(fill),
         contentAlignment = Alignment.Center,
     ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(1.dp)) {
-            repeat(index + 1) {
-                Icon(glyph, contentDescription = null, tint = tint, modifier = Modifier.size(GLYPH_SIZE))
-            }
-        }
+        content(tint)
         if (focused) {
             // No ripple on paper, so keyboard focus needs a mark of its own.
             Box(

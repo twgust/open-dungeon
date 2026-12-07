@@ -4,6 +4,7 @@ import dev.opendungeon.domain.assistant.StoryEdits
 import dev.opendungeon.domain.drafting.BeatLead
 import dev.opendungeon.domain.story.BeatId
 import dev.opendungeon.domain.story.CharacterId
+import dev.opendungeon.domain.story.ContentLimits
 import dev.opendungeon.domain.story.SetupRevision
 import dev.opendungeon.domain.story.StoryId
 import dev.opendungeon.domain.story.StoryStyle
@@ -101,6 +102,9 @@ public interface PlaySession : StoryEdits {
      * beats before were written under the setup as it was. Ignored while a model writes.
      */
     public fun reviseSetup(revision: SetupRevision)
+
+    /** Writes every beat from now on within [limits], the rest of the setup as it is. Ignored while a model writes. */
+    public fun setLimits(limits: ContentLimits)
 
     /** Paints the story's cover anew, in place of the one it has. Ignored while one is painted. */
     public fun repaintCover()

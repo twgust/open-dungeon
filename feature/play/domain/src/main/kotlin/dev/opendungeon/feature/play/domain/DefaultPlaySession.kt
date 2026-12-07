@@ -21,6 +21,7 @@ import dev.opendungeon.domain.story.Character
 import dev.opendungeon.domain.story.CharacterId
 import dev.opendungeon.domain.story.Chronicle
 import dev.opendungeon.domain.story.Composer
+import dev.opendungeon.domain.story.ContentLimits
 import dev.opendungeon.domain.story.Cue
 import dev.opendungeon.domain.story.IdGenerator
 import dev.opendungeon.domain.story.LoreCard
@@ -349,9 +350,14 @@ internal class DefaultPlaySession(
         }
     }
 
-    override fun reviseSetup(revision: SetupRevision) = enqueue {
+    override fun reviseSetup(revision: SetupRevision) = revise { revision }
+
+    override fun setLimits(limits: ContentLimits) = revise { it.copy(limits = limits) }
+
+    /** Revises the setup as [change] makes it from how it stands, when nothing is written. */
+    private fun revise(change: (SetupRevision) -> SetupRevision) = enqueue {
         val current = idle() ?: return@enqueue
-        val after = current.revised(revision).takeIf { it != current } ?: return@enqueue
+        val after = current.revised(change(SetupRevision.of(current.setup))).takeIf { it != current } ?: return@enqueue
         commit(before = current, after = after)
     }
 
@@ -788,7 +794,7 @@ internal class DefaultPlaySession(
             },
             primary = story.primaryOf(writing = run != null),
             style = story.style,
-            model = drafting?.let { ModelLine(name = it.drafting.model.name, own = it.own) },
+            model = drafting?.let(::modelLineOf),
             cost = costOf(story),
             setup = SetupRevision.of(story.setup),
             confirmingLeave = confirmingLeave,
@@ -809,6 +815,21 @@ internal class DefaultPlaySession(
         const val HISTORY: Int = 100
     }
 }
+
+/** The writer as the settings show it: its name parted from its maker's, and the samplers it takes. */
+private fun modelLineOf(writer: StoryModel): ModelLine {
+    val (model, tuning) = writer.drafting
+    val maker = model.name.substringBefore(MAKER_SEPARATOR, missingDelimiterValue = "").takeIf(String::isNotBlank)
+    return ModelLine(
+        name = if (maker == null) model.name else model.name.substringAfter(MAKER_SEPARATOR),
+        own = writer.own,
+        maker = maker,
+        samplers = samplersOf(model, tuning),
+    )
+}
+
+/** How the catalog sets a maker before a model's name: "DeepSeek: DeepSeek V3". */
+private const val MAKER_SEPARATOR = ": "
 
 /** The line above the bar: what is being written, else what the last change left, while it still holds. */
 private fun statusOf(story: Story, run: Run?, aftermath: Aftermath?): Status? {
