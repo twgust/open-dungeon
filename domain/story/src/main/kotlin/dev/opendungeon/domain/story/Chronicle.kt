@@ -18,16 +18,27 @@ public data class Chronicle(
     val passages: List<Passage> = emptyList(),
 ) {
     /**
-     * The passages that still tell [beats] as they read now, in story order: none whose beats were taken out, and none
-     * read from words since changed, unless the player kept it as their own.
+     * The passages that still tell [beats] as they read now, in story order: none whose beats were taken out, none read
+     * from words since changed unless the player kept it as their own, and each beat told once.
+     *
+     * Where passages tell the same beat, one stands for it: the player's own words first, then an arc, then the passage
+     * that tells the most, then the first by id. The player's passages always stand, even over each other: their words
+     * are never set aside for a summary's.
      */
     public fun current(beats: List<Beat>): List<Passage> {
         val byId = beats.associateBy(Beat::id)
         val at = beats.withIndex().associate { (index, beat) -> beat.id to index }
+        val told = HashSet<BeatId>()
         return passages
             .filter { passage ->
-                val told = passage.beats.map { byId[it] ?: return@filter false }
-                passage.kept || passage.fingerprint == Passage.fingerprintOf(told)
+                val tells = passage.beats.map { byId[it] ?: return@filter false }
+                passage.kept || passage.fingerprint == Passage.fingerprintOf(tells)
+            }
+            .sortedWith(STANDING)
+            .filter { passage ->
+                (passage.kept || passage.beats.none(told::contains)).also { stands ->
+                    if (stands) told += passage.beats
+                }
             }
             .sortedBy { passage -> at.getValue(passage.beats.first()) }
     }
@@ -39,8 +50,9 @@ public data class Chronicle(
 
     /**
      * This chronicle with [put] in place of the passages with their ids, or added, and [remove] taken out; `null`, for
-     * no change at all, when a passage in [expected] is not held exactly as given. Passages are kept in the order
-     * written; [current] puts them in story order.
+     * no change at all, when a passage in [expected] is not held exactly as given, or when a passage put would tell a
+     * beat another passage still tells: an edit made on a chronicle since changed never tells a beat twice. Passages
+     * are kept in the order written; [current] puts them in story order.
      */
     public fun edited(put: List<Passage>, remove: List<PassageId>, expected: List<Passage>): Chronicle? {
         if (!passages.containsAll(expected)) return null
@@ -48,7 +60,24 @@ public data class Chronicle(
         val gone = remove.toSet()
         val kept = passages.filterNot { it.id in gone }.map { replaced[it.id] ?: it }
         val added = put.filter { new -> kept.none { it.id == new.id } }
-        return Chronicle(kept + added)
+        val after = Chronicle(kept + added)
+        return after.takeIf { put.none { new -> after.tellsTwice(new, before = passages.find { it.id == new.id }) } }
+    }
+
+    /** Whether [passage], [before] it changed, now tells a beat it did not tell then and another passage tells. */
+    private fun tellsTwice(passage: Passage, before: Passage?): Boolean {
+        val taken = passage.beats - before?.beats.orEmpty().toSet()
+        if (taken.isEmpty()) return false
+        val others = passages.filterNot { it.id == passage.id }.flatMapTo(HashSet(), Passage::beats)
+        return taken.any(others::contains)
+    }
+
+    private companion object {
+        /** Which passage stands for a beat that more than one tells, first to last. */
+        val STANDING: Comparator<Passage> = compareByDescending(Passage::kept)
+            .thenByDescending(Passage::arc)
+            .thenByDescending { it.beats.size }
+            .thenBy { it.id.value }
     }
 }
 

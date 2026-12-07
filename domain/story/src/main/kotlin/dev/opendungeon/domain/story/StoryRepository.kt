@@ -87,8 +87,9 @@ public interface StoryRepository {
     /**
      * Changes the story's chronicle in one go: [put] are written in place of the passages with their ids, or added, and
      * [remove] are taken out. Nothing is written, and it gives `false`, unless every passage in [expected] is still
-     * stored exactly as given, so a passage the player rewrote meanwhile is never folded or replaced unseen. Nothing is
-     * written for a story no longer stored.
+     * stored exactly as given, so a passage the player rewrote meanwhile is never folded or replaced unseen, and none
+     * if a passage put would tell a beat another stored passage tells, so an edit decided on an older chronicle never
+     * tells a beat twice: see [Chronicle.edited]. Nothing is written for a story no longer stored.
      */
     public suspend fun editChronicle(
         story: StoryId,

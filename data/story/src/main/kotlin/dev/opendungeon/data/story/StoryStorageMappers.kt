@@ -250,7 +250,7 @@ private fun chronicleOf(passages: List<PassageEntity>, beats: List<Beat>): Chron
     )
 }
 
-private fun PassageEntity.toPassage(): Passage? {
+internal fun PassageEntity.toPassage(): Passage? {
     val told = beats.distinct().map(::BeatId).takeIf { it.isNotEmpty() } ?: return null
     return Passage(
         id = PassageId(id),

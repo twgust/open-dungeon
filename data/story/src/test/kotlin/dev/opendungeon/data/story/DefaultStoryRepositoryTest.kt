@@ -323,6 +323,18 @@ class DefaultStoryRepositoryTest {
         }
 
     @Test
+    fun `a chronicle edit decided on passages since changed never tells a beat twice`() = runTest {
+        repository.begin(salt, from = DraftId("none"))
+        val first = salt.beats.first()
+        val stored = Passage(PassageId("stored"), listOf("It began."), listOf(first.id), "f")
+        val stale = Passage(PassageId("stale"), listOf("It began, again."), listOf(first.id), "f")
+
+        assertEquals(true, repository.editChronicle(salt.id, put = listOf(stored)).value())
+        assertEquals(false, repository.editChronicle(salt.id, put = listOf(stale)).value())
+        assertEquals(Chronicle(listOf(stored)), repository.story(salt.id).value()?.chronicle)
+    }
+
+    @Test
     fun `a story brought back keeps its chronicle`() = runTest {
         val told = salt.copy(
             chronicle = Chronicle(listOf(Passage(PassageId("p"), listOf("It began."), listOf(salt.beats[0].id), "f"))),
