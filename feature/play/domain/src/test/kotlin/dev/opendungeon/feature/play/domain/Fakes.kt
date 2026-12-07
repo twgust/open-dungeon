@@ -1,5 +1,6 @@
 package dev.opendungeon.feature.play.domain
 
+import dev.opendungeon.core.model.DataError
 import dev.opendungeon.core.model.ModelId
 import dev.opendungeon.core.model.Outcome
 import dev.opendungeon.core.model.StorageError
@@ -10,6 +11,7 @@ import dev.opendungeon.domain.drafting.DraftingModel
 import dev.opendungeon.domain.drafting.ResolveStoryModels
 import dev.opendungeon.domain.drafting.SentContext
 import dev.opendungeon.domain.drafting.StoryModel
+import dev.opendungeon.domain.drafting.TuneModel
 import dev.opendungeon.domain.drafting.WriteBeat
 import dev.opendungeon.domain.drafting.WritingProgress
 import dev.opendungeon.domain.drafting.chronicle.KeepChronicle
@@ -191,4 +193,16 @@ internal class ScriptedBeats : WriteBeat {
     /** Names what it was asked for: the beat after the story's last, by the model. */
     override fun context(story: Story, ask: BeatAsk, model: DraftingModel): SentContext =
         SentContext(instructions = null, text = "${story.beats.last().text} ($ask)", tokens = 1, budget = 8_000)
+}
+
+/** Keeps every tuning it is given, in [kept]; fails with [failure] while it is set. */
+internal class KeptTunings : TuneModel {
+    val kept = mutableListOf<Pair<ModelId, Tuning>>()
+    var failure: DataError? = null
+
+    override suspend fun invoke(model: ModelId, tuning: Tuning): Outcome<Unit, DataError> {
+        failure?.let { return Outcome.Failure(it) }
+        kept += model to tuning
+        return Outcome.Success(Unit)
+    }
 }

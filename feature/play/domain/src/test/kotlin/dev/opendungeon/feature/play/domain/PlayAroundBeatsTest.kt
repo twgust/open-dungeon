@@ -1,7 +1,9 @@
 package dev.opendungeon.feature.play.domain
 
 import dev.opendungeon.core.model.DataError
+import dev.opendungeon.core.model.DefaultParameters
 import dev.opendungeon.core.model.Outcome
+import dev.opendungeon.core.model.Tuning
 import dev.opendungeon.domain.assistant.EditResult
 import dev.opendungeon.domain.cover.Cover
 import dev.opendungeon.domain.cover.CoverFailure
@@ -10,8 +12,10 @@ import dev.opendungeon.domain.cover.testing.FakeCoverArtist
 import dev.opendungeon.domain.cover.testing.InMemoryCovers
 import dev.opendungeon.domain.drafting.BeatAsk
 import dev.opendungeon.domain.drafting.BeatLead
+import dev.opendungeon.domain.drafting.DraftingModel
 import dev.opendungeon.domain.drafting.StoryModel
 import dev.opendungeon.domain.drafting.ensemble.DefaultPlanTurn
+import dev.opendungeon.domain.openrouter.testing.aiModel
 import dev.opendungeon.domain.story.Beat
 import dev.opendungeon.domain.story.BeatId
 import dev.opendungeon.domain.story.Character
@@ -36,6 +40,7 @@ import java.math.BigDecimal
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.days
@@ -77,12 +82,61 @@ class PlayAroundBeatsTest {
     @Test
     fun `the story's writer is followed once it opens, and named with whose choice it is`() = test { session, _ ->
         assertEquals(listOf(salt.id), drafter.following)
-        assertEquals(ModelLine(storyteller.model.name, own = false), session.playing.model)
+        assertEquals(false, session.playing.model?.own)
+        assertEquals(storyteller.model.name, session.playing.model?.name)
 
         drafter.model.value = StoryModel(storyteller, own = true)
-        assertEquals(ModelLine(storyteller.model.name, own = true), session.playing.model)
+        assertEquals(true, session.playing.model?.own)
         drafter.model.value = null
         assertNull(session.playing.model)
+    }
+
+    @Test
+    fun `the writer is named apart from its maker, with the samplers it takes in a fixed order`() = test { session, _ ->
+        val deepSeek = aiModel(
+            "deepseek/v3",
+            name = "DeepSeek: DeepSeek V3",
+            parameters = listOf("top_k", "max_tokens", "temperature"),
+            defaults = DefaultParameters(temperature = 0.7),
+        )
+        drafter.model.value = StoryModel(DraftingModel(deepSeek, Tuning(topK = 200)), own = false)
+
+        val line = assertNotNull(session.playing.model)
+        assertEquals("DeepSeek V3", line.name)
+        assertEquals("DeepSeek", line.maker)
+        assertEquals(listOf(Sampler.Temperature, Sampler.TopK), line.samplers.map(SamplerLine::sampler))
+        val (temperature, topK) = line.samplers
+        assertNull(temperature.value)
+        assertEquals(0.7, temperature.shown, "unset sits at the model's own default")
+        assertEquals(200.0, topK.value)
+        assertTrue(topK.whole)
+        assertTrue(200.0 in topK.range, "a top-k of a few hundred is ordinary")
+    }
+
+    @Test
+    fun `a name without a maker is shown whole`() = test { session, _ ->
+        assertEquals(storyteller.model.name, session.playing.model?.name)
+        assertNull(session.playing.model?.maker)
+    }
+
+    @Test
+    fun `limits are set on their own, the rest of the setup as it is`() = test { session, repository ->
+        val limits = ContentLimits(desire = ContentLimits.Desire.AllTheWay, violence = ContentLimits.Violence.Offstage)
+        val before = repository.stored().setup
+
+        session.setLimits(limits)
+
+        val stored = repository.stored().setup
+        assertEquals(limits, stored.limits)
+        assertEquals(before.copy(limits = limits), stored)
+        assertEquals(limits, session.playing.setup.limits)
+    }
+
+    @Test
+    fun `limits are not set while a model writes`() = test { session, repository ->
+        session.advance()
+        session.setLimits(ContentLimits(desire = ContentLimits.Desire.AllTheWay))
+        assertEquals(ContentLimits(), repository.stored().setup.limits)
     }
 
     @Test

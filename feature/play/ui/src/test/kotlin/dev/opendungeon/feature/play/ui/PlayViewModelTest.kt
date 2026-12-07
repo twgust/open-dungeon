@@ -25,7 +25,9 @@ import dev.opendungeon.feature.play.domain.PlayFailure
 import dev.opendungeon.feature.play.domain.PlayOutcome
 import dev.opendungeon.feature.play.domain.PlaySession
 import dev.opendungeon.feature.play.domain.Refusal
+import dev.opendungeon.feature.play.domain.Sampler
 import dev.opendungeon.feature.play.domain.SummaryLine
+import dev.opendungeon.feature.play.domain.TuneStory
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -96,6 +98,8 @@ class PlayViewModelTest {
         override fun setStyle(style: StoryStyle) = record("setStyle(${style.length})")
 
         override fun reviseSetup(revision: SetupRevision) = record("reviseSetup(${revision.essentials})")
+
+        override fun setLimits(limits: ContentLimits) = record("setLimits(${limits.desire})")
 
         override fun repaintCover() = record("repaintCover")
 
@@ -186,6 +190,17 @@ class PlayViewModelTest {
 
     private val books = ChronicleBook.Factory { book }
 
+    /** Tunes as told, failing with [failure] while it is set. */
+    private val tunings = object : TuneStory {
+        val calls = mutableListOf<String>()
+        var failure: PlayFailure? = null
+
+        override suspend fun invoke(story: StoryId, sampler: Sampler, value: Double): PlayFailure? {
+            calls += "${story.value}: $sampler $value"
+            return failure
+        }
+    }
+
     /** One of each intent the screen sends, in an order a player could. */
     private val everyIntent = listOf(
         PlayIntent.Open(StoryId("salt")),
@@ -249,7 +264,7 @@ class PlayViewModelTest {
 
     @Test
     fun `each intent reaches its verb unchanged`() {
-        val viewModel = PlayViewModel(factory, assistants, books)
+        val viewModel = PlayViewModel(factory, assistants, books, tunings)
         assertEquals(emptyList(), session.calls, "nothing opens until the screen does")
 
         everyIntent.forEach(viewModel::onIntent)
@@ -259,7 +274,7 @@ class PlayViewModelTest {
 
     @Test
     fun `the chronicle's intents reach the book, and its state and failures come back`() = runTest {
-        val viewModel = PlayViewModel(factory, assistants, books)
+        val viewModel = PlayViewModel(factory, assistants, books, tunings)
         viewModel.effects.test {
             listOf(
                 PlayIntent.Open(StoryId("salt")),
@@ -283,7 +298,7 @@ class PlayViewModelTest {
 
     @Test
     fun `the assistant's intents reach it, and it changes the story through play`() {
-        val viewModel = PlayViewModel(factory, assistants, books)
+        val viewModel = PlayViewModel(factory, assistants, books, tunings)
         listOf(
             PlayIntent.Ask("Someone new"),
             PlayIntent.Approve(ProposalId(1)),
@@ -301,7 +316,7 @@ class PlayViewModelTest {
 
     @Test
     fun `the assistant's state reaches the screen beside play's`() {
-        val viewModel = PlayViewModel(factory, assistants, books)
+        val viewModel = PlayViewModel(factory, assistants, books, tunings)
         val helping = AssistantState(model = "Tooled", working = true)
         assistant.state.value = helping
         assertEquals(PlayUiState(Play.Opening, helping), viewModel.state.value)
@@ -309,7 +324,7 @@ class PlayViewModelTest {
 
     @Test
     fun `the session's state reaches the screen unchanged`() {
-        val viewModel = PlayViewModel(factory, assistants, books)
+        val viewModel = PlayViewModel(factory, assistants, books, tunings)
         assertEquals(PlayUiState(Play.Opening), viewModel.state.value)
 
         session.state.value = Play.Missing
@@ -319,7 +334,7 @@ class PlayViewModelTest {
 
     @Test
     fun `outcomes become effects carrying them`() = runTest {
-        val viewModel = PlayViewModel(factory, assistants, books)
+        val viewModel = PlayViewModel(factory, assistants, books, tunings)
         val failure = PlayFailure.Storage(StorageError.Full)
 
         viewModel.effects.test {
@@ -333,18 +348,37 @@ class PlayViewModelTest {
     }
 
     @Test
-    fun `revising the setup and painting the cover anew reach their verbs`() {
-        val viewModel = PlayViewModel(factory, assistants, books)
+    fun `a tuning goes to the open story's writer, and only a failure comes back`() = runTest {
+        val viewModel = PlayViewModel(factory, assistants, books, tunings)
+        viewModel.effects.test {
+            viewModel.onIntent(PlayIntent.Tune(Sampler.TopK, 200.0))
+            viewModel.onIntent(PlayIntent.Open(StoryId("salt")))
+            viewModel.onIntent(PlayIntent.Tune(Sampler.TopK, 200.0))
+            tunings.failure = PlayFailure.Storage(StorageError.Full)
+            viewModel.onIntent(PlayIntent.Tune(Sampler.Temperature, 0.7))
+
+            assertEquals(PlayEffect.ShowFailure(PlayFailure.Storage(StorageError.Full)), awaitItem())
+            assertEquals(listOf("salt: TopK 200.0", "salt: Temperature 0.7"), tunings.calls)
+        }
+    }
+
+    @Test
+    fun `revising the setup, setting limits and painting the cover anew reach their verbs`() {
+        val viewModel = PlayViewModel(factory, assistants, books, tunings)
 
         viewModel.onIntent(PlayIntent.ReviseSetup(SetupRevision("", "Salt.", ContentLimits())))
+        viewModel.onIntent(PlayIntent.SetLimits(ContentLimits(desire = ContentLimits.Desire.AllTheWay)))
         viewModel.onIntent(PlayIntent.RepaintCover)
 
-        assertEquals(listOf("reviseSetup(Salt.)", "repaintCover"), session.calls)
+        assertEquals(
+            listOf("reviseSetup(Salt.)", "setLimits(AllTheWay)", "repaintCover"),
+            session.calls,
+        )
     }
 
     @Test
     fun `asking for another model opens the models, and asks the session nothing`() = runTest {
-        val viewModel = PlayViewModel(factory, assistants, books)
+        val viewModel = PlayViewModel(factory, assistants, books, tunings)
 
         viewModel.effects.test {
             viewModel.onIntent(PlayIntent.ChooseModel)

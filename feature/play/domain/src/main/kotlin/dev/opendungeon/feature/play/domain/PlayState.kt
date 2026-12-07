@@ -99,8 +99,17 @@ public data class PlayBeat(
     }
 }
 
-/** The model that writes the story by [name]; [own] when the player chose it for this story alone. */
-public data class ModelLine(val name: String, val own: Boolean)
+/**
+ * The model that writes the story by [name], with its [maker] when the catalog names one ("DeepSeek: DeepSeek V3");
+ * [own] when the player chose it for this story alone. [samplers] are the sampling parameters it takes that the
+ * settings offer, tuned for the model wherever it writes.
+ */
+public data class ModelLine(
+    val name: String,
+    val own: Boolean,
+    val maker: String? = null,
+    val samplers: List<SamplerLine> = emptyList(),
+)
 
 /**
  * What writing cost, in USD: [lastBeat] for every version of the last beat, `null` when the player wrote it or

@@ -5,6 +5,7 @@ import dev.opendungeon.domain.assistant.ProposalId
 import dev.opendungeon.domain.drafting.BeatLead
 import dev.opendungeon.domain.story.BeatId
 import dev.opendungeon.domain.story.CharacterId
+import dev.opendungeon.domain.story.ContentLimits
 import dev.opendungeon.domain.story.PassageId
 import dev.opendungeon.domain.story.SetupRevision
 import dev.opendungeon.domain.story.StoryId
@@ -15,6 +16,7 @@ import dev.opendungeon.feature.play.domain.LeaveAnswer
 import dev.opendungeon.feature.play.domain.Play
 import dev.opendungeon.feature.play.domain.PlayFailure
 import dev.opendungeon.feature.play.domain.Refusal
+import dev.opendungeon.feature.play.domain.Sampler
 
 /** What the play screen renders: the session's own state and the assistant's beside it, both already decided. */
 data class PlayUiState(
@@ -68,6 +70,12 @@ sealed interface PlayIntent {
 
     /** Every beat from now on is written in [style]. */
     data class SetStyle(val style: StoryStyle) : PlayIntent
+
+    /** Every beat from now on is written within [limits]. */
+    data class SetLimits(val limits: ContentLimits) : PlayIntent
+
+    /** The model that writes is tuned with [sampler] let go at [value]. */
+    data class Tune(val sampler: Sampler, val value: Double) : PlayIntent
 
     /** Every beat from now on is written under the setup as [revision] has it. */
     data class ReviseSetup(val revision: SetupRevision) : PlayIntent
