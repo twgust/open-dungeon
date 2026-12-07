@@ -68,6 +68,7 @@ class EnsemblePlayTest {
                 DefaultStoryCover(InMemoryCovers(), FakeCoverArtist()),
                 plans,
                 IdleChronicle,
+                KeptTunings(),
                 moveGap = Duration.ZERO,
             )
             session.start(told.id)

@@ -70,6 +70,8 @@ class PlayViewModel(
         PlayIntent.Stop -> session.stop()
         is PlayIntent.SetStyle -> session.setStyle(intent.style)
         is PlayIntent.ReviseSetup -> session.reviseSetup(intent.revision)
+        is PlayIntent.SetLimits -> session.setLimits(intent.limits)
+        is PlayIntent.Tune -> session.tune(intent.sampler, intent.value)
         PlayIntent.RepaintCover -> session.repaintCover()
         is PlayIntent.RewritePassage -> rewrite(intent)
         PlayIntent.Undo -> session.undo()

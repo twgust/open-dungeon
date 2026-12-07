@@ -60,6 +60,7 @@ class DefaultPlaySessionTest {
                 DefaultStoryCover(covers, artist),
                 DefaultPlanTurn { 0 },
                 IdleChronicle,
+                KeptTunings(),
             )
         if (open != null) session.start(open)
         block(session, repository)
@@ -599,6 +600,7 @@ class DefaultPlaySessionTest {
             DefaultStoryCover(covers, artist),
             DefaultPlanTurn { 0 },
             IdleChronicle,
+            KeptTunings(),
         )
         session.start(salt.id)
         session.typeTurn("I wait.")

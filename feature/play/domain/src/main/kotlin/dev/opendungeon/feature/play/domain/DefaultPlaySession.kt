@@ -1,5 +1,6 @@
 package dev.opendungeon.feature.play.domain
 
+import dev.opendungeon.core.model.DataError
 import dev.opendungeon.core.model.Outcome
 import dev.opendungeon.core.model.StorageError
 import dev.opendungeon.domain.assistant.EditResult
@@ -10,6 +11,7 @@ import dev.opendungeon.domain.drafting.DraftingModel
 import dev.opendungeon.domain.drafting.ResolveStoryModels
 import dev.opendungeon.domain.drafting.SentContext
 import dev.opendungeon.domain.drafting.StoryModel
+import dev.opendungeon.domain.drafting.TuneModel
 import dev.opendungeon.domain.drafting.WriteBeat
 import dev.opendungeon.domain.drafting.WritingProgress
 import dev.opendungeon.domain.drafting.chronicle.KeepChronicle
@@ -21,6 +23,7 @@ import dev.opendungeon.domain.story.Character
 import dev.opendungeon.domain.story.CharacterId
 import dev.opendungeon.domain.story.Chronicle
 import dev.opendungeon.domain.story.Composer
+import dev.opendungeon.domain.story.ContentLimits
 import dev.opendungeon.domain.story.Cue
 import dev.opendungeon.domain.story.IdGenerator
 import dev.opendungeon.domain.story.LoreCard
@@ -85,6 +88,7 @@ internal class DefaultPlaySession(
     private val covers: StoryCover,
     private val planTurn: PlanTurn,
     private val keepChronicle: KeepChronicle,
+    private val tuneModel: TuneModel,
     private val typingSettles: Duration = TYPING_SETTLES,
     private val moveGap: Duration = MOVE_GAP,
 ) : PlaySession {
@@ -353,6 +357,25 @@ internal class DefaultPlaySession(
         val current = idle() ?: return@enqueue
         val after = current.revised(revision).takeIf { it != current } ?: return@enqueue
         commit(before = current, after = after)
+    }
+
+    override fun setLimits(limits: ContentLimits) = enqueue {
+        val current = idle() ?: return@enqueue
+        val revision = SetupRevision.of(current.setup).copy(limits = limits)
+        val after = current.revised(revision).takeIf { it != current } ?: return@enqueue
+        commit(before = current, after = after)
+    }
+
+    override fun tune(sampler: Sampler, value: Double) = enqueue {
+        idle() ?: return@enqueue
+        val writer = drafting?.drafting ?: return@enqueue
+        val line = samplersOf(writer.model, writer.tuning).find { it.sampler == sampler } ?: return@enqueue
+        val tuning = line.tuned(writer.tuning, value).takeIf { it != writer.tuning } ?: return@enqueue
+        // The writer is followed, so a kept tuning comes back through it and shows from there.
+        when (val kept = tuneModel(writer.model.id, tuning)) {
+            is Outcome.Success -> Unit
+            is Outcome.Failure -> report(kept.error.asPlayFailure())
+        }
     }
 
     override suspend fun reviseSetup(before: SetupRevision, after: SetupRevision): EditResult = answer {
@@ -788,7 +811,7 @@ internal class DefaultPlaySession(
             },
             primary = story.primaryOf(writing = run != null),
             style = story.style,
-            model = drafting?.let { ModelLine(name = it.drafting.model.name, own = it.own) },
+            model = drafting?.let(::modelLineOf),
             cost = costOf(story),
             setup = SetupRevision.of(story.setup),
             confirmingLeave = confirmingLeave,
@@ -808,6 +831,27 @@ internal class DefaultPlaySession(
         /** How many changes can be taken back, one by one: a long evening's worth. */
         const val HISTORY: Int = 100
     }
+}
+
+/** The writer as the settings show it: its name parted from its maker's, and the samplers it takes. */
+private fun modelLineOf(writer: StoryModel): ModelLine {
+    val (model, tuning) = writer.drafting
+    val maker = model.name.substringBefore(MAKER_SEPARATOR, missingDelimiterValue = "").takeIf(String::isNotBlank)
+    return ModelLine(
+        name = if (maker == null) model.name else model.name.substringAfter(MAKER_SEPARATOR),
+        own = writer.own,
+        maker = maker,
+        samplers = samplersOf(model, tuning),
+    )
+}
+
+/** How the catalog sets a maker before a model's name: "DeepSeek: DeepSeek V3". */
+private const val MAKER_SEPARATOR = ": "
+
+/** Tunings are only ever stored on the device, so any other failure is one no rule expects. */
+private fun DataError.asPlayFailure(): PlayFailure = when (this) {
+    is DataError.Storage -> PlayFailure.Storage(error)
+    else -> PlayFailure.Unexpected(IllegalStateException("A tuning failed to keep: $this"))
 }
 
 /** The line above the bar: what is being written, else what the last change left, while it still holds. */
@@ -887,7 +931,8 @@ public class DefaultPlaySessionFactory(
     private val covers: StoryCover,
     private val planTurn: PlanTurn,
     private val keepChronicle: KeepChronicle,
+    private val tuneModel: TuneModel,
 ) : PlaySession.Factory {
     override fun create(scope: CoroutineScope): PlaySession =
-        DefaultPlaySession(scope, repository, writeBeat, ids, models, covers, planTurn, keepChronicle)
+        DefaultPlaySession(scope, repository, writeBeat, ids, models, covers, planTurn, keepChronicle, tuneModel)
 }

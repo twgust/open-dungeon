@@ -24,6 +24,7 @@ import dev.opendungeon.feature.play.domain.PlayFailure
 import dev.opendungeon.feature.play.domain.PlayOutcome
 import dev.opendungeon.feature.play.domain.PlaySession
 import dev.opendungeon.feature.play.domain.Refusal
+import dev.opendungeon.feature.play.domain.Sampler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -94,6 +95,10 @@ class PlayViewModelTest {
         override fun setStyle(style: StoryStyle) = record("setStyle(${style.length})")
 
         override fun reviseSetup(revision: SetupRevision) = record("reviseSetup(${revision.essentials})")
+
+        override fun setLimits(limits: ContentLimits) = record("setLimits(${limits.desire})")
+
+        override fun tune(sampler: Sampler, value: Double) = record("tune($sampler, $value)")
 
         override fun repaintCover() = record("repaintCover")
 
@@ -305,13 +310,18 @@ class PlayViewModelTest {
     }
 
     @Test
-    fun `revising the setup and painting the cover anew reach their verbs`() {
+    fun `revising the setup, setting limits, tuning and painting the cover anew reach their verbs`() {
         val viewModel = PlayViewModel(factory, assistants, rewrites)
 
         viewModel.onIntent(PlayIntent.ReviseSetup(SetupRevision("", "Salt.", ContentLimits())))
+        viewModel.onIntent(PlayIntent.SetLimits(ContentLimits(desire = ContentLimits.Desire.AllTheWay)))
+        viewModel.onIntent(PlayIntent.Tune(Sampler.TopK, 200.0))
         viewModel.onIntent(PlayIntent.RepaintCover)
 
-        assertEquals(listOf("reviseSetup(Salt.)", "repaintCover"), session.calls)
+        assertEquals(
+            listOf("reviseSetup(Salt.)", "setLimits(AllTheWay)", "tune(TopK, 200.0)", "repaintCover"),
+            session.calls,
+        )
     }
 
     @Test

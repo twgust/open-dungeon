@@ -1,7 +1,11 @@
 package dev.opendungeon.feature.play.domain
 
+import app.cash.turbine.test
 import dev.opendungeon.core.model.DataError
+import dev.opendungeon.core.model.DefaultParameters
 import dev.opendungeon.core.model.Outcome
+import dev.opendungeon.core.model.StorageError
+import dev.opendungeon.core.model.Tuning
 import dev.opendungeon.domain.assistant.EditResult
 import dev.opendungeon.domain.cover.Cover
 import dev.opendungeon.domain.cover.CoverFailure
@@ -10,8 +14,10 @@ import dev.opendungeon.domain.cover.testing.FakeCoverArtist
 import dev.opendungeon.domain.cover.testing.InMemoryCovers
 import dev.opendungeon.domain.drafting.BeatAsk
 import dev.opendungeon.domain.drafting.BeatLead
+import dev.opendungeon.domain.drafting.DraftingModel
 import dev.opendungeon.domain.drafting.StoryModel
 import dev.opendungeon.domain.drafting.ensemble.DefaultPlanTurn
+import dev.opendungeon.domain.openrouter.testing.aiModel
 import dev.opendungeon.domain.story.Beat
 import dev.opendungeon.domain.story.BeatId
 import dev.opendungeon.domain.story.Character
@@ -36,10 +42,14 @@ import java.math.BigDecimal
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Instant
+
+/** A model that takes temperature and top-k, but not top-p. */
+private val sampled = aiModel("acme/sampled", parameters = listOf("temperature", "top_k"))
 
 /**
  * Play around the beats: the model that writes, what writing costs, revising the setup, and whom a line was said to.
@@ -51,6 +61,7 @@ class PlayAroundBeatsTest {
     private val drafter = FakeDrafter()
     private val covers = InMemoryCovers()
     private val artist = FakeCoverArtist()
+    private val tuner = KeptTunings()
 
     private fun test(
         story: Story = salt,
@@ -68,6 +79,7 @@ class PlayAroundBeatsTest {
                 DefaultStoryCover(covers, artist),
                 DefaultPlanTurn { 0 },
                 IdleChronicle,
+                tuner,
             )
         if (open != null) session.start(open)
         block(session, repository)
@@ -78,12 +90,115 @@ class PlayAroundBeatsTest {
     @Test
     fun `the story's writer is followed once it opens, and named with whose choice it is`() = test { session, _ ->
         assertEquals(listOf(salt.id), drafter.following)
-        assertEquals(ModelLine(storyteller.model.name, own = false), session.playing.model)
+        assertEquals(false, session.playing.model?.own)
+        assertEquals(storyteller.model.name, session.playing.model?.name)
 
         drafter.model.value = StoryModel(storyteller, own = true)
-        assertEquals(ModelLine(storyteller.model.name, own = true), session.playing.model)
+        assertEquals(true, session.playing.model?.own)
         drafter.model.value = null
         assertNull(session.playing.model)
+    }
+
+    @Test
+    fun `the writer is named apart from its maker, with the samplers it takes in a fixed order`() = test { session, _ ->
+        val deepSeek = aiModel(
+            "deepseek/v3",
+            name = "DeepSeek: DeepSeek V3",
+            parameters = listOf("top_k", "max_tokens", "temperature"),
+            defaults = DefaultParameters(temperature = 0.7),
+        )
+        drafter.model.value = StoryModel(DraftingModel(deepSeek, Tuning(topK = 200)), own = false)
+
+        val line = assertNotNull(session.playing.model)
+        assertEquals("DeepSeek V3", line.name)
+        assertEquals("DeepSeek", line.maker)
+        assertEquals(listOf(Sampler.Temperature, Sampler.TopK), line.samplers.map(SamplerLine::sampler))
+        val (temperature, topK) = line.samplers
+        assertNull(temperature.value)
+        assertEquals(0.7, temperature.shown, "unset sits at the model's own default")
+        assertEquals(200.0, topK.value)
+        assertTrue(topK.whole)
+        assertTrue(200.0 in topK.range, "a top-k of a few hundred is ordinary")
+    }
+
+    @Test
+    fun `a name without a maker is shown whole`() = test { session, _ ->
+        assertEquals(storyteller.model.name, session.playing.model?.name)
+        assertNull(session.playing.model?.maker)
+    }
+
+    @Test
+    fun `tuning keeps the writer's tuning rounded to what the sampler takes`() = test { session, _ ->
+        drafter.model.value = StoryModel(DraftingModel(sampled, Tuning(topP = 0.9)), own = true)
+
+        session.tune(Sampler.Temperature, 1.234)
+        session.tune(Sampler.TopK, 199.6)
+
+        assertEquals(
+            listOf(sampled.id to Tuning(temperature = 1.23, topP = 0.9), sampled.id to Tuning(topP = 0.9, topK = 200)),
+            tuner.kept,
+        )
+    }
+
+    @Test
+    fun `a sampler let go beside where it sits unset is unset again`() = test { session, _ ->
+        drafter.model.value = StoryModel(DraftingModel(sampled, Tuning(temperature = 1.5, topK = 40)), own = false)
+
+        session.tune(Sampler.Temperature, 1.02)
+        session.tune(Sampler.TopK, 0.0)
+
+        assertEquals(listOf(Tuning(topK = 40), Tuning(temperature = 1.5)), tuner.kept.map { it.second })
+    }
+
+    @Test
+    fun `a sampler the writer does not take, or a value already kept, changes nothing`() = test { session, _ ->
+        drafter.model.value = StoryModel(DraftingModel(sampled, Tuning(temperature = 0.8)), own = false)
+
+        session.tune(Sampler.TopP, 0.5)
+        session.tune(Sampler.Temperature, 0.8)
+
+        assertEquals(emptyList(), tuner.kept)
+    }
+
+    @Test
+    fun `nothing is tuned while a model writes`() = test { session, _ ->
+        drafter.model.value = StoryModel(DraftingModel(sampled, Tuning.Untouched), own = false)
+        session.advance()
+
+        session.tune(Sampler.Temperature, 0.4)
+
+        assertEquals(emptyList(), tuner.kept)
+    }
+
+    @Test
+    fun `a tuning that cannot be kept says so`() = test { session, _ ->
+        drafter.model.value = StoryModel(DraftingModel(sampled, Tuning.Untouched), own = false)
+        tuner.failure = DataError.Storage(StorageError.Full)
+
+        session.outcomes.test {
+            session.tune(Sampler.Temperature, 0.4)
+            assertEquals(PlayOutcome.Failed(PlayFailure.Storage(StorageError.Full)), awaitItem())
+        }
+    }
+
+    @Test
+    fun `limits are set on their own, the rest of the setup as it is`() = test { session, repository ->
+        val limits = ContentLimits(desire = ContentLimits.Desire.AllTheWay, violence = ContentLimits.Violence.Offstage)
+        val before = repository.stored().setup
+
+        session.setLimits(limits)
+
+        val stored = repository.stored().setup
+        assertEquals(limits, stored.limits)
+        assertEquals(before.copy(limits = limits), stored)
+        assertEquals(limits, session.playing.setup.limits)
+    }
+
+    @Test
+    fun `limits are not set while a model writes`() = test { session, repository ->
+        session.advance()
+        session.setLimits(ContentLimits(desire = ContentLimits.Desire.AllTheWay))
+        assertEquals(ContentLimits(), repository.stored().setup.limits)
     }
 
     @Test

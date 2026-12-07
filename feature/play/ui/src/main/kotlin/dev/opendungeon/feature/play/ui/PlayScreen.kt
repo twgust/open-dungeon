@@ -63,9 +63,7 @@ import dev.opendungeon.core.designsystem.component.PaperSheet
 import dev.opendungeon.core.designsystem.component.SheetButton
 import dev.opendungeon.core.ui.CollectEffects
 import dev.opendungeon.domain.assistant.AssistantState
-import dev.opendungeon.domain.story.ContentLimits
 import dev.opendungeon.domain.story.StoryId
-import dev.opendungeon.domain.story.StoryStyle
 import dev.opendungeon.feature.play.domain.ComposerState
 import dev.opendungeon.feature.play.domain.LeaveAnswer
 import dev.opendungeon.feature.play.domain.Play
@@ -231,14 +229,13 @@ private fun MenuSheet(
             limits = playing.setup.limits,
             model = playing.model,
             cover = playing.cover,
+            onStyle = { onIntent(PlayIntent.SetStyle(it)) },
+            onLimits = { onIntent(PlayIntent.SetLimits(it)) },
+            onTune = { sampler, value -> onIntent(PlayIntent.Tune(sampler, value)) },
             onRepaint = { onIntent(PlayIntent.RepaintCover) },
             onPainter = {
                 onClose()
                 onIntent(PlayIntent.ChooseCoverModel)
-            },
-            onKeep = { style, limits ->
-                onClose()
-                keepSettings(playing, style, limits, onIntent)
             },
             onModel = {
                 onClose()
@@ -247,12 +244,6 @@ private fun MenuSheet(
             onDismiss = onClose,
         )
     }
-}
-
-/** Keeps what the settings sheet chose: the style, and what may be shown when that changed. */
-private fun keepSettings(playing: PlayState, style: StoryStyle, limits: ContentLimits, onIntent: (PlayIntent) -> Unit) {
-    onIntent(PlayIntent.SetStyle(style))
-    if (limits != playing.setup.limits) onIntent(PlayIntent.ReviseSetup(playing.setup.copy(limits = limits)))
 }
 
 /**
