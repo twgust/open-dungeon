@@ -35,4 +35,6 @@ public data class BeatEntity(
     @ColumnInfo(defaultValue = "NULL") val tellings: List<TellingColumns>? = null,
     /** What the beat is in a story told by its cast: whose move, who perceived it; `null` for any other beat. */
     @ColumnInfo(defaultValue = "NULL") val cue: CueColumns? = null,
+    /** The player's direction the beat was written under; `null` for none. */
+    @ColumnInfo(defaultValue = "NULL") val guide: String? = null,
 )

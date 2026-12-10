@@ -493,10 +493,14 @@ internal class DefaultPlaySession(
         startWriting(ask, from = from, shown = shown, rest = moves.drop(1))
     }
 
-    /** The last beat again, for [reason] when the player gave one, with their direction. */
+    /**
+     * The last beat again, for [reason] when the player gave one, with their direction: a new one if they gave it,
+     * else the one the beat was written under.
+     */
     private suspend fun again(current: Story, reason: String?) {
         val shown = current.copy(guide = null).withComposer(null)
-        startWriting(BeatAsk.Again(guide = current.guide, reason = reason, lead = lead), from = current, shown = shown)
+        val guide = current.guide ?: current.beats.last().guide
+        startWriting(BeatAsk.Again(guide = guide, reason = reason, lead = lead), from = current, shown = shown)
     }
 
     private suspend fun saveEdit(current: Story, edit: Composer.Edit) {
@@ -883,13 +887,16 @@ private sealed interface Aftermath {
     data class Failed(val ask: BeatAsk, val error: DraftingError, val rest: List<Cue> = emptyList()) : Aftermath
 }
 
-/** The story with what a model wrote for [ask]: a new beat after the last, or the last beat written again. */
+/**
+ * The story with what a model wrote for [ask]: a new beat after the last, or the last beat written again. Either keeps
+ * the direction it was written under.
+ */
 private fun Story.withBeat(ask: BeatAsk, text: String, cost: BigDecimal?, ids: IdGenerator): Story = when (ask) {
     is BeatAsk.Next -> copy(
-        beats =
-            beats + Beat(BeatId(ids.next()), Beat.Kind.Narration, text, cost = cost, cue = ask.cue),
+        beats = beats +
+            Beat(BeatId(ids.next()), Beat.Kind.Narration, text, cost = cost, cue = ask.cue, guide = ask.guide),
     )
-    is BeatAsk.Again -> copy(beats = beats.dropLast(1) + beats.last().rewritten(text, cost))
+    is BeatAsk.Again -> copy(beats = beats.dropLast(1) + beats.last().rewritten(text, cost).copy(guide = ask.guide))
 }
 
 @Inject

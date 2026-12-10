@@ -52,7 +52,7 @@ import dev.opendungeon.core.database.sync.SyncMarkEntity
         PresetEntity::class,
         PassageEntity::class,
     ],
-    version = 15,
+    version = 16,
     exportSchema = true,
     autoMigrations = [
         // 2 adds the model catalog, the chosen model and tunings: new tables only.
@@ -92,6 +92,9 @@ import dev.opendungeon.core.database.sync.SyncMarkEntity
         // 15 adds each story's chronicle as a new table, so every story arrives with none, read from its beats once
         // it is played again.
         AutoMigration(from = 14, to = 15),
+        // 16 keeps the player's direction with the beat written under it: one nullable column, so every earlier beat
+        // reads as written without one.
+        AutoMigration(from = 15, to = 16),
     ],
 )
 @TypeConverters(StorageConverters::class)

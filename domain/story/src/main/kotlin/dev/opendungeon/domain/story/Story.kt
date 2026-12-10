@@ -12,7 +12,7 @@ public data class Story(
     val setup: StorySetup,
     /** Oldest first. A story always has at least one beat: it begins with its opening. */
     val beats: List<Beat>,
-    /** The player's direction for the next beat a model writes. Used once, then cleared. */
+    /** The player's direction for the next beat a model writes. Cleared once it is written: the beat keeps it. */
     val guide: String? = null,
     val unsent: Unsent = Unsent(),
     /**
@@ -175,6 +175,11 @@ public data class Beat(
     val tellings: List<Telling> = emptyList(),
     /** What the beat is in a story told by its cast: whose move, who perceived it; `null` for any other beat. */
     val cue: Cue? = null,
+    /**
+     * The player's direction this beat was written under, if any, never part of the story. It stays with the beat, so
+     * every later request still sends it where the player gave it, as a note the player typed into the story would be.
+     */
+    val guide: String? = null,
 ) {
     init {
         require(takes.isEmpty() || (text in takes && takes.toSet().size == takes.size)) {
