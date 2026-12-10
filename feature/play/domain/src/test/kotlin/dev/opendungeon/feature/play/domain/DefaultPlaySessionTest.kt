@@ -344,7 +344,7 @@ class DefaultPlaySessionTest {
     // Guide
 
     @Test
-    fun `sending a guide writes the next beat with it at once, then clears it`() = test { session, repository ->
+    fun `sending a guide writes the next beat with it at once, and the beat keeps it`() = test { session, repository ->
         session.openGuide()
         assertEquals(Primary.Submit(SubmitAction.SendGuide, enabled = false), session.playing.primary)
         session.typeNote(" Maren lies. ")
@@ -356,6 +356,20 @@ class DefaultPlaySessionTest {
         assertNull(session.playing.guide)
         beats.last.written("Forty coins, not thirty.")
         assertNull(repository.stored().guide)
+        assertEquals("Maren lies.", repository.stored().beats.last().guide)
+    }
+
+    @Test
+    fun `writing a guided beat again keeps its guide`() = test { session, repository ->
+        session.openGuide()
+        session.typeNote("Maren lies.")
+        session.submit()
+        beats.last.written("Forty coins, not thirty.")
+
+        session.retry()
+        assertEquals(BeatAsk.Again(guide = "Maren lies.", reason = null), beats.last.ask)
+        beats.last.written("Fifty, and not a coin less.")
+        assertEquals("Maren lies.", repository.stored().beats.last().guide)
     }
 
     @Test

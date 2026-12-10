@@ -125,7 +125,7 @@ class DefaultStoryRepositoryTest {
     }
 
     @Test
-    fun `a story its cast tells keeps its staging, each move's cue and the scene set for the next turn`() = runTest {
+    fun `a story its cast tells keeps its staging, each move's cue and guide, and the next turn's scene`() = runTest {
         repository.begin(salt, from = DraftId("none"))
         val ilse = CharacterId("ilse")
         val played = salt.copy(
@@ -135,6 +135,7 @@ class DefaultStoryRepositoryTest {
                     BeatId("b5"),
                     Beat.Kind.Narration,
                     "You trip.",
+                    guide = "Make it hurt.",
                     cue = Cue(
                         Actor.Narrator,
                         Act.Outcome,

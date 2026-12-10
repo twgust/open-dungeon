@@ -110,6 +110,7 @@ class JsonArchiveCodecTest {
                 "Ilse shrugs.",
                 takes = listOf("Ilse lies.", "Ilse shrugs."),
                 cost = BigDecimal("0.0012"),
+                guide = "Ilse is hiding something.",
                 cue = Cue(
                     Actor.Narrator,
                     Act.Outcome,
