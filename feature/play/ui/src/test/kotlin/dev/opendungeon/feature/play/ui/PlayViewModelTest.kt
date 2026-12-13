@@ -179,6 +179,10 @@ class PlayViewModelTest {
             calls += "add($text)"
         }
 
+        override fun capture() {
+            calls += "capture"
+        }
+
         override fun resummarize() {
             calls += "resummarize"
         }
@@ -280,6 +284,7 @@ class PlayViewModelTest {
                 PlayIntent.Open(StoryId("salt")),
                 PlayIntent.RewritePassage(PassageId("p"), "Named Slippa."),
                 PlayIntent.AddToChronicle("Slippa ran."),
+                PlayIntent.Capture,
                 PlayIntent.Resummarize,
                 PlayIntent.Condense,
             ).forEach(viewModel::onIntent)
@@ -291,7 +296,7 @@ class PlayViewModelTest {
             assertEquals(busy, viewModel.state.value.chronicle)
         }
         assertEquals(
-            listOf("open(salt)", "rewrite(p, Named Slippa.)", "add(Slippa ran.)", "resummarize", "condense"),
+            listOf("open(salt)", "rewrite(p, Named Slippa.)", "add(Slippa ran.)", "capture", "resummarize", "condense"),
             book.calls,
         )
     }

@@ -65,6 +65,7 @@
     <string name="play_story">Story</string>
     <string name="play_so_far">So far</string>
     <string name="play_so_far_add">Add a line</string>
+    <string name="play_so_far_capture">Keep what just happened</string>
     <string name="play_so_far_resummarize">Summarize again</string>
     <string name="play_so_far_condense">Condense</string>
     <string name="play_style_summary">Summary</string>

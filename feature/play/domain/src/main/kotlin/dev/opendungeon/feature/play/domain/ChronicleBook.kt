@@ -2,13 +2,14 @@ package dev.opendungeon.feature.play.domain
 
 import dev.opendungeon.core.model.Outcome
 import dev.opendungeon.core.model.StorageError
+import dev.opendungeon.domain.drafting.chronicle.CaptureEvent
 import dev.opendungeon.domain.drafting.chronicle.ChronicleError
 import dev.opendungeon.domain.drafting.chronicle.CondenseChronicle
 import dev.opendungeon.domain.drafting.chronicle.KeepChronicle
 import dev.opendungeon.domain.drafting.chronicle.ResolveSummaryModel
+import dev.opendungeon.domain.drafting.chronicle.ResummarizeChronicle
 import dev.opendungeon.domain.story.AddToChronicle
 import dev.opendungeon.domain.story.PassageId
-import dev.opendungeon.domain.story.ResummarizeChronicle
 import dev.opendungeon.domain.story.RewritePassage
 import dev.opendungeon.domain.story.StoryId
 import dev.zacsweers.metro.AppScope
@@ -44,6 +45,12 @@ public interface ChronicleBook {
     /** Adds [text] after the newest lines, as the player's own. */
     public fun add(text: String)
 
+    /**
+     * Reads what just happened into a line, the player having seen something significant. The chronicle is never
+     * written but when asked: this is how it grows. Ignored while busy.
+     */
+    public fun capture()
+
     /** Summarizes the story again from the start, keeping the player's own lines. Ignored while busy. */
     public fun resummarize()
 
@@ -56,7 +63,7 @@ public interface ChronicleBook {
 }
 
 public data class ChronicleState(
-    /** The chronicle is being written: read, folded or condensed. Asking for more meanwhile is ignored. */
+    /** The chronicle is being written: captured, summarized again or condensed. Asking for more meanwhile is ignored. */
     val busy: Boolean = false,
     /** The model that keeps it, once known; `null` while none can. */
     val model: SummaryLine? = null,
@@ -71,18 +78,16 @@ internal class DefaultChronicleBook(
     private val models: ResolveSummaryModel,
     private val rewritePassage: RewritePassage,
     private val addToChronicle: AddToChronicle,
+    private val captureEvent: CaptureEvent,
     private val resummarizeChronicle: ResummarizeChronicle,
     private val condenseChronicle: CondenseChronicle,
 ) : ChronicleBook {
 
-    private val keeping = MutableStateFlow(false)
-    private val condensing = MutableStateFlow(false)
+    private val writing = MutableStateFlow(false)
     private val model = MutableStateFlow<SummaryLine?>(null)
 
     override val state: StateFlow<ChronicleState> =
-        combine(keeping, condensing, model) { keeping, condensing, model ->
-            ChronicleState(keeping || condensing, model)
-        }
+        combine(writing, model) { writing, model -> ChronicleState(writing, model) }
             .stateIn(scope, SharingStarted.Eagerly, ChronicleState())
 
     private val failureChannel = Channel<PlayFailure>(Channel.BUFFERED)
@@ -94,10 +99,7 @@ internal class DefaultChronicleBook(
         if (this.story != null) return
         this.story = story
         // Kept beside play and never in its way: a bug in it is said, and play goes on.
-        scope.launch {
-            reportingBugs(::reportBug) { keepChronicle(story) { keeping.value = it } }
-            keeping.value = false
-        }
+        scope.launch { reportingBugs(::reportBug) { keepChronicle(story) } }
         scope.launch {
             reportingBugs(::reportBug) {
                 models(story).collect { model.value = it?.let { SummaryLine(it.model.name, it.chosen) } }
@@ -111,25 +113,26 @@ internal class DefaultChronicleBook(
 
     override fun add(text: String) = work { story -> addToChronicle(story, text).storageFailure() }
 
-    override fun resummarize() {
-        if (state.value.busy) return
-        work { story -> resummarizeChronicle(story).storageFailure() }
-    }
+    override fun capture() = write { story -> captureEvent(story) }
 
-    override fun condense() {
-        if (state.value.busy) return
+    override fun resummarize() = write { story -> resummarizeChronicle(story) }
+
+    override fun condense() = write { story -> condenseChronicle(story) }
+
+    /** Runs [job], one of the model's writes, alone and busy meanwhile; ignored while another runs. */
+    private fun write(job: suspend (StoryId) -> Outcome<*, ChronicleError>) {
+        if (writing.value) return
         work { story ->
-            condensing.value = true
+            writing.value = true
             try {
-                when (val condensed = condenseChronicle(story)) {
-                    is Outcome.Success -> null
-                    is Outcome.Failure -> when (val error = condensed.error) {
+                (job(story) as? Outcome.Failure)?.error?.let { error ->
+                    when (error) {
                         is ChronicleError.Drafting -> PlayFailure.Drafting(error.error)
                         is ChronicleError.Storage -> PlayFailure.Storage(error.error)
                     }
                 }
             } finally {
-                condensing.value = false
+                writing.value = false
             }
         }
     }
@@ -155,6 +158,7 @@ public class DefaultChronicleBookFactory(
     private val models: ResolveSummaryModel,
     private val rewritePassage: RewritePassage,
     private val addToChronicle: AddToChronicle,
+    private val captureEvent: CaptureEvent,
     private val resummarizeChronicle: ResummarizeChronicle,
     private val condenseChronicle: CondenseChronicle,
 ) : ChronicleBook.Factory {
@@ -164,6 +168,7 @@ public class DefaultChronicleBookFactory(
         models,
         rewritePassage,
         addToChronicle,
+        captureEvent,
         resummarizeChronicle,
         condenseChronicle,
     )

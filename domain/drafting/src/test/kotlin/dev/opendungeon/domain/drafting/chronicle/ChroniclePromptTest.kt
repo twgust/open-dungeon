@@ -65,6 +65,16 @@ class ChroniclePromptTest {
     }
 
     @Test
+    fun `a read the player asked for says they just saw something significant`() {
+        val asked = ChroniclePrompt.read(setup, emptyList(), listOf(opening("o")), most = 1, marked = true)
+        val unasked = ChroniclePrompt.read(setup, emptyList(), listOf(opening("o")), most = 1)
+        val system = (asked.first() as ChatMessage.System).text
+
+        assertTrue("just saw something significant happen" in system, system)
+        assertTrue("Many parts add none." in (unasked.first() as ChatMessage.System).text)
+    }
+
+    @Test
     fun `a fold is given the lines before the run, so it never says them again`() {
         val text = user(ChroniclePrompt.fold(setup, earlier = listOf("Gus moved in."), lines = listOf("a", "b")))
 

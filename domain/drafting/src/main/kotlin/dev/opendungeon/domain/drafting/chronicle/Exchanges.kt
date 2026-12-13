@@ -29,6 +29,13 @@ internal object Exchanges {
         return exchanges
     }
 
+    /** Every exchange of [beats], oldest first: those [settled], then the latest, still open, when there is one. */
+    fun all(beats: List<Beat>): List<List<Beat>> {
+        val settled = settled(beats)
+        val open = beats.drop(settled.sumOf { it.size })
+        return if (open.isEmpty()) settled else settled + listOf(open)
+    }
+
     /** The most beats one exchange holds when the story goes on without the player's turns. */
     const val MAX_BEATS: Int = 6
 }

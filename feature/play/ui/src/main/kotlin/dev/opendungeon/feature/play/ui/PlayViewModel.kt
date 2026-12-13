@@ -81,6 +81,7 @@ class PlayViewModel(
         PlayIntent.RepaintCover -> session.repaintCover()
         is PlayIntent.RewritePassage -> chronicle.rewrite(intent.passage, intent.text)
         is PlayIntent.AddToChronicle -> chronicle.add(intent.text)
+        PlayIntent.Capture -> chronicle.capture()
         PlayIntent.Resummarize -> chronicle.resummarize()
         PlayIntent.Condense -> chronicle.condense()
         PlayIntent.Undo -> session.undo()

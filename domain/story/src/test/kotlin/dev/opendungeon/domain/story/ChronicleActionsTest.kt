@@ -7,7 +7,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-/** Adding to a chronicle, and having it summarized again. */
+/** Adding to a chronicle in the player's own words. */
 class ChronicleActionsTest {
 
     private val opening = Beat(BeatId("o"), Beat.Kind.Opening, "A moving box twitches.")
@@ -59,14 +59,5 @@ class ChronicleActionsTest {
         DefaultAddToChronicle(stories, ids)(story.id, " \n ")
 
         assertEquals(listOf(read), stories.current())
-    }
-
-    @Test
-    fun `summarizing again takes out every line a model wrote, and keeps the player's`() = runTest {
-        val stories = InMemoryStories(story.copy(chronicle = Chronicle(listOf(arc, own))))
-
-        assertEquals(Outcome.Success(Unit), DefaultResummarizeChronicle(stories)(story.id))
-
-        assertEquals(listOf(own), stories.stored(story.id)!!.chronicle.passages)
     }
 }

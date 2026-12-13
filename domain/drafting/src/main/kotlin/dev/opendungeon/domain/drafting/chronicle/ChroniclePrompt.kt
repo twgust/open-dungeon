@@ -18,10 +18,16 @@ internal object ChroniclePrompt {
 
     /**
      * The lines [part], one or more exchanges, adds to a chronicle whose latest lines are [earlier], oldest first: at
-     * most [most].
+     * most [most]. [marked] when the player asked, having just seen something significant happen.
      */
-    fun read(setup: StorySetup, earlier: List<String>, part: List<Beat>, most: Int): List<ChatMessage> = listOf(
-        ChatMessage.System(readSystem(most)),
+    fun read(
+        setup: StorySetup,
+        earlier: List<String>,
+        part: List<Beat>,
+        most: Int,
+        marked: Boolean = false,
+    ): List<ChatMessage> = listOf(
+        ChatMessage.System(readSystem(most, marked)),
         ChatMessage.User(
             listOfNotNull(
                 people(setup),
@@ -74,8 +80,10 @@ internal object ChroniclePrompt {
     /** [row] without its list marker or the quotes and emphasis a model wraps it in, trimmed again after each. */
     private fun unwrapped(row: String): String = row.trim().replace(MARKER, "").trim().trim(*WRAPPING).trim()
 
-    /** The system text for a read of at most [most] lines. */
-    private fun readSystem(most: Int): String = READ.replace(MOST, if (most == 1) ONE_LINE else "at most $most lines")
+    /** The system text for a read of at most [most] lines, asked for by the player when [marked]. */
+    private fun readSystem(most: Int, marked: Boolean): String = READ
+        .replace(MOST, if (most == 1) ONE_LINE else "at most $most lines")
+        .replace(WHEN, if (marked) MARKED else UNMARKED)
 
     private const val YOU = "The player's character, \"you\":"
     private const val OTHERS = "Others:"
@@ -86,6 +94,11 @@ internal object ChroniclePrompt {
     private const val BEFORE = "The summary before them:"
     private const val TO_FOLD = "The lines to condense, oldest first:"
     private const val MOST = "{most}"
+    private const val WHEN = "{when}"
+    private const val UNMARKED = "Many parts add none."
+    private const val MARKED =
+        "The player just saw something significant happen, most likely near the end of this part: write the turning " +
+            "point they saw. Only when there is truly none, answer with \"-\" alone."
     private const val ONE_LINE = "at most one line"
     private const val FOLD_ASK = "Condense them into one line."
 
@@ -111,7 +124,7 @@ internal object ChroniclePrompt {
         - Only what this part shows happened. Never guess, explain, judge or look ahead.
         - Never repeat what the summary already says.
 
-        Write {most}. Many parts add none. Answer with the lines alone, each starting with "- ", or with "-" alone when the part adds no turning point.
+        Write {most}. {when} Answer with the lines alone, each starting with "- ", or with "-" alone when the part adds no turning point.
         """.trimIndent()
 
     private val FOLD =

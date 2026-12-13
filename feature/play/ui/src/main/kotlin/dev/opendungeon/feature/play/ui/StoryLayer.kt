@@ -53,6 +53,7 @@ typealias StoryOverview = @Composable (parts: @Composable () -> Unit, onClose: (
 internal class SoFarActions(
     val onRewrite: (PassageId, String) -> Unit,
     val onAdd: (String) -> Unit,
+    val onCapture: () -> Unit,
     val onResummarize: () -> Unit,
     val onCondense: () -> Unit,
 )
@@ -108,14 +109,12 @@ private fun Parts(setup: SetupRevision, chronicle: List<Passage>, onOpen: (Setup
         SetupPart.entries.forEach { part ->
             PartRow(stringResource(part.label()), setup.textOf(part), onClick = { onOpen(part) })
         }
-        // Nothing to show until the first exchange is read: a part appears once it holds something.
-        if (chronicle.isNotEmpty()) {
-            PartRow(
-                name = stringResource(R.string.play_so_far),
-                text = chronicle.flatMap(Passage::lines).takeLast(PREVIEW_LINES).joinToString(" "),
-                onClick = onSoFar,
-            )
-        }
+        // Always there, empty or not: the summary grows only when the player asks for it there.
+        PartRow(
+            name = stringResource(R.string.play_so_far),
+            text = chronicle.flatMap(Passage::lines).takeLast(PREVIEW_LINES).joinToString(" "),
+            onClick = onSoFar,
+        )
     }
 }
 
