@@ -102,4 +102,10 @@ public enum class Staging {
 
     /** The cast moves one short beat at a time, each person from what they perceived, and the narrator resolves. */
     Ensemble,
+
+    /**
+     * An author plans each beat before a narrator writes it: what happens is chosen among ideas grown from what the
+     * story established, then told.
+     */
+    Authored,
 }

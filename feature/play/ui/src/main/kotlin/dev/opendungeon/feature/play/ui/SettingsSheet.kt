@@ -165,8 +165,8 @@ private fun Knobs(
                 onPick = { onStyle(style.copy(staging = Staging.entries[it])) },
             )
         }
-        // The cast moves in short beats of their own, so how long a narrator's beat runs is the narrator's alone.
-        if (style.staging == Staging.Narrator) {
+        // The cast moves in short beats of their own, so how long a narrated beat runs is for narrated beats alone.
+        if (style.staging != Staging.Ensemble) {
             Knob(R.string.play_style_length) {
                 TextRadioRow(
                     options = StoryStyle.Length.entries.map { stringResource(it.label()) },
@@ -526,6 +526,7 @@ private fun Sampler.label(): Int = when (this) {
 private fun Staging.label(): Int = when (this) {
     Staging.Narrator -> R.string.play_style_staging_narrator
     Staging.Ensemble -> R.string.play_style_staging_cast
+    Staging.Authored -> R.string.play_style_staging_author
 }
 
 private fun StoryStyle.Length.label(): Int = when (this) {

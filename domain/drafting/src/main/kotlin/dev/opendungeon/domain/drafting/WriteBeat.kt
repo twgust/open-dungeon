@@ -1,11 +1,13 @@
 package dev.opendungeon.domain.drafting
 
+import dev.opendungeon.domain.drafting.author.WriteAuthored
 import dev.opendungeon.domain.drafting.ensemble.WriteMove
 import dev.opendungeon.domain.generation.ChatMessage
 import dev.opendungeon.domain.generation.TextGenerator
 import dev.opendungeon.domain.generation.TextRequest
 import dev.opendungeon.domain.story.Beat
 import dev.opendungeon.domain.story.Cue
+import dev.opendungeon.domain.story.Staging
 import dev.opendungeon.domain.story.Story
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
@@ -63,7 +65,8 @@ public data class SentContext(val instructions: String?, val text: String, val t
 
 /**
  * A move of a turn told by the cast, a [BeatAsk.Next] with a cue or the last beat again when it has one, is written by
- * [WriteMove] from ensemble mode's own prompts. Any other beat:
+ * [WriteMove] from ensemble mode's own prompts. A beat of a story told by its author is planned, then narrated, by
+ * [WriteAuthored]. Any other beat:
  *
  * One narrator writes the whole beat in one call, from what [AssembleContext] sends alone, with the player's tuning as
  * it is. The narrator is asked to pace the beat to the story's length, and a beat that runs past it anyway is ended
@@ -76,12 +79,15 @@ public class DefaultWriteBeat(
     private val generator: TextGenerator,
     private val assemble: AssembleContext,
     private val moves: WriteMove,
+    private val authored: WriteAuthored,
 ) : WriteBeat {
 
     override fun invoke(story: Story, ask: BeatAsk, model: DraftingModel): Flow<WritingProgress> = flow {
         val cue = cueOf(story, ask)
         if (cue != null) {
             emitAll(moves(story, upTo(story, ask), cue, ask, model))
+        } else if (story.style.staging == Staging.Authored) {
+            emitAll(authored(story, upTo(story, ask), ask, model))
         } else {
             val call = call(story, ask, model)
             emitAll(generator.writing(call.request, call.window))
@@ -92,15 +98,19 @@ public class DefaultWriteBeat(
         val cue = cueOf(story, ask)
         if (cue != null) {
             val request = moves.request(story, upTo(story, ask), cue, ask, model)
-            return sent(request, model.model.contextLength ?: story.style.context)
+            return sent(request.messages, model.model.contextLength ?: story.style.context)
+        }
+        if (story.style.staging == Staging.Authored) {
+            val messages = authored.request(story, upTo(story, ask), ask, model)
+            return sent(messages, model.model.contextLength ?: story.style.context)
         }
         val (request, budget) = call(story, ask, model)
-        return sent(request, budget)
+        return sent(request.messages, budget)
     }
 
-    private fun sent(request: TextRequest, budget: Int): SentContext {
-        val instructions = request.messages.filterIsInstance<ChatMessage.System>().singleOrNull()?.text
-        val text = request.messages.filterIsInstance<ChatMessage.User>().joinToString("\n\n") { it.text }
+    private fun sent(messages: List<ChatMessage>, budget: Int): SentContext {
+        val instructions = messages.filterIsInstance<ChatMessage.System>().singleOrNull()?.text
+        val text = messages.filterIsInstance<ChatMessage.User>().joinToString("\n\n") { it.text }
         val tokens = listOfNotNull(instructions, text).sumOf(ContextRules::tokens)
         return SentContext(instructions, text, tokens, budget)
     }

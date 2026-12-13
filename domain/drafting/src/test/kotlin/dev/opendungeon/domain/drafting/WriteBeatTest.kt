@@ -3,6 +3,7 @@ package dev.opendungeon.domain.drafting
 import dev.opendungeon.core.model.DataError
 import dev.opendungeon.core.model.Reasoning
 import dev.opendungeon.core.model.ReasoningSupport
+import dev.opendungeon.domain.drafting.author.WriteAuthored
 import dev.opendungeon.domain.drafting.ensemble.DefaultWriteMove
 import dev.opendungeon.domain.generation.ChatMessage
 import dev.opendungeon.domain.generation.GenerationError
@@ -12,6 +13,7 @@ import dev.opendungeon.domain.generation.TextRequest
 import dev.opendungeon.domain.generation.Usage
 import dev.opendungeon.domain.story.Beat
 import dev.opendungeon.domain.story.BeatId
+import dev.opendungeon.domain.story.Staging
 import dev.opendungeon.domain.story.Story
 import dev.opendungeon.domain.story.StoryId
 import dev.opendungeon.domain.story.StorySetup
@@ -40,8 +42,23 @@ class WriteBeatTest {
 
     private val context = RecordingContext()
 
+    /** Writes every authored beat as one line naming what it was asked, and keeps the asks. */
+    private class RecordingAuthor : WriteAuthored {
+        val asked = mutableListOf<Pair<Int, BeatAsk>>()
+
+        override fun invoke(story: Story, upTo: Int, ask: BeatAsk, model: DraftingModel): Flow<WritingProgress> {
+            asked += upTo to ask
+            return flow { emit(WritingProgress.Written("authored ${upTo + 1}")) }
+        }
+
+        override fun request(story: Story, upTo: Int, ask: BeatAsk, model: DraftingModel): List<ChatMessage> =
+            listOf(ChatMessage.System("read"), ChatMessage.User("the story so far"))
+    }
+
+    private val author = RecordingAuthor()
+
     private fun writer(vararg events: TextEvent) = ScriptedTextGenerator(events.toList()).let { generator ->
-        generator to DefaultWriteBeat(generator, context, DefaultWriteMove(generator))
+        generator to DefaultWriteBeat(generator, context, DefaultWriteMove(generator), author)
     }
 
     private val done = TextEvent.Completed(usage = null, cutOff = false)
@@ -144,6 +161,7 @@ class WriteBeatTest {
             generator,
             context,
             DefaultWriteMove(generator),
+            author,
         )(short, BeatAsk.Next(), drafter).toList()
 
         assertEquals(WritingProgress.Written("$paragraph\n\n$paragraph"), written.last())
@@ -207,5 +225,30 @@ class WriteBeatTest {
             SentContext(null, "beat 4", tokens = 2, budget = 8_000),
             write.context(story, BeatAsk.Next(), drafter),
         )
+    }
+
+    @Test
+    fun `a story told by its author has its beats written by the author, not the narrator`() = runTest {
+        val (generator, write) = writer(TextEvent.Delta("unused"), done)
+        val authored = story.copy(style = StoryStyle(staging = Staging.Authored))
+
+        val written = write(authored, BeatAsk.Next(), drafter).toList()
+        val again = write(authored, BeatAsk.Again(), drafter).toList()
+
+        assertEquals(listOf(WritingProgress.Written("authored 4")), written)
+        assertEquals(listOf(WritingProgress.Written("authored 3")), again)
+        assertEquals(listOf(3, 2), author.asked.map { it.first })
+        assertTrue(generator.requests.isEmpty(), "The narrator is never asked")
+    }
+
+    @Test
+    fun `what an authored beat is said to be sent is what its reader reads`() {
+        val (_, write) = writer(done)
+        val authored = story.copy(style = StoryStyle(staging = Staging.Authored))
+
+        val sent = write.context(authored, BeatAsk.Next(), drafter)
+
+        assertEquals("read", sent.instructions)
+        assertEquals("the story so far", sent.text)
     }
 }

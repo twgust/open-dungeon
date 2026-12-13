@@ -46,12 +46,18 @@ internal val Staging.storageName: String?
     get() = when (this) {
         Staging.Narrator -> null
         Staging.Ensemble -> ENSEMBLE
+        Staging.Authored -> AUTHORED
     }
 
 /** No staging, or one this version does not know, reads as the narrator: what every story was before the cast told any. */
-internal fun stagingOf(stored: String?): Staging = if (stored == ENSEMBLE) Staging.Ensemble else Staging.Narrator
+internal fun stagingOf(stored: String?): Staging = when (stored) {
+    ENSEMBLE -> Staging.Ensemble
+    AUTHORED -> Staging.Authored
+    else -> Staging.Narrator
+}
 
 private const val ENSEMBLE = "ensemble"
+private const val AUTHORED = "authored"
 private const val NARRATOR = "narrator"
 private const val PLAYER = "player"
 private const val PERSON = "person"
