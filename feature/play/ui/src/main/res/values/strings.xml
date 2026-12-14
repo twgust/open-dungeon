@@ -89,6 +89,7 @@
     <string name="play_style_staging">TOLD BY</string>
     <string name="play_style_staging_narrator">Narrator</string>
     <string name="play_style_staging_cast">Cast</string>
+    <string name="play_style_staging_author">Author</string>
     <string name="play_scene_in">%1$s, in the scene</string>
     <string name="play_scene_out">%1$s, not in the scene</string>
     <string name="play_style_short">Short</string>

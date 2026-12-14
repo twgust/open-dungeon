@@ -33,12 +33,18 @@ internal val Staging.archiveName: String?
     get() = when (this) {
         Staging.Narrator -> null
         Staging.Ensemble -> ENSEMBLE
+        Staging.Authored -> AUTHORED
     }
 
 /** No staging, or one this version does not know, reads as the narrator's. */
-internal fun stagingOf(name: String?): Staging = if (name == ENSEMBLE) Staging.Ensemble else Staging.Narrator
+internal fun stagingOf(name: String?): Staging = when (name) {
+    ENSEMBLE -> Staging.Ensemble
+    AUTHORED -> Staging.Authored
+    else -> Staging.Narrator
+}
 
 private const val ENSEMBLE = "ensemble"
+private const val AUTHORED = "authored"
 private const val NARRATOR = "narrator"
 private const val PLAYER = "player"
 private const val PERSON = "person"

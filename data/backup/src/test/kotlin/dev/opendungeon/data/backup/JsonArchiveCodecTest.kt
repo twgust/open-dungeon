@@ -164,6 +164,15 @@ class JsonArchiveCodecTest {
     }
 
     @Test
+    fun `a story told by its author reads back told by its author`() {
+        val authored =
+            ArchivedStory(story.copy(style = StoryStyle(staging = Staging.Authored)), archive.stories.single().playedAt)
+        val read = assertIs<ArchiveReading.Read>(codec.decode(codec.encode(archive.copy(stories = listOf(authored)))))
+
+        assertEquals(Staging.Authored, read.archive.stories.single().story.style.staging)
+    }
+
+    @Test
     fun `one story on its own reads back as it was, always as the same text, and a newer one is not read`() {
         val one = archive.stories.single()
         val text = codec.encodeStory(one)

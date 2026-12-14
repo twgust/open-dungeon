@@ -152,6 +152,16 @@ class DefaultStoryRepositoryTest {
     }
 
     @Test
+    fun `a story told by its author is stored told by its author`() = runTest {
+        repository.begin(salt, from = DraftId("none"))
+        val authored = salt.copy(style = StoryStyle(staging = Staging.Authored))
+
+        repository.save(authored)
+
+        assertEquals(authored, repository.story(salt.id).value())
+    }
+
+    @Test
     fun `a beat removed, rewritten or put back between saves is stored as it now stands`() = runTest {
         repository.begin(salt, from = DraftId("none"))
         val deleted = salt.copy(beats = salt.beats.filterNot { it.id == BeatId("b2") })
