@@ -22,7 +22,7 @@ public interface AssembleContext {
  * The request assembled as AI Dungeon assembles it. The AI instructions are the system prompt; the rest is one text:
  * the plot essentials, the story cards whose triggers were said lately, the story summary, as much of the story as
  * fits, the author's note, the last action, which the narrator carries on from, and last of all what the player asks
- * of this beat, as [OocGuidance].
+ * of this beat. The player's earlier directions stay in the story where they gave them, as [OocGuidance] sends them.
  *
  * The parts sent every beat, the last action and guidance, author's note, plot essentials and instructions, take at
  * most [ContextRules.REQUIRED_PERCENT] of the budget; past it, the lowest of them in that order is cut at its end and
@@ -38,7 +38,7 @@ public interface AssembleContext {
 public class DefaultAssembleContext : AssembleContext {
 
     override fun invoke(story: Story, upTo: Int, ask: BeatAsk, budget: Int): List<ChatMessage> {
-        val actions = story.beats.subList(0, upTo).map(ActionText::of)
+        val actions = OocGuidance.inPlace(story.beats.subList(0, upTo), ActionText::of)
         val last = actions.last()
         val guidance = OocGuidance.of(story, upTo, ask)
         val tail = ContextRules.tokens(last) + (guidance?.let(ContextRules::tokens) ?: 0)

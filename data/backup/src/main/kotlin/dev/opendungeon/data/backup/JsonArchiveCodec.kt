@@ -267,6 +267,7 @@ public class JsonArchiveCodec : ArchiveCodec {
         cost = cost?.toPlainString(),
         tellings = tellings.map { telling -> TellingBody(telling.parts.map { it.toBody() }) },
         cue = cue?.toBody(),
+        guide = guide,
     )
 
     private fun Told.toBody() = ToldBody(
@@ -304,6 +305,7 @@ public class JsonArchiveCodec : ArchiveCodec {
             cost = cost?.let(::BigDecimal),
             tellings = tellings.mapNotNull { it.toTelling(takes.ifEmpty { listOf(text) }) }.distinctBy { it.text },
             cue = cue?.toCue(),
+            guide = guide?.trim()?.takeIf(String::isNotEmpty),
         )
     }
 

@@ -148,6 +148,8 @@ internal data class BeatBody(
     val tellings: List<TellingBody> = emptyList(),
     /** What the beat is in a story told by its cast; `null` for any other beat, and in an archive from before. */
     val cue: CueBody? = null,
+    /** The player's direction the beat was written under; `null` for none, and in an archive from before. */
+    val guide: String? = null,
 )
 
 /** A beat's cue: whose move ([by], with [person] for a cast member), what kind, who was there, and the dice. */

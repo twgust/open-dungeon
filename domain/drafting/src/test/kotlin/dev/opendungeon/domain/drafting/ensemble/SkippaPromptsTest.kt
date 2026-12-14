@@ -114,7 +114,7 @@ class SkippaPromptsTest {
 
     @Test
     fun `the player's guidance is the very last thing every writer of the turn reads`() {
-        val guidance = "[OOC GUIDANCE, follow it in this reply: Skippa finds the rabbit adorable.]"
+        val guidance = "[OOC GUIDANCE: Skippa finds the rabbit adorable.]"
         val says = Cue(her, Act.Say, scene)
         val does = Cue(her, Act.Do, scene)
 
@@ -128,6 +128,20 @@ class SkippaPromptsTest {
     }
 
     @Test
+    fun `a direction stays in the story of every later move, before the first move written under it`() {
+        val guide = "Skippa finds the rabbit adorable."
+        val guided = afterOutcome.copy(
+            beats = afterOutcome.beats.dropLast(1) + afterOutcome.beats.last().copy(guide = guide) +
+                beat("s5", "\"A bunny!\"", Cue(her, Act.Say, scene)).copy(guide = guide),
+        )
+
+        for (sent in listOf(prompt(guided, Cue(her, Act.Do, scene)), prompt(guided, outcome))) {
+            assertTrue("OH MY GOD\"\n\n[OOC GUIDANCE: $guide]\n\nThe flaps fall open." in sent, sent)
+            assertEquals(1, Regex("adorable").findAll(sent).count(), sent)
+        }
+    }
+
+    @Test
     fun `writing a move again shows the version turned down, with the player's feedback on it, last`() {
         val says = Cue(her, Act.Say, scene)
         val line = "\"A monster! Mom, there is a monster in my box!\""
@@ -135,7 +149,7 @@ class SkippaPromptsTest {
         val upTo = afterOutcome.beats.size
 
         val withFeedback = prompt(turnedDown, says, BeatAsk.Again(guide = "Skippa is wary.", reason = "Shorter."), upTo)
-        val tail = "[OOC GUIDANCE, follow it in this reply:\n" +
+        val tail = "[OOC GUIDANCE:\n" +
             "The player turned down this version of the reply:\n$line\n" +
             "Their feedback on it: Shorter.\nSkippa is wary.]"
         assertTrue(withFeedback.endsWith("\n\n$tail"), withFeedback)

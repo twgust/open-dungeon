@@ -63,7 +63,7 @@ internal object EnsemblePrompts {
         val setup = story.setup
         val self = setup.cast.firstOrNull { it.id == by.id } ?: error("Only the cast moves")
         val name = EnsembleText.nameOf(self)
-        val history = recent(Perceived.by(self.id, before).map(EnsembleText(setup)::of))
+        val history = recent(OocGuidance.inPlace(Perceived.by(self.id, before), EnsembleText(setup)::of))
         val others = listOfNotNull(setup.protagonist) + setup.cast.filter { it.id in cue.scene && it.id != self.id }
         val user = listOfNotNull(
             CardText.entry(if (cue.act == Act.Say) self else self.copy(voice = Voice())),
@@ -94,7 +94,7 @@ internal object EnsemblePrompts {
     ): List<ChatMessage> {
         val setup = story.setup
         val text = EnsembleText(setup)
-        val history = recent(Perceived.byNarrator(before).map(text::of))
+        val history = recent(OocGuidance.inPlace(Perceived.byNarrator(before), text::of))
         val here = listOfNotNull(setup.protagonist) + setup.cast.filter { it.id in cue.scene }
         val user = listOfNotNull(
             world(setup, history),

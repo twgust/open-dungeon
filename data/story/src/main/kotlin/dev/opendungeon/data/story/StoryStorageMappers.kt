@@ -148,6 +148,7 @@ internal fun Story.beatEntities(): List<BeatEntity> = beats.mapIndexed { index, 
         cost = beat.cost?.toPlainString(),
         tellings = beat.tellings.map { it.columns() }.ifEmpty { null },
         cue = beat.cue?.columns(),
+        guide = beat.guide,
     )
 }
 
@@ -308,7 +309,17 @@ private fun BeatEntity.toBeat(): Beat {
     val mode = if (kind == Beat.Kind.Turn) modeOf(mode) else TurnMode.Do
     val told = versions.ifEmpty { listOf(text) }
     val tellings = tellings.orEmpty().mapNotNull { it.toTelling() }.filter { it.text in told }.distinctBy { it.text }
-    return Beat(BeatId(id), kind, text, mode, versions, cost = amountOf(cost), tellings = tellings, cue = cue?.toCue())
+    return Beat(
+        BeatId(id),
+        kind,
+        text,
+        mode,
+        versions,
+        cost = amountOf(cost),
+        tellings = tellings,
+        cue = cue?.toCue(),
+        guide = guide?.trim()?.takeIf(String::isNotEmpty),
+    )
 }
 
 /** A stored amount, or `null` for none; one that is not a price is read as none rather than crash. */

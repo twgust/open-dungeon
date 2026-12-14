@@ -74,6 +74,22 @@ class AssembleContextTest {
     }
 
     @Test
+    fun `a direction stays in the story before the beat written under it, as a note typed into the story would`() {
+        val guide = "Maren is afraid of you."
+        val guided = story.copy(
+            beats = story.beats +
+                Beat(BeatId("b5"), Beat.Kind.Narration, "She looks past you.", guide = guide) +
+                Beat(BeatId("b6"), Beat.Kind.Narration, "\"Go,\" she breathes.", guide = guide),
+        )
+
+        val sent = user(assemble(guided, guided.beats.size, BeatAsk.Next(), 8_000))
+        val inPlace = "before dawn.\"\n\n[OOC GUIDANCE: $guide]\n\nShe looks past you.\n\n"
+        assertTrue(inPlace in sent, sent)
+        assertEquals(1, Regex("afraid").findAll(sent).count(), "Beats written one after another under it get it once")
+        assertTrue(sent.endsWith("\"Go,\" she breathes."), sent)
+    }
+
+    @Test
     fun `every beat is paced to the story's length in the author's note, after the standing note`() {
         val long = story.copy(style = story.style.copy(length = StoryStyle.Length.Long))
 
