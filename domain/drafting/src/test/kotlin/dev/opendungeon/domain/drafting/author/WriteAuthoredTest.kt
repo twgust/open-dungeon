@@ -105,7 +105,7 @@ class WriteAuthoredTest {
         }
 
     @Test
-    fun `the reader and the editor think hard where they can, and the author does not`() = runTest {
+    fun `only the editor thinks, and lightly, where the model lets the others not`() = runTest {
         val thinker = DraftingModel(
             drafter.model.copy(
                 reasoning = ReasoningSupport(
@@ -127,8 +127,7 @@ class WriteAuthoredTest {
         DefaultWriteAuthored(telling, planners, rolls(0, 0)).invoke(story, 2, BeatAsk.Next(), thinker).toList()
 
         val reasoning = planners.requests.map { it.tuning.reasoning }
-        val high = Reasoning.On(ReasoningEffort("high"))
-        assertEquals(listOf(high, Reasoning.Off, high), reasoning)
+        assertEquals(listOf(Reasoning.Off, Reasoning.Off, Reasoning.On(ReasoningEffort("low"))), reasoning)
         assertEquals(drafter.tuning, telling.requests.single().tuning, "The narrator writes as the player tuned it")
     }
 
@@ -146,6 +145,48 @@ class WriteAuthoredTest {
         DefaultWriteAuthored(telling, planners, rolls(0, 0)).invoke(shown, 2, BeatAsk.Again(), drafter).toList()
 
         assertTrue("A cat brings you a gift." in planners.requests[1].messages.last().text)
+    }
+
+    @Test
+    fun `a situation read ahead serves the beat after the player's turn, and writing that beat again`() = runTest {
+        val beforeTurn = story.copy(beats = story.beats.take(1))
+        val planners = QueuedStructuredGenerator(
+            Outcome.Success(world),
+            Outcome.Success(IdeasPayload(listOf(idea("Ada waters her roses")))),
+            Outcome.Success(IdeasPayload(listOf(idea("The flap was chewed from inside")))),
+            Outcome.Success(VerdictsPayload(listOf(verdict(1), verdict(2)))),
+            Outcome.Success(IdeasPayload(listOf(idea("Ada calls a shelter")))),
+            Outcome.Success(IdeasPayload(listOf(idea("A van idles outside")))),
+            Outcome.Success(VerdictsPayload(listOf(verdict(1), verdict(2)))),
+        )
+        val write = DefaultWriteAuthored(telling, planners, rolls(0, 0, 0, 0, 0, 0))
+
+        write.prepare(beforeTurn, drafter)
+        write(story, 2, BeatAsk.Next(), drafter).toList()
+        val shown = story.copy(beats = story.beats + Beat(BeatId("b3"), Beat.Kind.Narration, "Ada waters her roses."))
+        write(shown, 2, BeatAsk.Again(), drafter).toList()
+
+        assertEquals(7, planners.requests.size, "The situation was read once, ahead of the turn")
+        assertFalse("The player's attempt: Make coffee" in planners.requests[1].messages.last().text)
+        assertTrue("carry the boxes inside" in planners.requests[1].messages.last().text, "The turn is in the story")
+    }
+
+    @Test
+    fun `a story changed since it was read ahead is read again`() = runTest {
+        val planners = QueuedStructuredGenerator(
+            Outcome.Success(world),
+            Outcome.Success(world),
+            Outcome.Success(IdeasPayload(listOf(idea("Ada waters her roses")))),
+            Outcome.Success(IdeasPayload(listOf(idea("The flap was chewed from inside")))),
+            Outcome.Success(VerdictsPayload(listOf(verdict(1), verdict(2)))),
+        )
+        val write = DefaultWriteAuthored(telling, planners, rolls(0, 0, 0))
+        write.prepare(story.copy(beats = story.beats.take(1)), drafter)
+
+        val edited = story.copy(beats = listOf(story.beats[0].edited("The van pulls away.")) + story.beats[1])
+        write(edited, 2, BeatAsk.Next(), drafter).toList()
+
+        assertEquals(5, planners.requests.size, "Read ahead, then read again for the edited story")
     }
 
     @Test

@@ -25,9 +25,10 @@ import dev.opendungeon.domain.story.StorySetup
  */
 internal object AuthorPrompts {
 
-    fun read(story: Story, upTo: Int, ask: BeatAsk): List<ChatMessage> = listOf(
+    /** The reader reads the story alone: what the player asks of the beat is the author's, not the reader's. */
+    fun read(story: Story, upTo: Int): List<ChatMessage> = listOf(
         ChatMessage.System(READ),
-        ChatMessage.User(listOfNotNull(world(story, upTo), asked(story, upTo, ask), READ_ASK).joinToString(BREAK)),
+        ChatMessage.User(listOf(world(story, upTo), READ_ASK).joinToString(BREAK)),
     )
 
     fun imagine(story: Story, upTo: Int, ask: BeatAsk, situation: SituationPayload, seed: Seed?): List<ChatMessage> =

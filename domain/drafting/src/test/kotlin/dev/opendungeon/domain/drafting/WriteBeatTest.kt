@@ -53,6 +53,12 @@ class WriteBeatTest {
 
         override fun request(story: Story, upTo: Int, ask: BeatAsk, model: DraftingModel): List<ChatMessage> =
             listOf(ChatMessage.System("read"), ChatMessage.User("the story so far"))
+
+        val prepared = mutableListOf<Story>()
+
+        override suspend fun prepare(story: Story, model: DraftingModel) {
+            prepared += story
+        }
     }
 
     private val author = RecordingAuthor()
@@ -239,6 +245,17 @@ class WriteBeatTest {
         assertEquals(listOf(WritingProgress.Written("authored 3")), again)
         assertEquals(listOf(3, 2), author.asked.map { it.first })
         assertTrue(generator.requests.isEmpty(), "The narrator is never asked")
+    }
+
+    @Test
+    fun `only a story told by its author has anything prepared ahead of the turn`() = runTest {
+        val (_, write) = writer(done)
+        val authored = story.copy(style = StoryStyle(staging = Staging.Authored))
+
+        write.prepare(story, drafter)
+        write.prepare(authored, drafter)
+
+        assertEquals(listOf(authored), author.prepared)
     }
 
     @Test

@@ -193,6 +193,13 @@ internal class ScriptedBeats : WriteBeat {
     /** Names what it was asked for: the beat after the story's last, by the model. */
     override fun context(story: Story, ask: BeatAsk, model: DraftingModel): SentContext =
         SentContext(instructions = null, text = "${story.beats.last().text} ($ask)", tokens = 1, budget = 8_000)
+
+    /** Every story it was asked to prepare the next beat of, in order. */
+    val prepared = mutableListOf<Story>()
+
+    override suspend fun prepare(story: Story, model: DraftingModel) {
+        prepared += story
+    }
 }
 
 /** Keeps every tuning it is given, in [kept]; fails with [failure] while it is set. */

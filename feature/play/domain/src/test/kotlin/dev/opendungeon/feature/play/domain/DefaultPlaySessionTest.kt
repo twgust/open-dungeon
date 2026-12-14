@@ -145,6 +145,16 @@ class DefaultPlaySessionTest {
     }
 
     @Test
+    fun `once a beat is kept, the next is prepared from the story as it now stands`() = test { session, _ ->
+        session.advance()
+        assertTrue(beats.prepared.isEmpty(), "Nothing is prepared while a beat is being written")
+
+        beats.last.written("The key is cold now.")
+
+        assertEquals(session.playing.texts, beats.prepared.single().beats.map(Beat::text))
+    }
+
+    @Test
     fun `send puts the turn in the story at once and clears the field`() = test { session, repository ->
         session.typeTurn("  “And if I don’t go?”  ")
         assertEquals(Primary.Advance(sends = true), session.playing.primary)

@@ -55,6 +55,12 @@ public interface WriteBeat {
 
     /** What [invoke] sends for the same [story], [ask] and [model], to read as the narrator does. */
     public fun context(story: Story, ask: BeatAsk, model: DraftingModel): SentContext
+
+    /**
+     * Does ahead, while the player reads [story]'s last beat and types, what the next beat can start before their
+     * turn, so it is written sooner. Never needed: a beat does for itself what was not done ahead. Nothing by default.
+     */
+    public suspend fun prepare(story: Story, model: DraftingModel) {}
 }
 
 /**
@@ -92,6 +98,11 @@ public class DefaultWriteBeat(
             val call = call(story, ask, model)
             emitAll(generator.writing(call.request, call.window))
         }
+    }
+
+    /** A story told by its author has its situation read ahead; any other beat has nothing to do before the turn. */
+    override suspend fun prepare(story: Story, model: DraftingModel) {
+        if (story.style.staging == Staging.Authored) authored.prepare(story, model)
     }
 
     override fun context(story: Story, ask: BeatAsk, model: DraftingModel): SentContext {
