@@ -660,6 +660,8 @@ internal class DefaultPlaySession(
                 // Each move is kept on its own, so the next starts from the story with it, as the player now reads it.
                 if (kept && run.rest.isNotEmpty() && ask is BeatAsk.Next) {
                     move(run.rest, ask.guide, ask.lead, from = after, shown = after)
+                } else if (kept) {
+                    scope.prepareNext(writeBeat, after, drafting?.drafting)
                 }
             }
             is WritingProgress.Failed -> {

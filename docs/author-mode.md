@@ -22,10 +22,10 @@ Between two ways to fail:
 
 | Step | Who | Reads | Thinks | Decides |
 | --- | --- | --- | --- | --- |
-| 1. Read | a model, structured | essentials, every card with its secrets, chronicle and the latest story | yes | the situation: where "you" are and what reaches "you" there; everyone who matters, present or implied, with what they want, what they themselves know of "you" and what they are doing; the open threads and how the player treated each; what was set up and has not mattered yet; what is recent; and the developments most stories would bring next |
+| 1. Read | a model, structured, read ahead while the player reads and types | essentials, every card with its secrets, chronicle and the latest story | no | the situation: where "you" are and what reaches "you" there; everyone who matters, present or implied, with what they want, what they themselves know of "you" and what they are doing; the open threads and how the player treated each; what was set up and has not mattered yet; what is recent; and the developments most stories would bring next |
 | 2. Seeds | code | the situation | | four established things to grow the beat from, dormant ones twice as likely as recent ones |
 | 3. Imagine | a model per seed, in parallel, structured | the world, the situation, the expected developments, the player's ask, one seed | no | two ideas each: how the world answers the attempt, what happens, the chain it follows from, who acts and why from their own view, what "you" perceive, what stays unexplained |
-| 4. Judge | a model, structured | everything step 3 read, and every idea | yes | for each idea: grounded, in character, leaves "you" free; surprise and hindsight from 1 to 5 |
+| 4. Judge | a model, structured | everything step 3 read, and every idea | at the model's lightest effort | for each idea: grounded, in character, leaves "you" free; surprise and hindsight from 1 to 5 |
 | 5. Choose | code | the verdicts | | the idea told: drawn among those passing all three checks, weighted by (surprise × hindsight)² |
 | 6. Narrate | the story model, streaming | the player's instructions, essentials, cards the plan or latest beats name (secrets removed), 1,500 tokens of latest story, the plan last | as tuned | the prose |
 
@@ -34,7 +34,11 @@ Why each split:
 - **Code draws the seeds and the idea.** A model asked what matters most picks the same thing each time; a draw
   makes each telling of the beat grow from somewhere else, so writing a beat again gives another idea that passed,
   not the same idea reworded. The verdicts decide what may be told; chance decides which of that is.
-- **Ideas are imagined without reasoning, judged with it.** Reasoning makes choices safer and is good at checking.
+- **Ideas are imagined without reasoning, judged with a little.** Reasoning makes choices safer and is good at
+  checking; at a high effort it cost tens of seconds a request, which play could not bear.
+- **The situation is read ahead.** It depends on the story alone, never on what the player asks of the beat, so play
+  asks for it as soon as a beat is kept, and the beat after the player's turn starts from it: the turn is in the story
+  the planners read. A beat written again reuses it too. A story edited since is read again.
 - **The expected developments are named, then avoided.** Asking for "creativity" moves style, not events; naming the
   obvious moves gives the author something concrete to steer clear of, and the editor a yardstick for surprise.
 - **Every idea carries its cause.** Hindsight is checked against the established story before anything is written,
@@ -63,6 +67,6 @@ Nothing new is stored: the situation is read fresh for every beat, so rewind, un
 ## Known gaps
 
 - Only the narration's cost is counted in the story's spend: structured requests do not report usage yet.
-- Nothing streams while the beat is planned (five requests, two of them thinking), so the page shows the writing
-  state for longer before text appears.
+- Nothing streams while the beat is planned: with the situation read ahead, the author's requests (in parallel) and
+  the editor's still come before the first word.
 - Offscreen life is read, not kept: what someone was doing off the page is re-read from the story each beat.

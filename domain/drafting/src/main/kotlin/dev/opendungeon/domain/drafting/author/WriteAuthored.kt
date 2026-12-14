@@ -20,6 +20,7 @@ import dev.opendungeon.domain.story.Story
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -42,6 +43,12 @@ public interface WriteAuthored {
      * the narrator is sent depends on the plan, and is not known until the beat is planned.
      */
     public fun request(story: Story, upTo: Int, ask: BeatAsk, model: DraftingModel): List<ChatMessage>
+
+    /**
+     * Reads [story] as it stands for the beat after it, while the player reads and types, so that beat waits for one
+     * request less. Calling it is never needed: a beat reads what was not read ahead.
+     */
+    public suspend fun prepare(story: Story, model: DraftingModel)
 }
 
 /**
@@ -49,12 +56,13 @@ public interface WriteAuthored {
  *
  * 1. The reader lays out the situation: where "you" are and what reaches "you" there, everyone who matters with what
  *    they want and know, the open threads, what was set up and has not mattered yet, and the developments most stories
- *    would bring next. Thinking, where the model can.
+ *    would bring next. Without thinking: it reads, it does not judge. It reads the story alone, so it is read ahead
+ *    while the player reads the last beat and types ([prepare], [Situations]).
  * 2. Chance draws [AuthorRules.SEEDS] established things from the situation, dormant ones likelier, and the author
  *    imagines from each, in parallel, ideas a reader would not see coming that trace back to what is established. Not
  *    thinking: thinking makes choices safer, and the ideas are where the story must not play safe.
  * 3. The editor judges every idea: grounded, in character, leaving "you" free, how surprising, how clear in hindsight.
- *    Thinking, where the model can: judging is checking.
+ *    Thinking at the model's lightest effort, where it can: judging is checking, and a check needs little thought.
  * 4. Chance picks the idea told among those that pass, the best likeliest, by [Choose].
  * 5. The narrator writes it in the story's voice, from the plan and the latest story only, streaming, ended within the
  *    story's length as any beat is.
@@ -63,6 +71,7 @@ public interface WriteAuthored {
  * the seeds whose requests succeeded are enough to go on with.
  */
 @Inject
+@SingleIn(AppScope::class)
 @ContributesBinding(AppScope::class)
 public class DefaultWriteAuthored(
     private val text: TextGenerator,
@@ -85,8 +94,24 @@ public class DefaultWriteAuthored(
         }
     }
 
+    private val situations = Situations { story, upTo, model ->
+        ask(
+            story,
+            model,
+            quick(model),
+            AuthorPrompts.read(story, upTo),
+            SituationPayload.serializer(),
+            SituationPayload.DESCRIPTIONS,
+            SituationPayload.EXAMPLE,
+        )
+    }
+
     override fun request(story: Story, upTo: Int, ask: BeatAsk, model: DraftingModel): List<ChatMessage> =
-        AuthorPrompts.read(story, upTo, ask)
+        AuthorPrompts.read(story, upTo)
+
+    override suspend fun prepare(story: Story, model: DraftingModel) {
+        situations.prepare(story, model)
+    }
 
     /** The idea the beat tells. */
     private suspend fun plan(
@@ -95,20 +120,12 @@ public class DefaultWriteAuthored(
         ask: BeatAsk,
         model: DraftingModel,
     ): Outcome<IdeaPayload, GenerationError> {
-        val situation = ask(
-            story,
-            model,
-            considered(model),
-            AuthorPrompts.read(story, upTo, ask),
-            SituationPayload.serializer(),
-            SituationPayload.DESCRIPTIONS,
-            SituationPayload.EXAMPLE,
-        ).valueOr { return Outcome.Failure(it) }
+        val situation = situations.of(story, upTo, model).valueOr { return Outcome.Failure(it) }
         val ideas = imagine(story, upTo, ask, model, situation).valueOr { return Outcome.Failure(it) }
         val verdicts = ask(
             story,
             model,
-            considered(model),
+            light(model),
             AuthorPrompts.judge(story, upTo, ask, situation, ideas),
             VerdictsPayload.serializer(),
             VerdictsPayload.DESCRIPTIONS,
@@ -178,14 +195,10 @@ public class DefaultWriteAuthored(
     }
 
     private companion object {
-        /**
-         * The player's tuning, thinking hard where the model can: at [AuthorRules.CONSIDERED_EFFORT] when it offers
-         * that, else its own default effort. Never capped, as a cap would be spent thinking.
-         */
-        fun considered(model: DraftingModel): Tuning {
+        /** The player's tuning, thinking at the model's lightest effort where it can. Never capped. */
+        fun light(model: DraftingModel): Tuning {
             val support = model.model.reasoning ?: return model.tuning.copy(maxTokens = null)
-            val effort = support.supportedEfforts.firstOrNull { it.wireName == AuthorRules.CONSIDERED_EFFORT }
-                ?: support.defaultEffort
+            val effort = support.supportedEfforts.lastOrNull() ?: support.defaultEffort
             return model.tuning.copy(reasoning = Reasoning.On(effort), maxTokens = null)
         }
 

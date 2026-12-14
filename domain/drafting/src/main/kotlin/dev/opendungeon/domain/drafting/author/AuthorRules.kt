@@ -31,7 +31,4 @@ internal object AuthorRules {
 
     /** The most the narrator's cards may take: only those the plan or the latest beats name come in. */
     const val TELLING_CARD_TOKENS: Int = 1_500
-
-    /** The reasoning effort the reader and the editor think at, where a model offers it. */
-    const val CONSIDERED_EFFORT: String = "high"
 }
